@@ -11,7 +11,6 @@ import 'package:tressy/core/constants/salon_detail_design_tokens.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/cubit/salon_details_page_cubit.dart';
-import 'package:tressy/features/salon_details/presentation/widgets/gloup_flash_card.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/services_filter_sheet.dart';
 import 'package:tressy/shared/domain/entities/salon_entity.dart';
 import 'package:tressy/shared/extensions/context_extensions.dart';
@@ -47,13 +46,6 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
   String _selectedGender = 'all'; // 'all' | 'male' | 'female'
   String _serviceSearchQuery = '';
   final TextEditingController _serviceSearchController = TextEditingController();
-  late final DateTime _flashEndTime;
-
-  @override
-  void initState() {
-    super.initState();
-    _flashEndTime = DateTime.now().add(const Duration(hours: 2, minutes: 14));
-  }
 
   @override
   void dispose() {
@@ -154,19 +146,6 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     return list;
   }
 
-  ServiceEntity? _pickFlashService() {
-    final discounted = salonDetail.services
-        .where((s) => s.originalPrice != null && s.originalPrice! > s.price)
-        .toList();
-    if (discounted.isEmpty) return null;
-    discounted.sort((a, b) {
-      final discA = ((a.originalPrice! - a.price) / a.originalPrice!);
-      final discB = ((b.originalPrice! - b.price) / b.originalPrice!);
-      return discB.compareTo(discA);
-    });
-    return discounted.first;
-  }
-
   Widget _buildServicesSection(
       BuildContext context, bool isDarkMode, SalonDetailEntity salonDetail) {
     if (salonDetail.services.isEmpty) {
@@ -227,20 +206,9 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
       currentCategory,
     );
 
-    final flashService = _pickFlashService();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildOffersForYouStrip(),
-        if (flashService != null)
-          GloUpFlashCard(
-            salonDetail: salonDetail,
-            flashService: flashService,
-            flashEndTime: _flashEndTime,
-            isAdded: selectedServices.containsKey(flashService.id),
-            onBookFlash: onToggleService,
-          ),
         _buildGenderToggleBar(maleCount, femaleCount),
         SizedBox(height: 10.h),
         _buildServiceSearchField(),
@@ -321,134 +289,6 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                     ))
                 .toList(),
           ),
-      ],
-    );
-  }
-
-  Widget _buildOffersForYouStrip() {
-    final discountedCount = salonDetail.services
-        .where((s) => s.originalPrice != null && s.originalPrice! > s.price)
-        .length;
-    final offers = [
-      (
-        true,
-        Icons.percent_rounded,
-        discountedCount > 0 ? 'Save on $discountedCount services' : '50% off up to ₹100',
-        'Use GLOWNEW · first booking',
-      ),
-      (
-        false,
-        Icons.account_balance_wallet_outlined,
-        '₹50 cashback',
-        'Pay via GloUp Wallet or UPI',
-      ),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Offers for you',
-              style: GoogleFonts.inter(
-                fontSize: 15.sp,
-                fontWeight: FontWeight.w700,
-                color: isDarkMode ? Colors.white : HomeDesignTokens.textPrimary,
-              ),
-            ),
-            Text(
-              '${offers.length} offers',
-              style: GoogleFonts.inter(
-                fontSize: 12.sp,
-                color: HomeDesignTokens.textSecondary,
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: 10.h),
-        SizedBox(
-          height: 66.h,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: offers.length,
-            separatorBuilder: (_, __) => SizedBox(width: 10.w),
-            itemBuilder: (_, index) {
-              final (highlighted, icon, title, subtitle) = offers[index];
-              return Container(
-                width: 230.w,
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-                decoration: BoxDecoration(
-                  color: highlighted
-                      ? const Color(0xFFEFF6FF)
-                      : (isDarkMode ? AppColors.surfaceDark : Colors.white),
-                  borderRadius: BorderRadius.circular(12.r),
-                  border: Border.all(
-                    color: highlighted
-                        ? const Color(0xFF93C5FD)
-                        : (isDarkMode
-                            ? AppColors.borderDark
-                            : HomeDesignTokens.border),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 34.w,
-                      height: 34.w,
-                      decoration: BoxDecoration(
-                        color: highlighted
-                            ? const Color(0xFFDBEAFE)
-                            : HomeDesignTokens.pageBackground,
-                        borderRadius: BorderRadius.circular(8.r),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: 18.w,
-                        color: highlighted
-                            ? const Color(0xFF2563EB)
-                            : HomeDesignTokens.textSecondary,
-                      ),
-                    ),
-                    SizedBox(width: 10.w),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: 13.sp,
-                              fontWeight: FontWeight.w700,
-                              color: isDarkMode
-                                  ? Colors.white
-                                  : HomeDesignTokens.textPrimary,
-                            ),
-                          ),
-                          SizedBox(height: 2.h),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: 11.sp,
-                              color: HomeDesignTokens.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-        SizedBox(height: 14.h),
       ],
     );
   }
