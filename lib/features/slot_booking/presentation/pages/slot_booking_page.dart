@@ -149,13 +149,94 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
             _daySummaries = map;
             _nextAvailable = next;
           });
+          return;
         }
+      }
+    } catch (_) {}
+
+    // Fallback when /v2/store/slot-summary is not yet deployed on remote server:
+    // probe the next 6 days in parallel via /v2/getslotstatus.
+    await _loadSlotSummaryFallback(salonId);
+  }
+
+  Future<void> _loadSlotSummaryFallback(int salonId) async {
+    try {
+      final probeDates = _stripDates.take(7).toList();
+      final responses = await Future.wait(
+        probeDates.map((d) async {
+          try {
+            final res = await sl<DioClient>().get(
+              ApiRoutes.getSlotStatus,
+              queryParameters: {'saloon_id': salonId, 'date': _ymd(d)},
+            );
+            return (d, res.data);
+          } catch (_) {
+            return (d, null);
+          }
+        }),
+      );
+
+      final map = <String, _DaySummary>{};
+      _NextAvailableSlot? next;
+      final now = DateTime.now();
+      final todayYmd = _ymd(now);
+
+      for (final (d, raw) in responses) {
+        if (raw is! Map<String, dynamic> || raw['success'] != true) continue;
+        final payload = raw['data'] as Map<String, dynamic>?;
+        if (payload == null) continue;
+        final isClosed = payload['is_holiday'] == true;
+        if (isClosed) {
+          map[_ymd(d)] = _DaySummary(
+            date: _ymd(d),
+            availableCount: 0,
+            isClosed: true,
+          );
+          continue;
+        }
+        final slotsRaw = (payload['slots'] as List?) ?? const [];
+        var avail = 0;
+        for (final s in slotsRaw.whereType<Map<String, dynamic>>()) {
+          final status = s['status']?.toString().toLowerCase() ?? '';
+          if (status != 'available') continue;
+          final t = s['time']?.toString() ?? '';
+          if (_ymd(d) == todayYmd && t.isNotEmpty) {
+            final parts = t.split(':');
+            final hh = int.tryParse(parts.first) ?? 0;
+            final mm = int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0;
+            if (DateTime(now.year, now.month, now.day, hh, mm).isBefore(now)) {
+              continue;
+            }
+          }
+          avail++;
+          if (next == null && t.isNotEmpty) {
+            next = _NextAvailableSlot(date: d, time24: t);
+          }
+        }
+        map[_ymd(d)] = _DaySummary(
+          date: _ymd(d),
+          availableCount: avail,
+          isClosed: false,
+        );
+      }
+
+      if (mounted && map.isNotEmpty) {
+        setState(() {
+          _daySummaries = map;
+          _nextAvailable = next;
+        });
       }
     } catch (_) {}
   }
 
   int _parseDurationMinutes(String raw) {
-    final lower = raw.toLowerCase();
+    final lower = raw.toLowerCase().trim();
+    final colonMatch = RegExp(r'(\d+)\s*:\s*(\d+)').firstMatch(lower);
+    if (colonMatch != null) {
+      final h = int.tryParse(colonMatch.group(1) ?? '') ?? 0;
+      final m = int.tryParse(colonMatch.group(2) ?? '') ?? 0;
+      return h * 60 + m;
+    }
     var mins = 0;
     final hrMatch = RegExp(r'(\d+)\s*(?:hr|hour|h)').firstMatch(lower);
     if (hrMatch != null) {
@@ -169,7 +250,7 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
       final anyNum = RegExp(r'\d+').firstMatch(lower);
       mins = int.tryParse(anyNum?.group(0) ?? '') ?? 30;
     }
-    return mins;
+    return mins > 0 ? mins : 30;
   }
 
   int get _totalDurationMinutes {
