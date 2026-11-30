@@ -69,6 +69,7 @@ class ApiRoutes {
   // Slot Booking Endpoints
   static const String getSlotStatus = '$baseUrl/user/app/v2/getslotstatus';
   static const String storeHolidays = '$baseUrl/user/app/v2/store/holidays';
+  static const String getSlotSummary = '$baseUrl/user/app/v2/store/slot-summary';
 
   // Guest Endpoints
   static const String getAllGuests = '$baseUrl/user/app/v2/guest/all';
@@ -199,6 +200,7 @@ class ApiRoutes {
     '/user/app/v2/store/details',
     '/user/app/v2/getslotstatus',
     '/user/app/v2/store/holidays',
+    '/user/app/v2/store/slot-summary',
     '/user/app/v2/salons/map-markers-clustered',
     '/user/app/v2/get/activecoupons',
     '/user/app/validatecoupon',
