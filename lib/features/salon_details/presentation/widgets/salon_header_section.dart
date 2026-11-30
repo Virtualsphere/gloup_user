@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_icons.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/constants/salon_detail_design_tokens.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
@@ -43,7 +44,7 @@ class SalonHeaderSection extends StatelessWidget {
   }) {
     final sheetColor = isDarkMode
         ? AppColors.surfaceDark
-        : SalonDetailDesignTokens.pageBackground;
+        : HomeDesignTokens.pageBackground;
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(
@@ -80,7 +81,7 @@ class SalonHeaderSection extends StatelessWidget {
                         ),
                       )
                     : Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(

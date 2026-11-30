@@ -126,7 +126,7 @@ class SalonGallerySection extends StatelessWidget {
         ),
         if (isFullyExpanded && images.isNotEmpty)
           Positioned(
-            bottom: 16,
+            bottom: 28,
             left: 16,
             right: 16,
             child: Row(
