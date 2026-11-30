@@ -114,129 +114,164 @@ class SalonHeaderSection extends StatelessWidget {
 
   Widget _buildTitleAndCrownSection(
       BuildContext context, bool isDarkMode, SalonDetailEntity salonDetail) {
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                salonDetail.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.w400,
-                  fontSize: 18,
-                  height: 28 / 18,
-                  color: isDarkMode
-                      ? AppColors.textPrimaryDark
-                      : const Color(0xFF171717),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            if (salonDetail.isNew)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0C8CE9),
-                  borderRadius: BorderRadius.circular(9999),
-                ),
-                child: Text(
-                  'NEW',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w400,
-                    fontSize: 10,
-                    height: 15 / 10,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            if (salonDetail.isPremium)
-              Container(
-                width: 24,
-                height: 24,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xFFFFC02E),
-                      Color(0xFFC88C00),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: SvgPicture.asset(
-                    'assets/icons/ic_crown.svg',
-                    width: 14,
-                    height: 14,
-                    colorFilter: const ColorFilter.mode(
-                      Colors.white,
-                      BlendMode.srcIn,
-                    ),
-                  ),
-                ),
-              ),
-            if (salonDetail.isPremium) const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 4,
-              ),
-              decoration: BoxDecoration(
-                color: const Color(0x1A21C45D),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  const Icon(
-                    Icons.star_rounded,
-                    color: Color(0xFFFFC02E),
-                    size: 14,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    salonDetail.rating.toString(),
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w400,
-                      fontSize: 12,
-                      height: 16 / 12,
-                      color: isDarkMode
-                          ? AppColors.textPrimaryDark
-                          : const Color(0xFF171717),
+                  Flexible(
+                    child: Text(
+                      salonDetail.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 20,
+                        height: 26 / 20,
+                        color: isDarkMode
+                            ? AppColors.textPrimaryDark
+                            : const Color(0xFF111827),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '(${salonDetail.reviewCount})',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w400,
-                      fontSize: 12,
-                      height: 16 / 12,
-                      color: isDarkMode
-                          ? AppColors.textSecondaryDark
-                          : const Color(0xFF737373),
+                  if (salonDetail.isNew) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0C8CE9),
+                        borderRadius: BorderRadius.circular(9999),
+                      ),
+                      child: Text(
+                        'NEW',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 10,
+                          height: 15 / 10,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
-            ),
-            const SizedBox(width: 12),
-            _buildSalonGenderTag(salonDetail.gender, isDarkMode),
-          ],
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  if (salonDetail.isPremium) ...[
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Color(0xFFFFC02E),
+                            Color(0xFFC88C00),
+                          ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: SvgPicture.asset(
+                          'assets/icons/ic_crown.svg',
+                          width: 12,
+                          height: 12,
+                          colorFilter: const ColorFilter.mode(
+                            Colors.white,
+                            BlendMode.srcIn,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  _buildSalonGenderTag(salonDetail.gender, isDarkMode),
+                ],
+              ),
+            ],
+          ),
         ),
+        const SizedBox(width: 12),
+        _buildStackedRatingBadge(salonDetail, isDarkMode),
       ],
+    );
+  }
+
+  Widget _buildStackedRatingBadge(
+      SalonDetailEntity salonDetail, bool isDarkMode) {
+    return Container(
+      decoration: BoxDecoration(
+        color: isDarkMode ? AppColors.surfaceDark : Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            color: const Color(0xFF1E293B),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  salonDetail.rating.toStringAsFixed(1),
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 3),
+                const Icon(
+                  Icons.star_rounded,
+                  color: Colors.white,
+                  size: 13,
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Column(
+              children: [
+                Text(
+                  '${salonDetail.reviewCount}',
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                    color: isDarkMode
+                        ? AppColors.textPrimaryDark
+                        : const Color(0xFF111827),
+                  ),
+                ),
+                Text(
+                  'ratings',
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w400,
+                    fontSize: 9,
+                    color: isDarkMode
+                        ? AppColors.textSecondaryDark
+                        : const Color(0xFF6B7280),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

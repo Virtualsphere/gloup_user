@@ -17,7 +17,6 @@ import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_blo
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_state.dart';
 import 'package:tressy/shared/extensions/context_extensions.dart';
 import 'package:tressy/shared/widgets/offer_banner.dart';
-import 'package:tressy/shared/widgets/primary_button.dart';
 
 class SalonDetailsBottomBar extends StatelessWidget {
   final bool isDarkMode;
@@ -69,56 +68,56 @@ class SalonDetailsBottomBar extends StatelessWidget {
                 padding: EdgeInsets.only(
                   left: AppSizes.paddingM,
                   right: AppSizes.paddingM,
-                  top: AppSizes.paddingM,
-                  bottom:
-                      AppSizes.paddingM + MediaQuery.of(context).padding.bottom,
+                  top: 10,
+                  bottom: 10 + MediaQuery.of(context).padding.bottom,
                 ),
                 decoration: BoxDecoration(
-                  color: isDarkMode ? AppColors.surface : AppColors.surfaceDark,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.black.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                      offset: const Offset(0, -2),
+                  color: isDarkMode ? AppColors.surfaceDark : Colors.white,
+                  border: Border(
+                    top: BorderSide(
+                      color: isDarkMode
+                          ? AppColors.borderDark
+                          : const Color(0xFFE5E7EB),
                     ),
-                  ],
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '$serviceCount ${serviceCount == 1 ? 'service' : 'services'} added',
-                            style: context.textTheme.bodySmall?.copyWith(
-                              color: isDarkMode
-                                  ? AppColors.textSecondary
-                                  : AppColors.textSecondaryDark,
-                              fontSize: AppSizes.fontS,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F2937),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '$serviceCount ${serviceCount == 1 ? 'service' : 'services'} added',
+                              style: context.textTheme.bodySmall?.copyWith(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '₹${totalPrice.toStringAsFixed(0)}',
-                            style: context.textTheme.bodyLarge?.copyWith(
-                              color: isDarkMode
-                                  ? AppColors.textPrimary
-                                  : AppColors.textPrimaryDark,
-                              fontSize: AppSizes.fontL,
-                              fontWeight: FontWeight.bold,
+                            const SizedBox(height: 2),
+                            Text(
+                              '₹${totalPrice.toStringAsFixed(0)}',
+                              style: context.textTheme.bodyLarge?.copyWith(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    AppSizes.widthM,
-                    SizedBox(
-                      width: 160,
-                      child: PrimaryButton(
-                        text: 'Book Now',
-                        onPressed: () async {
+                      GestureDetector(
+                        onTap: () async {
                           AppAnalyticsService.instance.trackTap('book_now', screen: 'salon_details');
 
                           // Check whether device location is enabled before allowing a booking.
@@ -252,17 +251,28 @@ class SalonDetailsBottomBar extends StatelessWidget {
                             extra: salonData,
                           );
                         },
-                        backgroundColor: isDarkMode
-                            ? AppColors.primary
-                            : AppColors.onPrimary,
-                        textColor: isDarkMode
-                            ? AppColors.onPrimary
-                            : AppColors.primary,
-                        height: 56,
-                        fontSize: AppSizes.fontL,
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Select slot',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

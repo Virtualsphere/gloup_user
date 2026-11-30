@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/salon_detail_design_tokens.dart';
+import 'package:tressy/core/router/route_names.dart';
 
 class SalonDetailsActionBar extends StatelessWidget {
   final bool isCollapsed;
@@ -48,6 +50,28 @@ class SalonDetailsActionBar extends StatelessWidget {
             ),
             Row(
               children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: isCollapsed
+                        ? Colors.transparent
+                        : SalonDetailDesignTokens.heroControlBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    padding: EdgeInsets.all(AppSizes.paddingXS),
+                    constraints: const BoxConstraints(),
+                    icon: Icon(
+                      Icons.search_rounded,
+                      color: isCollapsed
+                          ? (isDarkMode ? AppColors.white : AppColors.black)
+                          : SalonDetailDesignTokens.heroControlIcon,
+                      size: AppSizes.iconS,
+                    ),
+                    onPressed: () =>
+                        GoRouter.of(context).push(RouteNames.salonSearch),
+                  ),
+                ),
+                SizedBox(width: AppSizes.spaceS),
                 if (onShare != null)
                   Container(
                     decoration: BoxDecoration(
@@ -69,7 +93,6 @@ class SalonDetailsActionBar extends StatelessWidget {
                       onPressed: onShare,
                     ),
                   ),
-                if (onShare != null) SizedBox(width: AppSizes.spaceS),
               ],
             ),
           ],
