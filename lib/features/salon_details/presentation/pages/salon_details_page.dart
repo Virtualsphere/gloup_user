@@ -4,7 +4,10 @@ import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/salon_detail_design_tokens.dart';
 import 'package:tressy/core/di/injection_container.dart';
+import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/services/app_analytics_service.dart';
+import 'package:tressy/shared/domain/entities/salon_entity.dart';
+import 'package:tressy/shared/domain/usecases/get_salons_usecase.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_bloc.dart';
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_event.dart';
@@ -65,6 +68,7 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
   final ScrollController _scrollController = ScrollController();
   late AnimationController _bottomNavController;
   late Animation<Offset> _bottomNavAnimation;
+  List<SalonEntity> _nearbyUnisexSalons = const [];
 
   @override
   void initState() {
@@ -81,6 +85,31 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
       parent: _bottomNavController,
       curve: Curves.easeOutCubic,
     ));
+    _loadNearbyUnisexSalons();
+  }
+
+  Future<void> _loadNearbyUnisexSalons() async {
+    try {
+      final loc = context.read<LocationProvider>();
+      final res = await sl<GetSalonsUseCase>().callPage(
+        GetSalonsParams(
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+          gender: 'unisex',
+          limit: 6,
+          page: 1,
+        ),
+      );
+      res.fold((_) {}, (page) {
+        if (mounted) {
+          setState(() {
+            _nearbyUnisexSalons = page.salons
+                .where((s) => s.id != widget.salonId)
+                .toList();
+          });
+        }
+      });
+    } catch (_) {}
   }
 
   @override
@@ -333,6 +362,7 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                   .setServiceCategoryIndex(index);
             },
             onToggleService: _toggleService,
+            nearbyUnisexSalons: _nearbyUnisexSalons,
           ),
           teamSection: SalonTeamSection(
             isDarkMode: isDarkMode,

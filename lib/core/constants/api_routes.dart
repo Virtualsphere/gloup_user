@@ -55,6 +55,7 @@ class ApiRoutes {
       '$baseUrl/user/app/v2/services/top-categories';
   static const String getStoresByCategory =
       '$baseUrl/user/app/v2/stores/by-category';
+  static const String searchServices = '$baseUrl/user/app/v2/services/search';
   static const String getWelcomeOffer =
       '$baseUrl/user/app/v2/home/welcome-offer';
 
@@ -194,6 +195,7 @@ class ApiRoutes {
     '/user/app/v2/salons/top',
     '/user/app/v2/services/top-categories',
     '/user/app/v2/stores/by-category',
+    '/user/app/v2/services/search',
     '/user/app/v2/store/details',
     '/user/app/v2/getslotstatus',
     '/user/app/v2/store/holidays',

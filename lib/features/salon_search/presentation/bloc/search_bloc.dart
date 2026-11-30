@@ -18,6 +18,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   String? _lastCategoryId;
   String? _lastGender;
   int? _lastLimit;
+  Map<String, dynamic>? _lastFilters;
 
   SearchBloc({
     required this.getNearbySalonsUseCase,
@@ -85,6 +86,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     _lastCategoryId = event.categoryId;
     _lastGender = event.gender;
     _lastLimit = event.limit ?? 20;
+    _lastFilters = event.filters;
 
     final result = await searchSalonsUseCase(
       SearchSalonsParams(
@@ -95,6 +97,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         gender: event.gender,
         limit: event.limit ?? 20,
         page: 1,
+        filters: event.filters,
       ),
     );
 
@@ -193,6 +196,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
               gender: _lastGender,
               limit: _lastLimit ?? 20,
               page: event.nextPage,
+              filters: _lastFilters,
             ),
           )
         : await getNearbySalonsUseCase(
