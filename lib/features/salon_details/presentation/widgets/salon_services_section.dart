@@ -7,7 +7,6 @@ import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_icons.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
-import 'package:tressy/core/constants/salon_detail_design_tokens.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/cubit/salon_details_page_cubit.dart';
@@ -289,14 +288,72 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
         else if (filteredServices.isEmpty && !_filterState.isEmpty)
           _buildNoMatchFilterState(context, currentCategory)
         else
-          Column(
-            children: filteredServices
-                .map((service) => _buildServiceCardWithCallback(
-                      service: service,
-                      isDarkMode: isDarkMode,
-                      salonGender: salonDetail.gender,
-                    ))
-                .toList(),
+          Container(
+            decoration: BoxDecoration(
+              color: isDarkMode ? AppColors.surfaceDark : Colors.white,
+              borderRadius: BorderRadius.circular(16.r),
+              border: Border.all(
+                color: isDarkMode
+                    ? AppColors.borderDark
+                    : const Color(0xFFE5E7EB),
+              ),
+              boxShadow: isDarkMode ? null : HomeDesignTokens.cardShadow,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 6.h),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          currentCategory == 'Featured'
+                              ? 'Popular at ${salonDetail.name}'
+                              : currentCategory,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 15.sp,
+                            fontWeight: FontWeight.w700,
+                            color: isDarkMode
+                                ? Colors.white
+                                : const Color(0xFF111827),
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 8.w),
+                      Text(
+                        '${filteredServices.length} ${filteredServices.length == 1 ? 'service' : 'services'}',
+                        style: GoogleFonts.inter(
+                          fontSize: 12.sp,
+                          color: HomeDesignTokens.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                for (var i = 0; i < filteredServices.length; i++) ...[
+                  _buildServiceCardWithCallback(
+                    service: filteredServices[i],
+                    isDarkMode: isDarkMode,
+                    salonGender: salonDetail.gender,
+                  ),
+                  if (i < filteredServices.length - 1)
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16.w),
+                      child: Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: isDarkMode
+                            ? AppColors.borderDark
+                            : const Color(0xFFF1F5F9),
+                      ),
+                    ),
+                ],
+              ],
+            ),
           ),
       ],
     );
@@ -1066,27 +1123,6 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     return Row(mainAxisSize: MainAxisSize.min, children: icons);
   }
 
-  Widget _buildDiscountSeal() {
-    return Container(
-      width: 14,
-      height: 14,
-      decoration: const BoxDecoration(
-        color: SalonDetailDesignTokens.priceGreen,
-        shape: BoxShape.circle,
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        '%',
-        style: GoogleFonts.inter(
-          color: Colors.white,
-          fontSize: 8,
-          fontWeight: FontWeight.w800,
-          height: 1,
-        ),
-      ),
-    );
-  }
-
   Widget _buildServiceCardWithCallback({
     required ServiceEntity service,
     required bool isDarkMode,
@@ -1096,32 +1132,15 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     final gender = _resolveServiceGender(service, salonGender);
     final hasStrikePrice =
         service.originalPrice != null && service.originalPrice! > service.price;
-    final showGreenPrice = hasStrikePrice || service.isPopular;
-
-    final cardBg = isDarkMode
-        ? AppColors.surfaceDark.withValues(alpha: 0.5)
-        : (service.isPopular
-            ? SalonDetailDesignTokens.serviceCardPopularBg
-            : SalonDetailDesignTokens.serviceCardDefaultBg);
 
     final primaryText =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF171717);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF111827);
     final secondaryText =
-        isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF737373);
+        isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
+    final discountLabel = _formatDiscountLabel(service.discountPercentage);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isSelected
-              ? SalonDetailDesignTokens.accentBlue.withValues(alpha: 0.4)
-              : (isDarkMode ? AppColors.borderDark : const Color(0xFFE6E6E6)),
-          width: 1,
-        ),
-      ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 14.h),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1130,140 +1149,114 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (service.isPopular) ...[
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 8.w,
+                      vertical: 3.h,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(6.r),
+                    ),
+                    child: Text(
+                      'Most booked',
+                      style: GoogleFonts.inter(
+                        color: const Color(0xFF2563EB),
+                        fontSize: 10.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 6.h),
+                ],
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     if (_isUnisexSalon(salonGender)) ...[
                       _buildServiceGenderIcons(gender),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 6.w),
                     ],
-                    Flexible(
+                    Expanded(
                       child: Text(
                         service.name,
                         style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w400,
-                          fontSize: 14,
-                          height: 20 / 14,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15.sp,
+                          height: 20 / 15,
                           color: primaryText,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (service.isPopular) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0x1A0C8CE9),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'POPULAR',
-                          style: GoogleFonts.inter(
-                            color: const Color(0xFF0C8CE9),
-                            fontSize: 9,
-                            fontWeight: FontWeight.w400,
-                            height: 14 / 9,
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    SvgPicture.asset(
-                      AppIcons.icClock,
-                      width: 12,
-                      height: 12,
-                      colorFilter: ColorFilter.mode(
-                        secondaryText,
-                        BlendMode.srcIn,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      service.duration.formattedDuration,
-                      style: GoogleFonts.inter(
-                        color: secondaryText,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                        height: 16 / 12,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
+                SizedBox(height: 5.h),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Text(
                       '₹${service.price.toStringAsFixed(0)}',
                       style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                        height: 20 / 14,
-                        color: showGreenPrice
-                            ? SalonDetailDesignTokens.priceGreen
-                            : primaryText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14.sp,
+                        color: primaryText,
                       ),
                     ),
                     if (hasStrikePrice) ...[
-                      const SizedBox(width: 4),
+                      SizedBox(width: 6.w),
                       Text(
                         '₹${service.originalPrice!.toStringAsFixed(0)}',
                         style: GoogleFonts.inter(
-                          color: const Color(0xFF727272),
-                          fontSize: 10,
+                          color: const Color(0xFF9CA3AF),
+                          fontSize: 12.sp,
                           fontWeight: FontWeight.w400,
                           decoration: TextDecoration.lineThrough,
-                          decorationColor: const Color(0xFF727272),
-                          height: 20 / 10,
+                          decorationColor: const Color(0xFF9CA3AF),
                         ),
                       ),
                     ],
-                    if (service.discountPercentage != null &&
-                        service.discountPercentage!.trim().isNotEmpty) ...[
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                        ),
-                        height: 20,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: SalonDetailDesignTokens.discountBadgeBg,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildDiscountSeal(),
-                            const SizedBox(width: 4),
-                            Text(
-                              _formatDiscountLabel(service.discountPercentage),
-                              style: GoogleFonts.inter(
-                                color: SalonDetailDesignTokens.priceGreen,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w400,
-                                height: 20 / 10,
-                              ),
-                            ),
-                          ],
+                    if (discountLabel.isNotEmpty) ...[
+                      SizedBox(width: 6.w),
+                      Text(
+                        discountLabel.toUpperCase(),
+                        style: GoogleFonts.inter(
+                          color: const Color(0xFF15803D),
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
                   ],
                 ),
+                SizedBox(height: 5.h),
+                Row(
+                  children: [
+                    SvgPicture.asset(
+                      AppIcons.icClock,
+                      width: 12.w,
+                      height: 12.w,
+                      colorFilter: ColorFilter.mode(
+                        secondaryText,
+                        BlendMode.srcIn,
+                      ),
+                    ),
+                    SizedBox(width: 6.w),
+                    Text(
+                      service.duration.formattedDuration,
+                      style: GoogleFonts.inter(
+                        color: secondaryText,
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12.w),
           _buildPhotoAddButton(service, isSelected),
         ],
       ),
@@ -1275,17 +1268,17 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
         salonDetail.images.isNotEmpty ? salonDetail.images.first : '';
 
     return SizedBox(
-      width: 78.w,
-      height: 82.h,
+      width: 92.w,
+      height: 94.h,
       child: Stack(
         alignment: Alignment.topCenter,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(10.r),
+            borderRadius: BorderRadius.circular(12.r),
             child: SalonNetworkImage(
               imageUrl: thumbUrl,
-              width: 74.w,
-              height: 66.h,
+              width: 92.w,
+              height: 82.h,
               showErrorLabel: false,
               logTag: 'SalonServiceThumb',
             ),
@@ -1295,7 +1288,7 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
             child: GestureDetector(
               onTap: () => onToggleService(service),
               child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 6.h),
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
                 decoration: BoxDecoration(
                   color: isSelected ? const Color(0xFF1F2937) : Colors.white,
                   borderRadius: BorderRadius.circular(8.r),
