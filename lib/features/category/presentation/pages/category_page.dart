@@ -253,33 +253,36 @@ class _CategoryPageState extends State<CategoryPage> {
         onTap: () => _onFiltersChanged(
           _filters.copyWith(hasOffers: !_filters.hasOffers),
         ),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSizes.paddingM,
-            vertical: AppSizes.paddingS + 2,
-          ),
-          decoration: BoxDecoration(
-            color: HomeDesignTokens.accentBlueBg,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.local_offer_outlined,
-                  size: 18, color: HomeDesignTokens.accentBlue),
-              SizedBox(width: AppSizes.spaceS),
-              Expanded(
-                child: Text(
-                  count == 1
-                      ? '1 salon has offers on $_selectedCategoryName today'
-                      : '$count salons have offers on $_selectedCategoryName today',
+        child: Row(
+          children: [
+            const Icon(Icons.percent_rounded,
+                size: 16, color: HomeDesignTokens.textSecondary),
+            SizedBox(width: 6),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
                   style: context.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: HomeDesignTokens.accentBlue,
+                    fontSize: 13,
+                    color: HomeDesignTokens.textSecondary,
                   ),
+                  children: [
+                    TextSpan(
+                      text: count == 1 ? '1 salon' : '$count salons',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: HomeDesignTokens.textPrimary,
+                      ),
+                    ),
+                    TextSpan(
+                      text: count == 1
+                          ? ' has offers on $_selectedCategoryName today'
+                          : ' have offers on $_selectedCategoryName today',
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -298,7 +301,9 @@ class _CategoryPageState extends State<CategoryPage> {
         }
       },
       child: Scaffold(
-        backgroundColor: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
+        backgroundColor: isDarkMode
+            ? AppColors.backgroundDark
+            : HomeDesignTokens.pageBackground,
         appBar: AppBar(
           backgroundColor:
               isDarkMode ? AppColors.surfaceDark : AppColors.surface,
@@ -344,8 +349,19 @@ class _CategoryPageState extends State<CategoryPage> {
 
             // Filters / Sort / quick picks
             SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(top: AppSizes.spaceS),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: isDarkMode
+                          ? AppColors.borderDark
+                          : HomeDesignTokens.border,
+                      width: 1,
+                    ),
+                  ),
+                ),
+                padding: EdgeInsets.only(top: AppSizes.spaceS, bottom: 12),
                 child: SalonListHeader(
                   showHeading: false,
                   totalRecords: null,

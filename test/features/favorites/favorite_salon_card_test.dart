@@ -63,7 +63,7 @@ void main() {
     )));
     expect(find.text('Velvet Cuts'), findsOneWidget);
     expect(find.text('4.7'), findsOneWidget);
-    expect(find.text('(40)'), findsOneWidget);
+    expect(find.text('40 ratings'), findsOneWidget);
     expect(find.text('Haircut · 1.3 km'), findsOneWidget);
     expect(find.text('Adyar'), findsOneWidget);
     expect(find.text('50% OFF'), findsOneWidget);

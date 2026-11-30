@@ -249,7 +249,8 @@ void main() {
         onSortTap: () {},
         onFiltersTap: () {},
       )));
-      expect(find.text('Filters 2'), findsOneWidget);
+      expect(find.text('Filters'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     });
   });
 

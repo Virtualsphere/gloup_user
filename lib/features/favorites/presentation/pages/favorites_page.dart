@@ -97,8 +97,9 @@ class _FavoritesPageState extends State<FavoritesPage> {
             _removedIds.retainWhere(ids.contains);
           },
           child: Scaffold(
-            backgroundColor:
-                isDarkMode ? AppColors.backgroundDark : AppColors.background,
+            backgroundColor: isDarkMode
+                ? AppColors.backgroundDark
+                : HomeDesignTokens.pageBackground,
             body: SafeArea(
               child: BlocBuilder<FavoritesBloc, FavoritesState>(
                 builder: (context, state) {
@@ -122,10 +123,6 @@ class _FavoritesPageState extends State<FavoritesPage> {
                                 state.listStatus == FavoritesListStatus.loaded,
                           ),
                         ),
-                        if (FavoritesFeatureFlags.servicesTab)
-                          SliverToBoxAdapter(
-                            child: _Tabs(salonCount: visible.length),
-                          ),
                         if (state.listStatus == FavoritesListStatus.loading &&
                             state.favoritesList.isEmpty)
                           SliverToBoxAdapter(
@@ -163,8 +160,11 @@ class _FavoritesPageState extends State<FavoritesPage> {
                         if (state.favoritesList.isNotEmpty &&
                             state.listStatus != FavoritesListStatus.failure)
                           SliverPadding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: HomeDesignTokens.screenGutter,
+                            padding: EdgeInsets.fromLTRB(
+                              HomeDesignTokens.screenGutter,
+                              14,
+                              HomeDesignTokens.screenGutter,
+                              0,
                             ),
                             sliver: SliverList(
                               delegate: SliverChildBuilderDelegate(
@@ -215,70 +215,106 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final isDarkMode = context.theme.brightness == Brightness.dark;
+    final surfaceColor =
+        isDarkMode ? AppColors.backgroundDark : HomeDesignTokens.surface;
+    final borderColor = isDarkMode
+        ? Colors.white.withValues(alpha: 0.12)
+        : HomeDesignTokens.border;
+    final titleColor =
+        isDarkMode ? Colors.white : HomeDesignTokens.textPrimary;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+      ),
       padding: EdgeInsets.fromLTRB(
         HomeDesignTokens.screenGutter,
         16,
         HomeDesignTokens.screenGutter,
-        12,
+        14,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Favorites',
-            style: GoogleFonts.inter(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: HomeDesignTokens.textPrimary,
-            ),
-          ),
-          if (showCount)
-            Text(
-              savedLabel(savedCount),
-              key: const Key('favorites_saved'),
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                color: HomeDesignTokens.textSecondary,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                'Favorites',
+                style: GoogleFonts.inter(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
               ),
-            ),
+              if (showCount)
+                Text(
+                  savedLabel(savedCount),
+                  key: const Key('favorites_saved'),
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: HomeDesignTokens.textSecondary,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _SegmentPill(
+                label: 'Salons · $savedCount',
+                selected: true,
+              ),
+              if (FavoritesFeatureFlags.servicesTab) ...[
+                const SizedBox(width: 8),
+                const _SegmentPill(
+                  label: 'Services · 0',
+                  selected: false,
+                ),
+              ],
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-/// Salons / Services tabs. Only built while the Services flag is on.
-class _Tabs extends StatelessWidget {
-  final int salonCount;
+class _SegmentPill extends StatelessWidget {
+  final String label;
+  final bool selected;
 
-  const _Tabs({required this.salonCount});
+  const _SegmentPill({required this.label, required this.selected});
 
   @override
   Widget build(BuildContext context) {
-    Widget tab(String label, bool selected) => Padding(
-          padding: const EdgeInsets.only(right: 16),
-          child: Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected
-                  ? HomeDesignTokens.textPrimary
-                  : HomeDesignTokens.textHint,
-            ),
-          ),
-        );
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: HomeDesignTokens.screenGutter,
-        vertical: 8,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      decoration: BoxDecoration(
+        color: selected
+            ? HomeDesignTokens.accentBlueBg
+            : HomeDesignTokens.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: selected
+              ? HomeDesignTokens.textPrimary
+              : HomeDesignTokens.border,
+          width: 1,
+        ),
       ),
-      child: Row(
-        children: [
-          tab('Salons · $salonCount', true),
-          tab('Services · 0', false),
-        ],
+      child: Text(
+        label,
+        style: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          color: selected
+              ? HomeDesignTokens.textPrimary
+              : HomeDesignTokens.textSecondary,
+        ),
       ),
     );
   }

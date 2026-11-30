@@ -44,6 +44,23 @@ class SalonListHeader extends StatelessWidget {
       filters.sort == SalonSort.relevance || filters.sort == SalonSort.distance;
   bool get _topRated => filters.minRating == ratingQuickPick;
 
+  String get _sortLabel {
+    switch (filters.sort) {
+      case SalonSort.relevance:
+        return 'Sort';
+      case SalonSort.distance:
+        return 'Sort: Nearest';
+      case SalonSort.rating:
+        return 'Sort: Rating';
+      case SalonSort.priceLowToHigh:
+        return 'Sort: Price ↑';
+      case SalonSort.priceHighToLow:
+        return 'Sort: Price ↓';
+      case SalonSort.earliestSlot:
+        return 'Sort: Earliest';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -82,16 +99,15 @@ class SalonListHeader extends StatelessWidget {
               if (onFiltersTap != null)
                 _Chip(
                   key: const Key('chip_filters'),
-                  label: filters.activeCount > 0
-                      ? 'Filters ${filters.activeCount}'
-                      : 'Filters',
+                  label: 'Filters',
+                  badgeCount: filters.activeCount > 0 ? filters.activeCount : null,
                   icon: Icons.tune_rounded,
-                  selected: filters.activeCount > 0,
+                  selected: false,
                   onTap: onFiltersTap!,
                 ),
               _Chip(
                 key: const Key('chip_sort'),
-                label: 'Sort',
+                label: _sortLabel,
                 trailingIcon: Icons.keyboard_arrow_down_rounded,
                 selected: !_nearest,
                 onTap: onSortTap,
@@ -133,6 +149,7 @@ class SalonListHeader extends StatelessWidget {
 
 class _Chip extends StatelessWidget {
   final String label;
+  final int? badgeCount;
   final IconData? icon;
   final IconData? trailingIcon;
   final bool selected;
@@ -143,11 +160,12 @@ class _Chip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.badgeCount,
     this.icon,
     this.trailingIcon,
   });
 
-  // Figma 3-2 chips: 34 high, radius 10, 1px border, Inter 13 / 600.
+  // Figma 3-2 / 5-2 chips: 34 high, radius 10, 1px border, Inter 13 / 600.
   static const _selectedFill = Color(0xFFE8F3FC);
   static const _selectedBorder = Color(0xFFA9D2F3);
   static const _selectedText = Color(0xFF2E6FA6);
@@ -174,7 +192,7 @@ class _Chip extends StatelessWidget {
             children: [
               if (icon != null) ...[
                 Icon(icon, size: 15.w, color: fg),
-                SizedBox(width: 8.w),
+                SizedBox(width: 6.w),
               ],
               Text(
                 label,
@@ -185,8 +203,29 @@ class _Chip extends StatelessWidget {
                   color: fg,
                 ),
               ),
+              if (badgeCount != null) ...[
+                SizedBox(width: 6.w),
+                Container(
+                  width: 18.w,
+                  height: 18.w,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: HomeDesignTokens.textPrimary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '$badgeCount',
+                    style: GoogleFonts.inter(
+                      fontSize: 11.sp,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
               if (trailingIcon != null) ...[
-                SizedBox(width: 8.w),
+                SizedBox(width: 6.w),
                 Icon(trailingIcon, size: 15.w, color: fg),
               ],
             ],

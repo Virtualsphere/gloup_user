@@ -86,8 +86,8 @@ class CategorySalonRow extends StatelessWidget {
         padding: EdgeInsets.all(10.w),
         decoration: BoxDecoration(
           color: HomeDesignTokens.surface,
-          borderRadius: BorderRadius.circular(HomeDesignTokens.cardRadius.r),
-          border: Border.all(color: HomeDesignTokens.border),
+          borderRadius: BorderRadius.circular(16.r),
+          boxShadow: HomeDesignTokens.salonCardShadow,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

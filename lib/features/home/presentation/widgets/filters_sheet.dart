@@ -8,12 +8,10 @@ import 'package:tressy/features/home/domain/entities/filter_state.dart';
 
 enum FilterPane { sort, gender, rating, distance, price, offers }
 
-/// Filters and sorting bottom sheet (Figma 6-2): left rail with a dot on tabs
-/// that have a selection, the active pane on the right, quick picks on top and
-/// a footer with Clear all and a live "Show N salons" button.
-///
-/// Only panes the list endpoint can honour are shown: Services and Open now
-/// need backend data that does not exist yet.
+/// Filters and sorting bottom sheet (Figma 6-2): left rail with a white active
+/// tab + left dark indicator bar and blue dots on active filters, right pane
+/// with uppercase section header, radio options and QUICK PICKS chips, and a
+/// footer with outlined Clear all + solid dark "Show N salons".
 class FiltersSheet extends StatefulWidget {
   final FilterState initial;
 
@@ -162,7 +160,7 @@ class _FiltersSheetState extends State<FiltersSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final height = MediaQuery.of(context).size.height * 0.85;
+    final height = MediaQuery.of(context).size.height * 0.78;
 
     return SafeArea(
       child: SizedBox(
@@ -170,11 +168,10 @@ class _FiltersSheetState extends State<FiltersSheet> {
         child: Column(
           children: [
             _header(context),
-            _quickPicks(),
             const Divider(height: 1, color: HomeDesignTokens.border),
             Expanded(
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _rail(),
                   const VerticalDivider(
@@ -193,7 +190,7 @@ class _FiltersSheetState extends State<FiltersSheet> {
 
   Widget _header(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(16.w, 14.h, 8.w, 4.h),
+      padding: EdgeInsets.fromLTRB(16.w, 14.h, 8.w, 10.h),
       child: Row(
         children: [
           Expanded(
@@ -208,7 +205,10 @@ class _FiltersSheetState extends State<FiltersSheet> {
           ),
           IconButton(
             key: const Key('filters_close'),
-            icon: const Icon(Icons.close_rounded),
+            icon: const Icon(
+              Icons.close_rounded,
+              color: HomeDesignTokens.textPrimary,
+            ),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -216,50 +216,10 @@ class _FiltersSheetState extends State<FiltersSheet> {
     );
   }
 
-  Widget _quickPicks() {
-    final topRated = _draft.minRating == 4.0;
-    final unisex = _draft.gender == GenderFilter.unisex;
-    final under300 = _draft.minPrice == null && _draft.maxPrice == 300;
-
-    return SizedBox(
-      height: 44.h,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
-        child: Row(
-          children: [
-            _QuickChip(
-              key: const Key('quick_rating'),
-              label: 'Rating 4.0+',
-              selected: topRated,
-              onTap: () => _update(topRated
-                  ? _draft.copyWith(clearMinRating: true)
-                  : _draft.copyWith(minRating: 4.0)),
-            ),
-            _QuickChip(
-              key: const Key('quick_unisex'),
-              label: 'Unisex',
-              selected: unisex,
-              onTap: () => _update(unisex
-                  ? _draft.copyWith(clearGender: true)
-                  : _draft.copyWith(gender: GenderFilter.unisex)),
-            ),
-            _QuickChip(
-              key: const Key('quick_under_300'),
-              label: 'Under ₹300',
-              selected: under300,
-              onTap: () =>
-                  _update(_draft.withPriceRange(null, under300 ? null : 300)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _rail() {
-    return SizedBox(
-      width: 112.w,
+    return Container(
+      width: 116.w,
+      color: HomeDesignTokens.pageBackground,
       child: ListView(
         children: [
           for (final pane in FilterPane.values)
@@ -267,33 +227,49 @@ class _FiltersSheetState extends State<FiltersSheet> {
               key: Key('rail_${pane.name}'),
               onTap: () => setState(() => _pane = pane),
               child: Container(
-                color: pane == _pane
-                    ? HomeDesignTokens.pageBackground
-                    : Colors.transparent,
-                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 16.h),
+                decoration: BoxDecoration(
+                  color: pane == _pane
+                      ? HomeDesignTokens.surface
+                      : Colors.transparent,
+                  border: Border(
+                    left: BorderSide(
+                      color: pane == _pane
+                          ? HomeDesignTokens.textPrimary
+                          : Colors.transparent,
+                      width: 3.w,
+                    ),
+                  ),
+                ),
+                padding: EdgeInsets.fromLTRB(13.w, 16.h, 12.w, 16.h),
                 child: Row(
                   children: [
-                    Expanded(
+                    Flexible(
                       child: Text(
                         FiltersSheet.paneLabels[pane]!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 14.sp,
                           fontWeight:
                               pane == _pane ? FontWeight.w700 : FontWeight.w500,
-                          color: HomeDesignTokens.textPrimary,
+                          color: pane == _pane
+                              ? HomeDesignTokens.textPrimary
+                              : HomeDesignTokens.textSecondary,
                         ),
                       ),
                     ),
-                    if (FiltersSheet.paneHasSelection(pane, _draft))
+                    if (FiltersSheet.paneHasSelection(pane, _draft)) ...[
+                      SizedBox(width: 6.w),
                       Container(
                         key: Key('dot_${pane.name}'),
-                        width: 7.w,
-                        height: 7.w,
+                        width: 6.w,
+                        height: 6.w,
                         decoration: const BoxDecoration(
                           color: HomeDesignTokens.accentBlue,
                           shape: BoxShape.circle,
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -398,11 +374,86 @@ class _FiltersSheetState extends State<FiltersSheet> {
               ),
             ),
             value: _draft.hasOffers,
+            activeTrackColor: HomeDesignTokens.textPrimary,
             onChanged: (v) => _update(_draft.copyWith(hasOffers: v)),
           ),
         ];
     }
-    return ListView(children: options);
+
+    return ListView(
+      padding: EdgeInsets.only(top: 14.h, bottom: 16.h),
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 6.h),
+          child: Text(
+            FiltersSheet.paneLabels[_pane]!.toUpperCase(),
+            style: GoogleFonts.inter(
+              fontSize: 11.sp,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.7,
+              color: HomeDesignTokens.textHint,
+            ),
+          ),
+        ),
+        ...options,
+        SizedBox(height: 16.h),
+        _quickPicksSection(),
+      ],
+    );
+  }
+
+  Widget _quickPicksSection() {
+    final topRated = _draft.minRating == 4.0;
+    final unisex = _draft.gender == GenderFilter.unisex;
+    final under300 = _draft.minPrice == null && _draft.maxPrice == 300;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'QUICK PICKS',
+            style: GoogleFonts.inter(
+              fontSize: 11.sp,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.7,
+              color: HomeDesignTokens.textHint,
+            ),
+          ),
+          SizedBox(height: 10.h),
+          Wrap(
+            spacing: 8.w,
+            runSpacing: 8.h,
+            children: [
+              _QuickChip(
+                key: const Key('quick_rating'),
+                label: 'Rating 4.0+',
+                selected: topRated,
+                onTap: () => _update(topRated
+                    ? _draft.copyWith(clearMinRating: true)
+                    : _draft.copyWith(minRating: 4.0)),
+              ),
+              _QuickChip(
+                key: const Key('quick_unisex'),
+                label: 'Unisex',
+                selected: unisex,
+                onTap: () => _update(unisex
+                    ? _draft.copyWith(clearGender: true)
+                    : _draft.copyWith(gender: GenderFilter.unisex)),
+              ),
+              _QuickChip(
+                key: const Key('quick_under_300'),
+                label: 'Under ₹300',
+                selected: under300,
+                onTap: () =>
+                    _update(_draft.withPriceRange(null, under300 ? null : 300)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _footer(BuildContext context) {
@@ -410,21 +461,32 @@ class _FiltersSheetState extends State<FiltersSheet> {
       padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 12.h),
       child: Row(
         children: [
-          TextButton(
-            key: const Key('filters_clear'),
-            onPressed: _draft.isEmpty ? null : () => _update(FilterState.empty),
-            child: Text(
-              'Clear all',
-              style: GoogleFonts.inter(
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w600,
+          SizedBox(
+            height: 46.h,
+            child: OutlinedButton(
+              key: const Key('filters_clear'),
+              onPressed: _draft.isEmpty ? null : () => _update(FilterState.empty),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: HomeDesignTokens.textPrimary,
+                side: const BorderSide(color: HomeDesignTokens.border),
+                padding: EdgeInsets.symmetric(horizontal: 18.w),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+              ),
+              child: Text(
+                'Clear all',
+                style: GoogleFonts.inter(
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
-          SizedBox(width: 8.w),
+          SizedBox(width: 12.w),
           Expanded(
             child: SizedBox(
-              height: 48.h,
+              height: 46.h,
               child: ElevatedButton(
                 key: const Key('filters_apply'),
                 onPressed: (_count == 0 && !_counting)
@@ -435,7 +497,7 @@ class _FiltersSheetState extends State<FiltersSheet> {
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14.r),
+                    borderRadius: BorderRadius.circular(12.r),
                   ),
                 ),
                 child: Text(
@@ -469,20 +531,54 @@ class _Option extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.symmetric(horizontal: 16.w),
-      title: Text(
-        label,
-        style: GoogleFonts.inter(
-          fontSize: 14.sp,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: HomeDesignTokens.textPrimary,
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 14.sp,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                  color: HomeDesignTokens.textPrimary,
+                ),
+              ),
+            ),
+            SizedBox(width: 10.w),
+            Container(
+              width: 20.w,
+              height: 20.w,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected
+                    ? HomeDesignTokens.textPrimary
+                    : Colors.transparent,
+                border: Border.all(
+                  color: selected
+                      ? HomeDesignTokens.textPrimary
+                      : HomeDesignTokens.border,
+                  width: 1.5,
+                ),
+              ),
+              child: selected
+                  ? Center(
+                      child: Container(
+                        width: 7.w,
+                        height: 7.w,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+          ],
         ),
       ),
-      trailing: selected
-          ? const Icon(Icons.check_rounded, color: HomeDesignTokens.accentBlue)
-          : null,
-      onTap: onTap,
     );
   }
 }
@@ -503,31 +599,27 @@ class _QuickChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg =
         selected ? HomeDesignTokens.accentBlue : HomeDesignTokens.textPrimary;
-    return Padding(
-      padding: EdgeInsets.only(right: 8.w),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          alignment: Alignment.center,
-          padding: EdgeInsets.symmetric(horizontal: 12.w),
-          decoration: BoxDecoration(
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: selected
+              ? HomeDesignTokens.accentBlueBg
+              : HomeDesignTokens.surface,
+          borderRadius: BorderRadius.circular(HomeDesignTokens.chipRadius.r),
+          border: Border.all(
             color: selected
-                ? HomeDesignTokens.accentBlueBg
-                : HomeDesignTokens.surface,
-            borderRadius: BorderRadius.circular(HomeDesignTokens.chipRadius.r),
-            border: Border.all(
-              color: selected
-                  ? HomeDesignTokens.accentBlue
-                  : HomeDesignTokens.border,
-            ),
+                ? HomeDesignTokens.accentBlueBorder
+                : HomeDesignTokens.border,
           ),
-          child: Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w600,
-              color: fg,
-            ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 13.sp,
+            fontWeight: FontWeight.w500,
+            color: fg,
           ),
         ),
       ),

@@ -41,7 +41,7 @@ class HomeProfileAvatar extends StatelessWidget {
             LocalStorageService.isLoggedIn && profilePicUrl.isNotEmpty;
 
         return InkWell(
-          onTap: () => context.pushNamed(RouteNames.personalProfile),
+          onTap: () => context.goNamed(RouteNames.personalProfile),
           borderRadius: BorderRadius.circular(AppSizes.radiusCircular),
           child: Container(
             width: 40,
