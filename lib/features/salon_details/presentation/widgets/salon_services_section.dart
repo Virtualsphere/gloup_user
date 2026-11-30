@@ -133,6 +133,17 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
       case 'popular':
         list.sort((a, b) => (b.isPopular ? 1 : 0).compareTo(a.isPopular ? 1 : 0));
         break;
+      case 'biggest_discount':
+        list.sort((a, b) {
+          final discA = (a.originalPrice != null && a.originalPrice! > a.price)
+              ? (a.originalPrice! - a.price) / a.originalPrice!
+              : 0.0;
+          final discB = (b.originalPrice != null && b.originalPrice! > b.price)
+              ? (b.originalPrice! - b.price) / b.originalPrice!
+              : 0.0;
+          return discB.compareTo(discA);
+        });
+        break;
       default:
         if (currentCategory == 'Featured') {
           final popular = list.where((s) => s.isPopular).toList();
@@ -488,6 +499,67 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               ),
             ),
           ),
+          SizedBox(width: 8.w),
+          GestureDetector(
+            onTap: () async {
+              final picked = await ServicesFilterSheet.show(
+                context,
+                initial: _filterState,
+                categories: serviceCategories,
+                countFor: (draft) => _applyFilters(
+                  salonDetail.services,
+                  draft,
+                  _selectedGender,
+                  currentCategory,
+                ).length,
+              );
+              if (picked != null && mounted) {
+                setState(() => _filterState = picked);
+              }
+            },
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 11.w),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: _filterState.sortBy != 'recommended'
+                    ? HomeDesignTokens.accentBlueBg
+                    : HomeDesignTokens.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: _filterState.sortBy != 'recommended'
+                      ? HomeDesignTokens.accentBlueBorder
+                      : HomeDesignTokens.border,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.swap_vert_rounded,
+                      size: 14.w,
+                      color: _filterState.sortBy != 'recommended'
+                          ? HomeDesignTokens.accentBlue
+                          : HomeDesignTokens.textPrimary),
+                  SizedBox(width: 4.w),
+                  Text(
+                    'Sort',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w600,
+                      color: _filterState.sortBy != 'recommended'
+                          ? HomeDesignTokens.accentBlue
+                          : HomeDesignTokens.textPrimary,
+                    ),
+                  ),
+                  SizedBox(width: 2.w),
+                  Icon(Icons.keyboard_arrow_down_rounded,
+                      size: 15.w,
+                      color: _filterState.sortBy != 'recommended'
+                          ? HomeDesignTokens.accentBlue
+                          : HomeDesignTokens.textSecondary),
+                ],
+              ),
+            ),
+          ),
           if (_filterState.category != null) ...[
             SizedBox(width: 8.w),
             _removableChip(
@@ -658,13 +730,28 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
           ),
         ),
         if (loosened.isNotEmpty) ...[
-          Text(
-            'Closest matches',
-            style: GoogleFonts.inter(
-              fontSize: 15.sp,
-              fontWeight: FontWeight.w700,
-              color: HomeDesignTokens.textPrimary,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Closest matches',
+                style: GoogleFonts.inter(
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.w700,
+                  color: HomeDesignTokens.textPrimary,
+                ),
+              ),
+              Text(
+                [
+                  if (_filterState.category != null) _filterState.category!,
+                  if (_filterState.withOffersOnly) 'with offers',
+                ].join(' · '),
+                style: GoogleFonts.inter(
+                  fontSize: 12.sp,
+                  color: HomeDesignTokens.textSecondary,
+                ),
+              ),
+            ],
           ),
           SizedBox(height: 10.h),
           for (final s in loosened)

@@ -150,12 +150,23 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
       ),
       child: Column(
         children: [
+          SizedBox(height: 8.h),
+          Center(
+            child: Container(
+              width: 36.w,
+              height: 4.h,
+              decoration: BoxDecoration(
+                color: HomeDesignTokens.border,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ),
           Padding(
-            padding: EdgeInsets.fromLTRB(20.w, 16.h, 12.w, 12.h),
+            padding: EdgeInsets.fromLTRB(20.w, 10.h, 12.w, 10.h),
             child: Row(
               children: [
                 Text(
-                  'Filter & sort services',
+                  'Sort & filter',
                   style: GoogleFonts.inter(
                     fontSize: 17.sp,
                     fontWeight: FontWeight.w700,
@@ -300,52 +311,56 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 12.h),
+              padding: EdgeInsets.fromLTRB(20.w, 12.h, 16.w, 12.h),
               child: Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () =>
-                          setState(() => _draft = ServiceFilterState.empty),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: HomeDesignTokens.textPrimary,
-                        side: const BorderSide(color: HomeDesignTokens.border),
-                        padding: EdgeInsets.symmetric(vertical: 13.h),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.r),
+                  GestureDetector(
+                    onTap: () =>
+                        setState(() => _draft = ServiceFilterState.empty),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Clear all',
+                          style: GoogleFonts.inter(
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w600,
+                            color: HomeDesignTokens.textPrimary,
+                            decoration: TextDecoration.underline,
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        _draft.activeCount > 0
-                            ? 'Clear all · ${_draft.activeCount}'
-                            : 'Clear all',
-                        style: GoogleFonts.inter(
-                          fontSize: 13.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                        if (_draft.activeCount > 0) ...[
+                          SizedBox(height: 2.h),
+                          Text(
+                            '${_draft.activeCount} ${_draft.activeCount == 1 ? 'filter' : 'filters'} applied',
+                            style: GoogleFonts.inter(
+                              fontSize: 11.sp,
+                              color: HomeDesignTokens.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.of(context).pop(_draft),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: HomeDesignTokens.textPrimary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: EdgeInsets.symmetric(vertical: 13.h),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
+                  const Spacer(),
+                  ElevatedButton(
+                    onPressed: () => Navigator.of(context).pop(_draft),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1F2937),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: EdgeInsets.symmetric(
+                          horizontal: 22.w, vertical: 13.h),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.r),
                       ),
-                      child: Text(
-                        'Show $matchingCount ${matchingCount == 1 ? 'service' : 'services'}',
-                        style: GoogleFonts.inter(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    ),
+                    child: Text(
+                      'Show $matchingCount ${matchingCount == 1 ? 'service' : 'services'}',
+                      style: GoogleFonts.inter(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -362,21 +377,25 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
     switch (_activePane) {
       case _ServiceFilterPane.sortBy:
         const options = [
-          ('recommended', 'Recommended'),
-          ('price_low', 'Price: Low to high'),
-          ('price_high', 'Price: High to low'),
-          ('duration_short', 'Shortest duration'),
-          ('popular', 'Most popular'),
+          ('popular', 'Popularity'),
+          ('price_low', 'Price: low to high'),
+          ('price_high', 'Price: high to low'),
+          ('duration_short', 'Duration: shortest first'),
+          ('biggest_discount', 'Biggest discount'),
+          ('recommended', 'Rating: high to low'),
         ];
         return [
           _sectionHeader('SORT BY'),
-          for (final (value, label) in options)
+          for (var i = 0; i < options.length; i++) ...[
             _radioRow(
-              label: label,
-              selected: _draft.sortBy == value,
+              label: options[i].$2,
+              selected: _draft.sortBy == options[i].$1,
               onTap: () =>
-                  setState(() => _draft = _draft.copyWith(sortBy: value)),
+                  setState(() => _draft = _draft.copyWith(sortBy: options[i].$1)),
             ),
+            if (i < options.length - 1)
+              const Divider(height: 1, color: HomeDesignTokens.border),
+          ],
         ];
 
       case _ServiceFilterPane.category:
@@ -497,12 +516,25 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 10.h),
+        padding: EdgeInsets.symmetric(vertical: 11.h),
         child: Row(
           children: [
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 13.sp,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected
+                      ? HomeDesignTokens.textPrimary
+                      : HomeDesignTokens.textSecondary,
+                ),
+              ),
+            ),
+            SizedBox(width: 10.w),
             Container(
-              width: 20.w,
-              height: 20.w,
+              width: 19.w,
+              height: 19.w,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: selected
@@ -518,25 +550,14 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
               alignment: Alignment.center,
               child: selected
                   ? Container(
-                      width: 7.w,
-                      height: 7.w,
+                      width: 6.w,
+                      height: 6.w,
                       decoration: const BoxDecoration(
                         color: Colors.white,
                         shape: BoxShape.circle,
                       ),
                     )
                   : null,
-            ),
-            SizedBox(width: 12.w),
-            Expanded(
-              child: Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: 14.sp,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: HomeDesignTokens.textPrimary,
-                ),
-              ),
             ),
           ],
         ),
