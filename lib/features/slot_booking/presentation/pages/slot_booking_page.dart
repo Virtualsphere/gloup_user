@@ -274,8 +274,16 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
 
   double get _totalPrice {
     final total = widget.bookingData?['totalPrice'];
-    if (total is num) return total.toDouble();
-    return 0;
+    if (total is num && total > 0) return total.toDouble();
+    final list = widget.bookingData?['selectedServices'] as List?;
+    if (list == null || list.isEmpty) return 0;
+    var sum = 0.0;
+    for (final s in list) {
+      if (s is Map && s['price'] is num) {
+        sum += (s['price'] as num).toDouble();
+      }
+    }
+    return sum;
   }
 
   String _format12Compact(String time24) {
