@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_icons.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/salon_detail_design_tokens.dart';
+import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_state.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_details_shimmers.dart';
@@ -77,31 +80,52 @@ class SalonHeaderSection extends StatelessWidget {
                         ),
                       )
                     : Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          AppSizes.padding,
-                          AppSizes.paddingS,
-                          AppSizes.padding,
-                          0,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildTitleAndCrownSection(
-                              context,
-                              isDarkMode,
-                              state.salonDetail!,
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: isDarkMode
+                                ? AppColors.surfaceDark
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: isDarkMode
+                                  ? AppColors.borderDark
+                                  : const Color(0xFFE5E7EB),
                             ),
-                            const SizedBox(
-                              height:
-                                  SalonDetailDesignTokens.infoSheetSectionGap,
-                            ),
-                            _buildInfoSection(
-                              context,
-                              isDarkMode,
-                              state.salonDetail!,
-                            ),
-                          ],
+                            boxShadow: isDarkMode
+                                ? null
+                                : const [
+                                    BoxShadow(
+                                      color: Color(0x0A000000),
+                                      blurRadius: 12,
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ],
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildTitleAndCrownSection(
+                                context,
+                                isDarkMode,
+                                state.salonDetail!,
+                              ),
+                              Divider(
+                                height: 18,
+                                thickness: 1,
+                                color: isDarkMode
+                                    ? AppColors.borderDark
+                                    : const Color(0xFFF1F5F9),
+                              ),
+                              _buildInfoSection(
+                                context,
+                                isDarkMode,
+                                state.salonDetail!,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
               ),
@@ -332,40 +356,68 @@ class SalonHeaderSection extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ...icons,
-        const SizedBox(width: 4),
+        const SizedBox(width: 6),
         Text(
-          gender,
+          normalized.contains('unisex')
+              ? 'Unisex salon'
+              : (normalized.contains('women') || normalized.contains('female'))
+                  ? "Women's salon"
+                  : (normalized.contains('men') || normalized.contains('male'))
+                      ? "Men's salon"
+                      : gender,
           style: GoogleFonts.inter(
             fontSize: 12,
-            fontWeight: FontWeight.w400,
+            fontWeight: FontWeight.w500,
             color: labelColor,
-            height: 24 / 12,
+            height: 20 / 12,
           ),
         ),
       ],
     );
   }
 
+  String? _computeDistanceLabel(
+      BuildContext context, SalonDetailEntity salonDetail) {
+    try {
+      final loc = context.read<LocationProvider?>();
+      if (loc == null ||
+          (salonDetail.location.latitude == 0 &&
+              salonDetail.location.longitude == 0)) {
+        return null;
+      }
+      final meters = Geolocator.distanceBetween(
+        loc.latitude,
+        loc.longitude,
+        salonDetail.location.latitude,
+        salonDetail.location.longitude,
+      );
+      final km = meters / 1000.0;
+      if (km > 500) return null;
+      final mins = (km * 4).round().clamp(2, 90);
+      return '${km.toStringAsFixed(1)} km · $mins min';
+    } catch (_) {
+      return null;
+    }
+  }
+
   Widget _buildInfoSection(
       BuildContext context, bool isDarkMode, SalonDetailEntity salonDetail) {
+    final distanceLabel = _computeDistanceLabel(context, salonDetail);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2.0),
-              child: SvgPicture.asset(
-                'assets/icons/ic_location.svg',
-                width: 16,
-                height: 16,
-                colorFilter: ColorFilter.mode(
-                  isDarkMode
-                      ? AppColors.textSecondaryDark
-                      : const Color(0xFF737373),
-                  BlendMode.srcIn,
-                ),
+            SvgPicture.asset(
+              'assets/icons/ic_location.svg',
+              width: 16,
+              height: 16,
+              colorFilter: ColorFilter.mode(
+                isDarkMode
+                    ? AppColors.textSecondaryDark
+                    : const Color(0xFF737373),
+                BlendMode.srcIn,
               ),
             ),
             const SizedBox(width: 10),
@@ -378,11 +430,25 @@ class SalonHeaderSection extends StatelessWidget {
                       : const Color(0xFF737373),
                   fontSize: 12,
                   fontWeight: FontWeight.w400,
-                  height: 20 / 12,
+                  height: 18 / 12,
                 ),
-                maxLines: 2,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (distanceLabel != null) ...[
+              const SizedBox(width: 8),
+              Text(
+                distanceLabel,
+                style: GoogleFonts.inter(
+                  color: isDarkMode
+                      ? AppColors.textPrimaryDark
+                      : const Color(0xFF111827),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 10),
