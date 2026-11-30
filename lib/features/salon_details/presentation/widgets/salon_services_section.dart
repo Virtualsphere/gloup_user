@@ -45,12 +45,20 @@ class SalonServicesSection extends StatefulWidget {
 class _SalonServicesSectionState extends State<SalonServicesSection> {
   ServiceFilterState _filterState = ServiceFilterState.empty;
   String _selectedGender = 'all'; // 'all' | 'male' | 'female'
+  String _serviceSearchQuery = '';
+  final TextEditingController _serviceSearchController = TextEditingController();
   late final DateTime _flashEndTime;
 
   @override
   void initState() {
     super.initState();
     _flashEndTime = DateTime.now().add(const Duration(hours: 2, minutes: 14));
+  }
+
+  @override
+  void dispose() {
+    _serviceSearchController.dispose();
+    super.dispose();
   }
 
   bool get isDarkMode => widget.isDarkMode;
@@ -81,6 +89,13 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     String currentCategory,
   ) {
     var list = source.where((s) {
+      if (_serviceSearchQuery.isNotEmpty) {
+        final q = _serviceSearchQuery.toLowerCase();
+        if (!s.name.toLowerCase().contains(q) &&
+            !s.category.toLowerCase().contains(q)) {
+          return false;
+        }
+      }
       if (genderFilter != 'all') {
         final g = _resolveServiceGender(s, salonDetail.gender);
         if (g != 'unisex' && g != genderFilter) return false;
@@ -216,6 +231,8 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
           ),
         _buildGenderToggleBar(maleCount, femaleCount),
         SizedBox(height: 10.h),
+        _buildServiceSearchField(),
+        SizedBox(height: 10.h),
         _buildFilterChipBar(serviceCategories, currentCategory),
         const SizedBox(height: 10),
         SizedBox(
@@ -337,6 +354,51 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   : HomeDesignTokens.textSecondary,
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildServiceSearchField() {
+    return Container(
+      height: 40.h,
+      decoration: BoxDecoration(
+        color: isDarkMode ? AppColors.surfaceDark : const Color(0xFFF3F4F6),
+        borderRadius: BorderRadius.circular(10.r),
+      ),
+      child: TextField(
+        controller: _serviceSearchController,
+        onChanged: (v) => setState(() => _serviceSearchQuery = v.trim()),
+        style: GoogleFonts.inter(
+          fontSize: 13.sp,
+          color: isDarkMode ? Colors.white : HomeDesignTokens.textPrimary,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Search in ${salonDetail.name} services',
+          hintStyle: GoogleFonts.inter(
+            fontSize: 13.sp,
+            color: HomeDesignTokens.textSecondary,
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 18.w,
+            color: HomeDesignTokens.textSecondary,
+          ),
+          suffixIcon: _serviceSearchQuery.isNotEmpty
+              ? IconButton(
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 16.w,
+                    color: HomeDesignTokens.textSecondary,
+                  ),
+                  onPressed: () {
+                    _serviceSearchController.clear();
+                    setState(() => _serviceSearchQuery = '');
+                  },
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.symmetric(vertical: 10.h),
         ),
       ),
     );

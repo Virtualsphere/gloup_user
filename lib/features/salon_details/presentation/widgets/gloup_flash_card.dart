@@ -60,13 +60,6 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
     super.dispose();
   }
 
-  String _formatCountdown(Duration d) {
-    final h = d.inHours.toString().padLeft(2, '0');
-    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return '$h:$m:$s';
-  }
-
   String _formatEndTime(DateTime dt) {
     final hour12 = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
     final min = dt.minute.toString().padLeft(2, '0');
@@ -95,52 +88,70 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
     final progress =
         (widget.bookedSlots / widget.totalSlots).clamp(0.0, 1.0);
 
+    final h = _remaining.inHours.toString().padLeft(2, '0');
+    final m = (_remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (_remaining.inSeconds % 60).toString().padLeft(2, '0');
+
     return Container(
       margin: EdgeInsets.only(bottom: 14.h),
       padding: EdgeInsets.all(14.w),
       decoration: BoxDecoration(
-        color: HomeDesignTokens.textPrimary,
+        color: const Color(0xFF1F242D),
         borderRadius: BorderRadius.circular(16.r),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.bolt_rounded, size: 15.w, color: const Color(0xFFFACC15)),
-              SizedBox(width: 4.w),
-              Text(
-                'GLOUP FLASH',
-                style: GoogleFonts.inter(
-                  fontSize: 11.sp,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.7,
-                  color: const Color(0xFFFACC15),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.bolt_rounded,
+                            size: 14.w, color: const Color(0xFF93C5FD)),
+                        SizedBox(width: 4.w),
+                        Text(
+                          'GLOUP FLASH',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.sp,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.7,
+                            color: const Color(0xFF93C5FD),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      'Today till ${_formatEndTime(widget.flashEndTime)}',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.sp,
+                        color: const Color(0xFF9CA3AF),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              SizedBox(width: 8.w),
-              Text(
-                'Today till ${_formatEndTime(widget.flashEndTime)}',
-                style: GoogleFonts.inter(
-                  fontSize: 11.sp,
-                  color: Colors.white70,
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'Ends in ${_formatCountdown(_remaining)}',
-                  style: GoogleFonts.inter(
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+              Row(
+                children: [
+                  Text(
+                    'Ends in',
+                    style: GoogleFonts.inter(
+                      fontSize: 11.sp,
+                      color: const Color(0xFF9CA3AF),
+                    ),
                   ),
-                ),
+                  SizedBox(width: 6.w),
+                  _countdownTile(h),
+                  _countdownColon(),
+                  _countdownTile(m),
+                  _countdownColon(),
+                  _countdownTile(s),
+                ],
               ),
             ],
           ),
@@ -152,8 +163,8 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                   borderRadius: BorderRadius.circular(10.r),
                   child: SalonNetworkImage(
                     imageUrl: image,
-                    width: 56.w,
-                    height: 56.w,
+                    width: 52.w,
+                    height: 52.w,
                     showErrorLabel: false,
                     logTag: 'FlashService',
                   ),
@@ -169,7 +180,7 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: 15.sp,
+                        fontSize: 14.sp,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
@@ -179,7 +190,7 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                       service.duration.formattedDuration,
                       style: GoogleFonts.inter(
                         fontSize: 12.sp,
-                        color: Colors.white70,
+                        color: const Color(0xFF9CA3AF),
                       ),
                     ),
                     SizedBox(height: 4.h),
@@ -188,7 +199,7 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                         Text(
                           '₹${service.price.toInt()}',
                           style: GoogleFonts.inter(
-                            fontSize: 16.sp,
+                            fontSize: 14.sp,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
@@ -206,21 +217,12 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                         ],
                         if (discountPct > 0) ...[
                           SizedBox(width: 6.w),
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: 6.w, vertical: 2.h),
-                            decoration: BoxDecoration(
-                              color: HomeDesignTokens.offerGreen
-                                  .withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(4.r),
-                            ),
-                            child: Text(
-                              '$discountPct% OFF',
-                              style: GoogleFonts.inter(
-                                fontSize: 10.sp,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF86EFAC),
-                              ),
+                          Text(
+                            '$discountPct% OFF',
+                            style: GoogleFonts.inter(
+                              fontSize: 11.sp,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF93C5FD),
                             ),
                           ),
                         ],
@@ -235,57 +237,95 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
           Row(
             children: [
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 5.h,
-                    backgroundColor: Colors.white.withValues(alpha: 0.16),
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      Color(0xFFFACC15),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 4.h,
+                        backgroundColor: const Color(0xFF374151),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Color(0xFF93C5FD),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 5.h),
+                    Text(
+                      '${widget.bookedSlots} of ${widget.totalSlots} flash slots booked',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.sp,
+                        color: const Color(0xFF9CA3AF),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: 12.w),
+              SizedBox(
+                height: 36.h,
+                child: ElevatedButton(
+                  onPressed: () => widget.onBookFlash(service),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: widget.isAdded
+                        ? Colors.white.withValues(alpha: 0.16)
+                        : const Color(0xFFBAE6FD),
+                    foregroundColor: widget.isAdded
+                        ? Colors.white
+                        : const Color(0xFF0F172A),
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 14.w),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                  ),
+                  child: Text(
+                    widget.isAdded
+                        ? 'Added ✓'
+                        : 'Book at ₹${service.price.toInt()}',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.sp,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ),
-              SizedBox(width: 10.w),
-              Text(
-                '${widget.bookedSlots} of ${widget.totalSlots} flash slots booked',
-                style: GoogleFonts.inter(
-                  fontSize: 11.sp,
-                  color: Colors.white70,
-                ),
-              ),
             ],
           ),
-          SizedBox(height: 12.h),
-          SizedBox(
-            width: double.infinity,
-            height: 40.h,
-            child: ElevatedButton(
-              onPressed: () => widget.onBookFlash(service),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: widget.isAdded
-                    ? Colors.white.withValues(alpha: 0.15)
-                    : HomeDesignTokens.accentBlueBg,
-                foregroundColor:
-                    widget.isAdded ? Colors.white : HomeDesignTokens.accentBlue,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-              ),
-              child: Text(
-                widget.isAdded
-                    ? 'Added to booking ✓'
-                    : 'Book at ₹${service.price.toInt()}',
-                style: GoogleFonts.inter(
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _countdownTile(String val) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: const Color(0xFF323844),
+        borderRadius: BorderRadius.circular(6.r),
+      ),
+      child: Text(
+        val,
+        style: GoogleFonts.inter(
+          fontSize: 11.sp,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
+
+  Widget _countdownColon() {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 2.w),
+      child: Text(
+        ':',
+        style: GoogleFonts.inter(
+          fontSize: 11.sp,
+          fontWeight: FontWeight.w700,
+          color: const Color(0xFF9CA3AF),
+        ),
       ),
     );
   }
