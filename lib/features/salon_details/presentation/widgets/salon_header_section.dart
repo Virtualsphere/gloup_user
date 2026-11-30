@@ -37,6 +37,77 @@ class SalonHeaderSection extends StatelessWidget {
         context: context, isDarkMode: isDarkMode, state: state);
   }
 
+  /// Floating white Salon Info Card (for overlapping hero gallery cleanly).
+  Widget buildFloatingCard(BuildContext context) {
+    final sheetColor = isDarkMode
+        ? AppColors.surfaceDark
+        : HomeDesignTokens.pageBackground;
+    return Stack(
+      children: [
+        Positioned(
+          top: 24,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: ColoredBox(color: sheetColor),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: state.isLoading || state.salonDetail == null
+              ? SalonDetailsShimmers.buildHeaderShimmer(context, isDarkMode)
+              : Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: isDarkMode ? AppColors.surfaceDark : Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: isDarkMode
+                          ? AppColors.borderDark
+                          : const Color(0xFFE5E7EB),
+                    ),
+                    boxShadow: isDarkMode
+                        ? null
+                        : const [
+                            BoxShadow(
+                              color: Color(0x14000000),
+                              blurRadius: 16,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTitleAndCrownSection(
+                        context,
+                        isDarkMode,
+                        state.salonDetail!,
+                      ),
+                      Divider(
+                        height: 18,
+                        thickness: 1,
+                        color: isDarkMode
+                            ? AppColors.borderDark
+                            : const Color(0xFFF1F5F9),
+                      ),
+                      _buildInfoSection(
+                        context,
+                        isDarkMode,
+                        state.salonDetail!,
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  /// Pinned tab bar widget.
+  Widget buildPinnedTabBar(BuildContext context) =>
+      _buildTabBar(context, isDarkMode);
+
   Widget _buildInfoSheet({
     required BuildContext context,
     required bool isDarkMode,
@@ -46,95 +117,91 @@ class SalonHeaderSection extends StatelessWidget {
         ? AppColors.surfaceDark
         : HomeDesignTokens.pageBackground;
 
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(SalonDetailDesignTokens.infoSheetTopRadius),
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: sheetColor,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(SalonDetailDesignTokens.infoSheetTopRadius),
-          ),
-          boxShadow:
-              isDarkMode ? null : SalonDetailDesignTokens.infoSheetShadow,
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: ColoredBox(color: sheetColor),
         ),
-        child: Column(
+        Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: state.isLoading || state.salonDetail == null
-                    ? Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          AppSizes.padding,
-                          AppSizes.paddingS,
-                          AppSizes.padding,
-                          0,
-                        ),
-                        child: SalonDetailsShimmers.buildHeaderShimmer(
-                          context,
-                          isDarkMode,
-                        ),
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: isDarkMode
-                                ? AppColors.surfaceDark
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: isDarkMode
-                                  ? AppColors.borderDark
-                                  : const Color(0xFFE5E7EB),
-                            ),
-                            boxShadow: isDarkMode
-                                ? null
-                                : const [
-                                    BoxShadow(
-                                      color: Color(0x0A000000),
-                                      blurRadius: 12,
-                                      offset: Offset(0, 2),
-                                    ),
-                                  ],
+              child: Transform.translate(
+                offset: const Offset(0, -24),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: state.isLoading || state.salonDetail == null
+                      ? Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            AppSizes.padding,
+                            AppSizes.paddingS,
+                            AppSizes.padding,
+                            0,
                           ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildTitleAndCrownSection(
-                                context,
-                                isDarkMode,
-                                state.salonDetail!,
-                              ),
-                              Divider(
-                                height: 18,
-                                thickness: 1,
+                          child: SalonDetailsShimmers.buildHeaderShimmer(
+                            context,
+                            isDarkMode,
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isDarkMode
+                                  ? AppColors.surfaceDark
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
                                 color: isDarkMode
                                     ? AppColors.borderDark
-                                    : const Color(0xFFF1F5F9),
+                                    : const Color(0xFFE5E7EB),
                               ),
-                              _buildInfoSection(
-                                context,
-                                isDarkMode,
-                                state.salonDetail!,
-                              ),
-                            ],
+                              boxShadow: isDarkMode
+                                  ? null
+                                  : const [
+                                      BoxShadow(
+                                        color: Color(0x14000000),
+                                        blurRadius: 16,
+                                        offset: Offset(0, 4),
+                                      ),
+                                    ],
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildTitleAndCrownSection(
+                                  context,
+                                  isDarkMode,
+                                  state.salonDetail!,
+                                ),
+                                Divider(
+                                  height: 18,
+                                  thickness: 1,
+                                  color: isDarkMode
+                                      ? AppColors.borderDark
+                                      : const Color(0xFFF1F5F9),
+                                ),
+                                _buildInfoSection(
+                                  context,
+                                  isDarkMode,
+                                  state.salonDetail!,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
+                ),
               ),
             ),
             _buildTabBar(context, isDarkMode),
           ],
         ),
-      ),
+      ],
     );
   }
 

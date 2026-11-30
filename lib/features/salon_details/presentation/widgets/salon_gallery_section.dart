@@ -39,7 +39,7 @@ class SalonGallerySection extends StatelessWidget {
           top: 0,
           left: 0,
           right: 0,
-          bottom: -SalonDetailDesignTokens.infoSheetTopRadius,
+          bottom: 0,
           child: CarouselSlider(
             options: CarouselOptions(
               height: double.infinity,
@@ -115,7 +115,7 @@ class SalonGallerySection extends StatelessWidget {
           top: 0,
           left: 0,
           right: 0,
-          bottom: -SalonDetailDesignTokens.infoSheetTopRadius,
+          bottom: 0,
           child: IgnorePointer(
             child: const DecoratedBox(
               decoration: BoxDecoration(
@@ -126,7 +126,7 @@ class SalonGallerySection extends StatelessWidget {
         ),
         if (isFullyExpanded && images.isNotEmpty)
           Positioned(
-            bottom: 28,
+            bottom: 34,
             left: 16,
             right: 16,
             child: Row(

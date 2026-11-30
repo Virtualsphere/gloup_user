@@ -320,53 +320,54 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                     controller: _scrollController,
                     clipBehavior: Clip.none,
                     slivers: [
-                      SliverAppBar(
-                        pinned: true,
-                        expandedHeight: carouselHeight,
-                        collapsedHeight: collapsedHeight,
-                        backgroundColor: isDarkMode
-                            ? AppColors.surfaceDark
-                            : SalonDetailDesignTokens.pageBackground,
-                        surfaceTintColor: Colors.transparent,
-                        clipBehavior: Clip.none,
-                        elevation: 0,
-                        shape: pageState.isCollapsed
-                            ? Border(
-                                bottom: BorderSide(
-                                  color: isDarkMode
-                                      ? AppColors.borderDark
-                                      : AppColors.border,
-                                  width: AppSizes.borderWidthThin,
+                      SliverToBoxAdapter(
+                        child: Builder(
+                          builder: (context) {
+                            final headerWidget = SalonHeaderSection(
+                              isDarkMode: isDarkMode,
+                              state: detailState,
+                              activeTabIndex: pageState.activeTabIndex,
+                              tabs: pageCubit.tabs,
+                              onTabChanged: (index) {
+                                context
+                                    .read<SalonDetailsPageCubit>()
+                                    .setActiveTab(index);
+                              },
+                            );
+                            final heroHeight = carouselHeight +
+                                MediaQuery.of(context).padding.top;
+                            return Stack(
+                              children: [
+                                SizedBox(
+                                  height: heroHeight,
+                                  child: detailState.isLoading
+                                      ? SalonDetailsShimmers
+                                          .buildCarouselShimmer(
+                                              context, isDarkMode)
+                                      : detailState.salonDetail != null
+                                          ? SalonGallerySection(
+                                              carouselHeight: heroHeight,
+                                              isDarkMode: isDarkMode,
+                                              isFullyExpanded: true,
+                                              salonDetail:
+                                                  detailState.salonDetail!,
+                                              currentImageIndex:
+                                                  pageState.currentImageIndex,
+                                              onImageChanged: (index) {
+                                                context
+                                                    .read<
+                                                        SalonDetailsPageCubit>()
+                                                    .setImageIndex(index);
+                                              },
+                                            )
+                                          : const SizedBox.shrink(),
                                 ),
-                              )
-                            : null,
-                        automaticallyImplyLeading: false,
-                        flexibleSpace: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final isFullyExpanded =
-                                constraints.maxHeight > collapsedHeight + 50;
-                            return FlexibleSpaceBar(
-                              background: detailState.isLoading
-                                  ? SalonDetailsShimmers.buildCarouselShimmer(
-                                      context, isDarkMode)
-                                  : detailState.salonDetail != null
-                                      ? SalonGallerySection(
-                                          carouselHeight: carouselHeight,
-                                          isDarkMode: isDarkMode,
-                                          isFullyExpanded: isFullyExpanded,
-                                          salonDetail: detailState.salonDetail!,
-                                          currentImageIndex:
-                                              pageState.currentImageIndex,
-                                          onImageChanged: (index) {
-                                            context
-                                                .read<SalonDetailsPageCubit>()
-                                                .setImageIndex(index);
-                                          },
-                                        )
-                                      : const SizedBox.shrink(),
-                              collapseMode: CollapseMode.pin,
-                              centerTitle: false,
-                              titlePadding: EdgeInsets.zero,
+                                Padding(
+                                  padding:
+                                      EdgeInsets.only(top: heroHeight - 24),
+                                  child: headerWidget.buildFloatingCard(context),
+                                ),
+                              ],
                             );
                           },
                         ),
@@ -374,17 +375,26 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                       SliverPersistentHeader(
                         pinned: true,
                         delegate: SalonStickyHeaderDelegate(
-                          extent: SalonDetailDesignTokens.stickyHeaderExtent,
-                          child: SalonHeaderSection(
-                            isDarkMode: isDarkMode,
-                            state: detailState,
-                            activeTabIndex: pageState.activeTabIndex,
-                            tabs: pageCubit.tabs,
-                            onTabChanged: (index) {
-                              context
-                                  .read<SalonDetailsPageCubit>()
-                                  .setActiveTab(index);
-                            },
+                          extent: 48 +
+                              (pageState.isCollapsed
+                                  ? collapsedHeight
+                                  : 0),
+                          child: Container(
+                            color: isDarkMode
+                                ? AppColors.surfaceDark
+                                : SalonDetailDesignTokens.pageBackground,
+                            alignment: Alignment.bottomCenter,
+                            child: SalonHeaderSection(
+                              isDarkMode: isDarkMode,
+                              state: detailState,
+                              activeTabIndex: pageState.activeTabIndex,
+                              tabs: pageCubit.tabs,
+                              onTabChanged: (index) {
+                                context
+                                    .read<SalonDetailsPageCubit>()
+                                    .setActiveTab(index);
+                              },
+                            ).buildPinnedTabBar(context),
                           ),
                         ),
                       ),

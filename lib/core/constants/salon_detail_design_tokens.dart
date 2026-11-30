@@ -19,7 +19,7 @@ abstract final class SalonDetailDesignTokens {
   static const infoSheetOverlap = 12.0;
 
   /// Pinned header: title + info + tabs (must cover full sheet + tab bar).
-  static const stickyHeaderExtent = 316.0;
+  static const stickyHeaderExtent = 290.0;
 
   /// Vertical rhythm inside the info sheet.
   static const infoSheetRowGap = 6.0;
