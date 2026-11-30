@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
@@ -857,8 +858,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
                     ),
 
-                    SliverToBoxAdapter(child: AppSizes.heightM),
-
                     // "N salons around you" with filter chips
                     SliverToBoxAdapter(
                       child: SalonListHeader(
@@ -871,19 +870,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
                     ),
 
-                    SliverToBoxAdapter(child: AppSizes.heightS),
+                    SliverToBoxAdapter(child: SizedBox(height: 16.h)),
 
                     // Vertical Full-Width Salon Cards with infinite scroll
                     state.isRecommendedSalonsLoading &&
                             state.recommendedSalons.isEmpty
                         ? SliverPadding(
                             padding: EdgeInsets.symmetric(
-                                horizontal: AppSizes.paddingM),
+                                horizontal: HomeDesignTokens.screenGutter.w),
                             sliver: SliverList(
                               delegate: SliverChildBuilderDelegate(
                                 (context, index) => Padding(
-                                  padding: EdgeInsets.only(
-                                      bottom: AppSizes.paddingM),
+                                  padding: EdgeInsets.only(bottom: 16.h),
                                   child: HomeShimmers
                                       .buildVerticalSalonCardShimmer(context),
                                 ),
@@ -908,15 +906,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               )
                             : SliverPadding(
                                 padding: EdgeInsets.symmetric(
-                                    horizontal: AppSizes.paddingM),
+                                    horizontal:
+                                        HomeDesignTokens.screenGutter.w),
                                 sliver: SliverList(
                                   delegate: SliverChildBuilderDelegate(
                                     (context, index) {
                                       final salon =
                                           state.recommendedSalons[index];
                                       return Padding(
-                                        padding: EdgeInsets.only(
-                                            bottom: AppSizes.paddingM),
+                                        padding: EdgeInsets.only(bottom: 16.h),
                                         child: HomeSalonCard(
                                           salon: salon,
                                           onTap: () {

@@ -5,7 +5,68 @@ import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/features/category/domain/entities/category_entity.dart';
 import 'package:tressy/shared/widgets/category_image.dart';
 
-/// "What are you looking for?" 4×2 grid (Figma 3-2).
+/// Section heading used on Home: 28 top, 12 bottom, 16 sides, 18 / 700 title
+/// and a 13 / 600 blue "See all" (Figma 03 Home).
+class HomeSectionHeading extends StatelessWidget {
+  final String title;
+  final VoidCallback onSeeAll;
+  final Key? seeAllKey;
+
+  const HomeSectionHeading({
+    super.key,
+    required this.title,
+    required this.onSeeAll,
+    this.seeAllKey,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        HomeDesignTokens.screenGutter.w,
+        28.h,
+        HomeDesignTokens.screenGutter.w,
+        12.h,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: GoogleFonts.inter(
+                fontSize: 18.sp,
+                height: 24 / 18,
+                letterSpacing: -0.2,
+                fontWeight: FontWeight.w700,
+                color: HomeDesignTokens.textPrimary,
+              ),
+            ),
+          ),
+          GestureDetector(
+            key: seeAllKey,
+            behavior: HitTestBehavior.opaque,
+            onTap: onSeeAll,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 4.h),
+              child: Text(
+                'See all',
+                style: GoogleFonts.inter(
+                  fontSize: 13.sp,
+                  height: 1,
+                  fontWeight: FontWeight.w600,
+                  color: HomeDesignTokens.accentBlue,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "What are you looking for?" 4x2 grid (Figma 03 Home): 80 wide tiles, a
+/// 72x72 white card (22 radius, soft shadow) over a 12 / 600 label.
 class HomeCategoryGrid extends StatelessWidget {
   static const int maxItems = 8;
   static const int columns = 4;
@@ -27,101 +88,87 @@ class HomeCategoryGrid extends StatelessWidget {
     this.onRetry,
   });
 
+  // Tile 80 wide (72 image + 6 gap + 16 label = 94 high); rows 14 apart.
+  static const double _tileWidth = 80;
+
   @override
   Widget build(BuildContext context) {
     final shown = categories.take(maxItems).toList();
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        HomeDesignTokens.screenGutter.w,
-        8.h,
-        HomeDesignTokens.screenGutter.w,
-        8.h,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'What are you looking for?',
-                  style: GoogleFonts.inter(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: HomeDesignTokens.textPrimary,
-                  ),
-                ),
-              ),
-              GestureDetector(
-                key: const Key('category_see_all'),
-                behavior: HitTestBehavior.opaque,
-                onTap: onSeeAll,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4.h),
-                  child: Text(
-                    'See all',
-                    style: GoogleFonts.inter(
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.w600,
-                      color: HomeDesignTokens.accentBlue,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        HomeSectionHeading(
+          title: 'What are you looking for?',
+          onSeeAll: onSeeAll,
+          seeAllKey: const Key('category_see_all'),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: HomeDesignTokens.screenGutter.w,
           ),
-          SizedBox(height: 12.h),
-          if (isLoading && shown.isEmpty)
-            _skeleton()
-          else if (error != null && shown.isEmpty)
-            _error()
-          else if (shown.isEmpty)
-            const SizedBox.shrink()
-          else
-            _grid(shown),
-        ],
-      ),
+          child: isLoading && shown.isEmpty
+              ? _skeleton()
+              : error != null && shown.isEmpty
+                  ? _error()
+                  : shown.isEmpty
+                      ? const SizedBox.shrink()
+                      : _grid(shown),
+        ),
+      ],
     );
   }
 
+  /// Rows of four 80-wide tiles spread across the 358 content width (about 12
+  /// between them). Plain rows, not a fixed-ratio grid, so large text can grow
+  /// a tile instead of overflowing it.
+  Widget _rows(int count, Widget Function(int index) tile, {Key? key}) {
+    final rows = <Widget>[];
+    for (var start = 0; start < count; start += columns) {
+      rows.add(Padding(
+        padding: EdgeInsets.only(top: start == 0 ? 0 : 14.h),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = start; i < start + columns; i++)
+              SizedBox(
+                width: _tileWidth.w,
+                child: i < count ? tile(i) : null,
+              ),
+          ],
+        ),
+      ));
+    }
+    return Column(key: key, children: rows);
+  }
+
   Widget _grid(List<CategoryEntity> items) {
-    return GridView.builder(
-      key: const Key('category_grid'),
-      shrinkWrap: true,
-      padding: EdgeInsets.zero,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: items.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        mainAxisSpacing: 14.h,
-        crossAxisSpacing: 10.w,
-        childAspectRatio: 0.78,
-      ),
-      itemBuilder: (context, i) {
+    return _rows(
+      items.length,
+      (i) {
         final c = items[i];
         return GestureDetector(
-          key: Key('category_$i'),
           behavior: HitTestBehavior.opaque,
           onTap: () => onCategoryTap(c, i),
           child: Column(
+            key: Key('category_$i'),
             children: [
-              Expanded(
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: ClipRRect(
-                    borderRadius:
-                        BorderRadius.circular(HomeDesignTokens.tileRadius.r),
-                    child: ColoredBox(
-                      color: HomeDesignTokens.pageBackground,
-                      child: CategoryImage(
-                        categoryName: c.label,
-                        imageUrl: c.imageUrl,
-                        apiCategories: categories,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
+              Container(
+                width: 72.w,
+                height: 72.w,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: HomeDesignTokens.surface,
+                  borderRadius:
+                      BorderRadius.circular(HomeDesignTokens.tileRadius.r),
+                  boxShadow: HomeDesignTokens.cardShadow,
+                ),
+                child: CategoryImage(
+                  categoryName: c.label,
+                  imageUrl: c.imageUrl,
+                  apiCategories: categories,
+                  fit: BoxFit.cover,
                 ),
               ),
               SizedBox(height: 6.h),
@@ -132,7 +179,8 @@ class HomeCategoryGrid extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   fontSize: 12.sp,
-                  fontWeight: FontWeight.w500,
+                  height: 16 / 12,
+                  fontWeight: FontWeight.w600,
                   color: HomeDesignTokens.textPrimary,
                 ),
               ),
@@ -140,28 +188,23 @@ class HomeCategoryGrid extends StatelessWidget {
           ),
         );
       },
+      key: const Key('category_grid'),
     );
   }
 
   Widget _skeleton() {
-    return GridView.builder(
-      key: const Key('category_skeleton'),
-      shrinkWrap: true,
-      padding: EdgeInsets.zero,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: maxItems,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        mainAxisSpacing: 14.h,
-        crossAxisSpacing: 10.w,
-        childAspectRatio: 0.78,
-      ),
-      itemBuilder: (_, __) => Container(
+    return _rows(
+      maxItems,
+      (_) => Container(
+        width: 72.w,
+        height: 72.w,
+        margin: EdgeInsets.symmetric(horizontal: 4.w),
         decoration: BoxDecoration(
           color: HomeDesignTokens.border,
           borderRadius: BorderRadius.circular(HomeDesignTokens.tileRadius.r),
         ),
       ),
+      key: const Key('category_skeleton'),
     );
   }
 

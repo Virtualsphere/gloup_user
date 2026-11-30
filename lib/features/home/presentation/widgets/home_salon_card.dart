@@ -11,8 +11,10 @@ import 'package:tressy/shared/domain/entities/salon_entity.dart';
 import 'package:tressy/shared/widgets/login_bottom_sheet.dart';
 import 'package:tressy/shared/widgets/salon_network_image.dart';
 
-/// Salon card for the Home list (Figma 3-2): image with promoted tag, offer
-/// badge and heart, then name, rating pill, services line and distance.
+/// Salon card for the Home list (Figma 03 Home): 18 radius white card with a
+/// soft shadow, a 180 high image carrying the promoted tag, offer badge and
+/// heart, and a text block (12 / 14 / 14 / 14 padding) with name, rating pill,
+/// services, ratings count and distance.
 class HomeSalonCard extends StatelessWidget {
   final SalonEntity salon;
   final VoidCallback onTap;
@@ -71,6 +73,7 @@ class HomeSalonCard extends StatelessWidget {
         salon.images.isNotEmpty ? salon.images.first : salon.salonImage;
     final services = servicesLine(salon);
     final distance = distanceLine(salon);
+    final radius = BorderRadius.circular(HomeDesignTokens.cardRadius.r);
 
     return GestureDetector(
       onTap: onTap,
@@ -78,197 +81,239 @@ class HomeSalonCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: HomeDesignTokens.surface,
-          borderRadius: BorderRadius.circular(HomeDesignTokens.cardRadius.r),
-          border: Border.all(color: HomeDesignTokens.border),
+          borderRadius: radius,
+          boxShadow: HomeDesignTokens.salonCardShadow,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                SizedBox(
-                  height: 168.h,
-                  width: double.infinity,
-                  child: SalonNetworkImage(
-                    imageUrl: image,
-                    height: 168.h,
-                    showErrorLabel: false,
-                    logTag: 'HomeSalonCard',
-                  ),
-                ),
-                if (salon.isPremium)
-                  Positioned(
-                    top: 10.h,
-                    left: 10.w,
-                    child: _Tag(
-                      key: const Key('promoted_tag'),
-                      label: 'Promoted',
-                      background: HomeDesignTokens.surface,
-                      foreground: HomeDesignTokens.textPrimary,
-                    ),
-                  ),
-                if (salon.offerBadge != null)
-                  Positioned(
-                    left: 10.w,
-                    bottom: 10.h,
-                    child: _Tag(
-                      key: const Key('offer_badge'),
-                      label: salon.offerBadge!.label,
-                      background: HomeDesignTokens.offerBadgeBg,
-                      foreground: HomeDesignTokens.offerBadgeText,
-                    ),
-                  ),
-                Positioned(
-                  top: 8.h,
-                  right: 8.w,
-                  child: BlocBuilder<FavoritesBloc, FavoritesState>(
-                    builder: (context, favorites) {
-                      final isFavorite =
-                          favorites.isFavorite(storeId, salon.isFavorite);
-                      return GestureDetector(
-                        key: const Key('favorite_button'),
-                        onTap: () => _toggleFavorite(context, isFavorite),
-                        child: Container(
-                          width: 34.w,
-                          height: 34.w,
-                          decoration: const BoxDecoration(
-                            color: HomeDesignTokens.surface,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            isFavorite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            size: 20.w,
-                            color: isFavorite
-                                ? Colors.red
-                                : HomeDesignTokens.textSecondary,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(12.w, 12.h, 12.w, 12.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          salon.salonName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 15.sp,
-                            fontWeight: FontWeight.w700,
-                            color: HomeDesignTokens.textPrimary,
-                          ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 180.h,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFEEF5FC), Color(0xFFCFE2F3)],
                         ),
                       ),
-                      if (salon.reviewCount > 0) ...[
-                        SizedBox(width: 8.w),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                    ),
+                    SalonNetworkImage(
+                      imageUrl: image,
+                      height: 180.h,
+                      showErrorLabel: false,
+                      logTag: 'HomeSalonCard',
+                    ),
+                    if (salon.isPremium)
+                      Positioned(
+                        top: 12.h,
+                        left: 12.w,
+                        child: _PromotedTag(key: const Key('promoted_tag')),
+                      ),
+                    if (salon.offerBadge != null)
+                      Positioned(
+                        left: 0,
+                        bottom: 14.h,
+                        child: _OfferBadge(
+                          key: const Key('offer_badge'),
+                          label: salon.offerBadge!.label,
+                        ),
+                      ),
+                    Positioned(
+                      top: 12.h,
+                      right: 12.w,
+                      child: BlocBuilder<FavoritesBloc, FavoritesState>(
+                        builder: (context, favorites) {
+                          final isFavorite =
+                              favorites.isFavorite(storeId, salon.isFavorite);
+                          return GestureDetector(
+                            key: const Key('favorite_button'),
+                            onTap: () => _toggleFavorite(context, isFavorite),
+                            child: Container(
+                              width: 34.w,
+                              height: 34.w,
+                              decoration: const BoxDecoration(
+                                color: Color(0xEBFFFFFF),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                isFavorite
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                size: 18.w,
+                                color: isFavorite
+                                    ? Colors.red
+                                    : HomeDesignTokens.textPrimary,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 14.h),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            salon.salonName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 16.sp,
+                              height: 22 / 16,
+                              fontWeight: FontWeight.w600,
+                              color: HomeDesignTokens.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (salon.reviewCount > 0) ...[
+                          SizedBox(width: 8.w),
+                          _RatingPill(rating: salon.rating),
+                        ],
+                      ],
+                    ),
+                    if (services.isNotEmpty || salon.reviewCount > 0)
+                      Padding(
+                        padding: EdgeInsets.only(top: 3.h),
+                        child: Row(
                           children: [
-                            _RatingPill(rating: salon.rating),
-                            SizedBox(height: 2.h),
-                            Text(
-                              '${compactCount(salon.reviewCount)} ratings',
-                              key: const Key('rating_count'),
-                              style: GoogleFonts.inter(
-                                fontSize: 11.sp,
-                                color: HomeDesignTokens.textSecondary,
+                            Expanded(
+                              child: Text(
+                                services,
+                                key: const Key('services_line'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _meta,
+                              ),
+                            ),
+                            if (salon.reviewCount > 0) ...[
+                              SizedBox(width: 8.w),
+                              Text(
+                                '${compactCount(salon.reviewCount)} ratings',
+                                key: const Key('rating_count'),
+                                style: _meta,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    if (distance.isNotEmpty)
+                      Padding(
+                        padding: EdgeInsets.only(top: 3.h),
+                        child: Row(
+                          children: [
+                            Icon(Icons.location_on_outlined,
+                                size: 15.w,
+                                color: HomeDesignTokens.textSecondary),
+                            SizedBox(width: 4.w),
+                            Expanded(
+                              child: Text(
+                                distance,
+                                key: const Key('distance_line'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _meta,
                               ),
                             ),
                           ],
                         ),
-                      ],
-                    ],
-                  ),
-                  if (services.isNotEmpty) ...[
-                    SizedBox(height: 4.h),
-                    Text(
-                      services,
-                      key: const Key('services_line'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 13.sp,
-                        color: HomeDesignTokens.textSecondary,
                       ),
-                    ),
                   ],
-                  if (distance.isNotEmpty) ...[
-                    SizedBox(height: 4.h),
-                    Row(
-                      children: [
-                        Icon(Icons.location_on_outlined,
-                            size: 14.w, color: HomeDesignTokens.textHint),
-                        SizedBox(width: 2.w),
-                        Expanded(
-                          child: Text(
-                            distance,
-                            key: const Key('distance_line'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: 12.sp,
-                              color: HomeDesignTokens.textHint,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+
+  /// 13 / 400, line height 18, secondary grey: services, ratings, distance.
+  static TextStyle get _meta => GoogleFonts.inter(
+        fontSize: 13.sp,
+        height: 18 / 13,
+        color: HomeDesignTokens.textSecondary,
+      );
 }
 
-class _Tag extends StatelessWidget {
-  final String label;
-  final Color background;
-  final Color foreground;
-
-  const _Tag({
-    super.key,
-    required this.label,
-    required this.background,
-    required this.foreground,
-  });
+/// White 92% tag, 8 radius, 8 horizontal padding, 11 / 600 grey text.
+class _PromotedTag extends StatelessWidget {
+  const _PromotedTag({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+      height: 22.h,
+      padding: EdgeInsets.symmetric(horizontal: 8.w),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(6.r),
+        color: const Color(0xEBFFFFFF),
+        borderRadius: BorderRadius.circular(8.r),
       ),
       child: Text(
-        label,
+        'Promoted',
         style: GoogleFonts.inter(
           fontSize: 11.sp,
-          fontWeight: FontWeight.w700,
-          color: foreground,
+          height: 1,
+          fontWeight: FontWeight.w600,
+          color: HomeDesignTokens.textSecondary,
         ),
       ),
     );
   }
 }
 
+/// Dark badge flush with the image's left edge: 26 high, 8 radius on the right,
+/// 12 / 10 padding, 5 gap, 12 / 700 white text.
+class _OfferBadge extends StatelessWidget {
+  final String label;
+
+  const _OfferBadge({super.key, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 26.h,
+      padding: EdgeInsets.only(left: 12.w, right: 10.w),
+      decoration: BoxDecoration(
+        color: HomeDesignTokens.offerBadgeBg,
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(8.r)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.percent_rounded,
+              size: 14.w, color: HomeDesignTokens.offerBadgeText),
+          SizedBox(width: 5.w),
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 12.sp,
+              height: 1,
+              fontWeight: FontWeight.w700,
+              color: HomeDesignTokens.offerBadgeText,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dark pill: 22 high, 7 radius, 7 padding, 3 gap, "4.7" 12 / 700 and a star.
 class _RatingPill extends StatelessWidget {
   final double rating;
 
@@ -278,24 +323,27 @@ class _RatingPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       key: const Key('rating_pill'),
-      padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
+      height: 22.h,
+      padding: EdgeInsets.symmetric(horizontal: 7.w),
       decoration: BoxDecoration(
         color: HomeDesignTokens.ratingPillBg,
-        borderRadius: BorderRadius.circular(6.r),
+        borderRadius: BorderRadius.circular(7.r),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.star_rounded, size: 13.w, color: Colors.white),
-          SizedBox(width: 2.w),
           Text(
             rating.toStringAsFixed(1),
             style: GoogleFonts.inter(
               fontSize: 12.sp,
+              height: 1,
               fontWeight: FontWeight.w700,
               color: HomeDesignTokens.ratingPillText,
             ),
           ),
+          SizedBox(width: 3.w),
+          Icon(Icons.star_rounded,
+              size: 12.w, color: HomeDesignTokens.ratingPillText),
         ],
       ),
     );

@@ -50,7 +50,7 @@ class SalonListHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showHeading) ...[
-          SizedBox(height: 8.h),
+          SizedBox(height: 28.h),
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: HomeDesignTokens.screenGutter.w,
@@ -61,16 +61,18 @@ class SalonListHeader extends StatelessWidget {
                   : countLabel(totalRecords!),
               key: const Key('salon_count'),
               style: GoogleFonts.inter(
-                fontSize: 15.sp,
+                fontSize: 18.sp,
+                height: 24 / 18,
+                letterSpacing: -0.2,
                 fontWeight: FontWeight.w700,
                 color: HomeDesignTokens.textPrimary,
               ),
             ),
           ),
-          SizedBox(height: 10.h),
+          SizedBox(height: 12.h),
         ],
         SizedBox(
-          height: 32.h,
+          height: 34.h,
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(
@@ -145,44 +147,47 @@ class _Chip extends StatelessWidget {
     this.trailingIcon,
   });
 
+  // Figma 3-2 chips: 34 high, radius 10, 1px border, Inter 13 / 600.
+  static const _selectedFill = Color(0xFFE8F3FC);
+  static const _selectedBorder = Color(0xFFA9D2F3);
+  static const _selectedText = Color(0xFF2E6FA6);
+  static const _border = Color(0xFFE4E7EB);
+
   @override
   Widget build(BuildContext context) {
-    final fg =
-        selected ? HomeDesignTokens.accentBlue : HomeDesignTokens.textPrimary;
+    final fg = selected ? _selectedText : HomeDesignTokens.textPrimary;
     return Padding(
       padding: EdgeInsets.only(right: 8.w),
       child: GestureDetector(
         onTap: onTap,
         child: Container(
+          height: 34.h,
           padding: EdgeInsets.symmetric(horizontal: 12.w),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected
-                ? HomeDesignTokens.accentBlueBg
-                : HomeDesignTokens.surface,
-            borderRadius: BorderRadius.circular(HomeDesignTokens.chipRadius.r),
-            border: Border.all(
-              color: selected
-                  ? HomeDesignTokens.accentBlue
-                  : HomeDesignTokens.border,
-            ),
+            color: selected ? _selectedFill : HomeDesignTokens.surface,
+            borderRadius: BorderRadius.circular(10.r),
+            border: Border.all(color: selected ? _selectedBorder : _border),
           ),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 16.w, color: fg),
-                SizedBox(width: 4.w),
+                Icon(icon, size: 15.w, color: fg),
+                SizedBox(width: 8.w),
               ],
               Text(
                 label,
                 style: GoogleFonts.inter(
-                  fontSize: 12.sp,
+                  fontSize: 13.sp,
+                  height: 1,
                   fontWeight: FontWeight.w600,
                   color: fg,
                 ),
               ),
               if (trailingIcon != null) ...[
-                SizedBox(width: 2.w),
-                Icon(trailingIcon, size: 16.w, color: fg),
+                SizedBox(width: 8.w),
+                Icon(trailingIcon, size: 15.w, color: fg),
               ],
             ],
           ),

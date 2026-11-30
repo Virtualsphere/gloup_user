@@ -8,6 +8,13 @@ import 'package:tressy/features/home/presentation/widgets/home_category_grid.dar
 import 'package:tressy/features/home/presentation/widgets/home_hero_banner.dart';
 import 'package:tressy/features/home/presentation/widgets/popular_services_rail.dart';
 
+/// Phone-sized surface so ScreenUtil's width and height scales agree.
+void _phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 Widget _wrap(Widget child) => ScreenUtilInit(
       designSize: const Size(390, 844),
       builder: (_, __) => MaterialApp(
@@ -50,6 +57,7 @@ void main() {
     });
 
     testWidgets('shows price and struck MRP and handles tap', (tester) async {
+      _phone(tester);
       ServiceCategoryModel? tapped;
       await tester.pumpWidget(_wrap(PopularServicesRail(
         services: [_service(199, 299)],
@@ -65,6 +73,7 @@ void main() {
     });
 
     testWidgets('hides when empty and not loading', (tester) async {
+      _phone(tester);
       await tester.pumpWidget(_wrap(PopularServicesRail(
         services: const [],
         onServiceTap: (_) {},
@@ -74,6 +83,7 @@ void main() {
     });
 
     testWidgets('shows skeleton while loading', (tester) async {
+      _phone(tester);
       await tester.pumpWidget(_wrap(PopularServicesRail(
         services: const [],
         isLoading: true,
@@ -91,6 +101,7 @@ void main() {
         ];
 
     testWidgets('caps at 8 tiles', (tester) async {
+      _phone(tester);
       await tester.pumpWidget(_wrap(HomeCategoryGrid(
         categories: cats(12),
         onCategoryTap: (_, __) {},
@@ -101,6 +112,7 @@ void main() {
     });
 
     testWidgets('tap and See all callbacks fire', (tester) async {
+      _phone(tester);
       CategoryEntity? tapped;
       var seeAll = 0;
       await tester.pumpWidget(_wrap(HomeCategoryGrid(
@@ -115,6 +127,7 @@ void main() {
     });
 
     testWidgets('skeleton and error states', (tester) async {
+      _phone(tester);
       await tester.pumpWidget(_wrap(HomeCategoryGrid(
         categories: const [],
         isLoading: true,
@@ -139,6 +152,7 @@ void main() {
 
   group('HomeHeroBanner', () {
     testWidgets('skeleton while loading, empty collapses', (tester) async {
+      _phone(tester);
       await tester.pumpWidget(_wrap(const HomeHeroBanner(
         banners: [],
         isLoading: true,
@@ -152,6 +166,7 @@ void main() {
 
     testWidgets('dots show for multiple banners and tap reports banner',
         (tester) async {
+      _phone(tester);
       CarouselBannerEntity? tapped;
       await tester.pumpWidget(_wrap(HomeHeroBanner(
         banners: const [

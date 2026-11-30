@@ -4,10 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/utils/category_image_resolver.dart';
 import 'package:tressy/features/home/data/models/service_category_model.dart';
+import 'package:tressy/features/home/presentation/widgets/home_category_grid.dart';
 import 'package:tressy/shared/widgets/category_image.dart';
 
-/// "Popular services nearby" rail (Figma 3-2): service image, name and the
-/// price with the struck-through MRP when it is higher.
+/// "Popular services nearby" rail (Figma 03 Home): 150x154 white cards, 18
+/// radius, 10 padding, 130x90 image, name 13 / 600 and price 12 / 700 with
+/// the struck-through MRP.
 class PopularServicesRail extends StatelessWidget {
   final List<ServiceCategoryModel> services;
   final bool isLoading;
@@ -36,48 +38,22 @@ class PopularServicesRail extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            HomeDesignTokens.screenGutter.w,
-            12.h,
-            HomeDesignTokens.screenGutter.w,
-            12.h,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Popular services nearby',
-                  style: GoogleFonts.inter(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: HomeDesignTokens.textPrimary,
-                  ),
-                ),
-              ),
-              GestureDetector(
-                key: const Key('services_see_all'),
-                behavior: HitTestBehavior.opaque,
-                onTap: onSeeAll,
-                child: Text(
-                  'See all',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w600,
-                    color: HomeDesignTokens.accentBlue,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        HomeSectionHeading(
+          title: 'Popular services nearby',
+          onSeeAll: onSeeAll,
+          seeAllKey: const Key('services_see_all'),
         ),
         SizedBox(
-          height: 168.h,
+          // 154 at normal text; grows with the user's text scale.
+          height: 154.h +
+              (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0, 1) *
+                  40.h,
           child: isLoading && services.isEmpty
               ? _skeleton()
               : ListView.separated(
                   key: const Key('services_rail'),
                   scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
                   padding: EdgeInsets.symmetric(
                     horizontal: HomeDesignTokens.screenGutter.w,
                   ),
@@ -102,37 +78,38 @@ class PopularServicesRail extends StatelessWidget {
       onTap: () => onServiceTap(s),
       child: Container(
         width: 150.w,
-        padding: EdgeInsets.all(8.w),
+        padding: EdgeInsets.all(10.w),
         decoration: BoxDecoration(
           color: HomeDesignTokens.surface,
           borderRadius: BorderRadius.circular(HomeDesignTokens.cardRadius.r),
+          boxShadow: HomeDesignTokens.cardShadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12.r),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: ColoredBox(
-                    color: HomeDesignTokens.pageBackground,
-                    child: CategoryImage(
-                      categoryName: s.name,
-                      imageUrl: image,
-                      fit: BoxFit.cover,
-                    ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12.r),
+              child: SizedBox(
+                width: double.infinity,
+                height: 90.h,
+                child: ColoredBox(
+                  color: HomeDesignTokens.pageBackground,
+                  child: CategoryImage(
+                    categoryName: s.name,
+                    imageUrl: image,
+                    fit: BoxFit.cover,
                   ),
                 ),
               ),
             ),
-            SizedBox(height: 8.h),
+            SizedBox(height: 6.h),
             Text(
               s.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
                 fontSize: 13.sp,
+                height: 18 / 13,
                 fontWeight: FontWeight.w600,
                 color: HomeDesignTokens.textPrimary,
               ),
@@ -147,7 +124,8 @@ class PopularServicesRail extends StatelessWidget {
                   Text(
                     '₹${s.discountedAmount}',
                     style: GoogleFonts.inter(
-                      fontSize: 13.sp,
+                      fontSize: 12.sp,
+                      height: 16 / 12,
                       fontWeight: FontWeight.w700,
                       color: HomeDesignTokens.textPrimary,
                     ),
@@ -157,7 +135,8 @@ class PopularServicesRail extends StatelessWidget {
                     Text(
                       '₹$mrp',
                       style: GoogleFonts.inter(
-                        fontSize: 11.sp,
+                        fontSize: 12.sp,
+                        height: 16 / 12,
                         color: HomeDesignTokens.textHint,
                         decoration: TextDecoration.lineThrough,
                       ),

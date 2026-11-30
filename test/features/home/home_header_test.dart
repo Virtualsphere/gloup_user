@@ -99,7 +99,7 @@ void main() {
         gender: const HomeGender(tab: HomeGenderTab.female),
         onGender: (g) => changed = g,
       ));
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.text('UNI\nSEX'));
       expect(
         changed,
         const HomeGender(tab: HomeGenderTab.female, includeUnisex: false),
