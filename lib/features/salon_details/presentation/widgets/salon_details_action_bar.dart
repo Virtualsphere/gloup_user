@@ -23,12 +23,21 @@ class SalonDetailsActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final topPad = MediaQuery.of(context).padding.top;
     return Positioned(
-      top: MediaQuery.of(context).padding.top + AppSizes.paddingM,
+      top: 0,
       left: 0,
       right: 0,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: AppSizes.paddingM),
+      child: Container(
+        color: isCollapsed
+            ? (isDarkMode ? AppColors.surfaceDark : Colors.white)
+            : Colors.transparent,
+        padding: EdgeInsets.fromLTRB(
+          AppSizes.paddingM,
+          topPad + AppSizes.paddingS,
+          AppSizes.paddingM,
+          AppSizes.paddingS,
+        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [

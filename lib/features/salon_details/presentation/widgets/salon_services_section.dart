@@ -178,7 +178,11 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     }
 
     final serviceCategories =
-        SalonDetailsPageCubit.getUniqueCategories(salonDetail.services);
+        SalonDetailsPageCubit.getUniqueCategories(salonDetail.services)
+            .where((c) =>
+                c.toLowerCase() != 'popular' &&
+                c.toLowerCase() != 'featured')
+            .toList();
     final categoriesWithAll = ['Featured', ...serviceCategories];
     final currentCategory = categoriesWithAll[
         activeServiceCategoryIndex.clamp(0, categoriesWithAll.length - 1)];
@@ -214,51 +218,56 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
         _buildServiceSearchField(),
         SizedBox(height: 10.h),
         _buildFilterChipBar(serviceCategories, currentCategory),
-        const SizedBox(height: 10),
+        Divider(
+          height: 20.h,
+          thickness: 1,
+          color: isDarkMode ? AppColors.borderDark : const Color(0xFFF1F5F9),
+        ),
         SizedBox(
-          height: 36,
+          height: 34.h,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             itemCount: categoriesWithAll.length,
             itemBuilder: (context, index) {
               final category = categoriesWithAll[index];
               final isActive = activeServiceCategoryIndex == index;
+              final count = category == 'Featured'
+                  ? salonDetail.services.length
+                  : salonDetail.services
+                      .where((s) => s.category == category)
+                      .length;
+              final label =
+                  category == 'Featured' ? 'Popular · $count' : '$category · $count';
 
               return GestureDetector(
                 onTap: () => onServiceCategoryChanged(index),
                 child: Container(
-                  margin: EdgeInsets.only(right: AppSizes.paddingS),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSizes.paddingM,
-                  ),
+                  margin: EdgeInsets.only(right: 8.w),
+                  padding: EdgeInsets.symmetric(horizontal: 12.w),
                   decoration: BoxDecoration(
                     color: isActive
-                        ? (isDarkMode
-                            ? AppColors.primaryDark
-                            : SalonDetailDesignTokens.textPrimary)
-                        : (isDarkMode
-                            ? AppColors.textSecondary.withValues(alpha: 0.15)
-                            : SalonDetailDesignTokens.chipCategoryBg),
-                    borderRadius: BorderRadius.circular(99),
-                    border: isActive
-                        ? null
-                        : Border.all(
-                            color: isDarkMode
-                                ? AppColors.borderDark
-                                : SalonDetailDesignTokens.serviceCardBorder,
-                            width: 1,
-                          ),
+                        ? const Color(0xFFEFF6FF)
+                        : (isDarkMode ? AppColors.surfaceDark : Colors.white),
+                    borderRadius: BorderRadius.circular(8.r),
+                    border: Border.all(
+                      color: isActive
+                          ? const Color(0xFF93C5FD)
+                          : (isDarkMode
+                              ? AppColors.borderDark
+                              : const Color(0xFFE5E7EB)),
+                      width: 1,
+                    ),
                   ),
                   child: Center(
                     child: Text(
-                      category,
+                      label,
                       style: GoogleFonts.inter(
                         color: isActive
-                            ? (isDarkMode ? AppColors.black : Colors.white)
+                            ? const Color(0xFF2563EB)
                             : (isDarkMode
                                 ? AppColors.textSecondaryDark
-                                : SalonDetailDesignTokens.chipCategoryText),
-                        fontSize: 12,
+                                : const Color(0xFF111827)),
+                        fontSize: 12.sp,
                         fontWeight:
                             isActive ? FontWeight.w600 : FontWeight.w500,
                         height: 1,
@@ -297,42 +306,69 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     return Container(
       padding: EdgeInsets.all(3.w),
       decoration: BoxDecoration(
-        color: HomeDesignTokens.pageBackground,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: HomeDesignTokens.border),
+        color: isDarkMode ? AppColors.surfaceDark : const Color(0xFFE5E7EB),
+        borderRadius: BorderRadius.circular(10.r),
       ),
       child: Row(
         children: [
-          _genderPill('All', 'all'),
-          _genderPill('Male · $maleCount', 'male'),
-          _genderPill('Female · $femaleCount', 'female'),
+          _genderPill(
+            icon: Icons.male_rounded,
+            label: 'Male · $maleCount',
+            value: 'male',
+          ),
+          _genderPill(
+            icon: Icons.female_rounded,
+            label: 'Female · $femaleCount',
+            value: 'female',
+          ),
         ],
       ),
     );
   }
 
-  Widget _genderPill(String label, String value) {
+  Widget _genderPill({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
     final active = _selectedGender == value;
     return Expanded(
       child: GestureDetector(
-        onTap: () => setState(() => _selectedGender = value),
+        onTap: () => setState(
+          () => _selectedGender = _selectedGender == value ? 'all' : value,
+        ),
         child: Container(
           padding: EdgeInsets.symmetric(vertical: 8.h),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: active ? HomeDesignTokens.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(9.r),
+            color: active
+                ? (isDarkMode ? AppColors.backgroundDark : Colors.white)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(8.r),
             boxShadow: active ? HomeDesignTokens.cardShadow : null,
           ),
-          child: Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 12.sp,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active
-                  ? HomeDesignTokens.textPrimary
-                  : HomeDesignTokens.textSecondary,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 15.w,
+                color: active
+                    ? const Color(0xFF2563EB)
+                    : HomeDesignTokens.textSecondary,
+              ),
+              SizedBox(width: 4.w),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 12.sp,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: active
+                      ? (isDarkMode ? Colors.white : HomeDesignTokens.textPrimary)
+                      : HomeDesignTokens.textSecondary,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -412,17 +448,17 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               }
             },
             child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 12.w),
+              padding: EdgeInsets.symmetric(horizontal: 11.w),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: activeCount > 0
-                    ? HomeDesignTokens.accentBlueBg
+                    ? const Color(0xFFEFF6FF)
                     : HomeDesignTokens.surface,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(8.r),
                 border: Border.all(
                   color: activeCount > 0
-                      ? HomeDesignTokens.accentBlueBorder
-                      : HomeDesignTokens.border,
+                      ? const Color(0xFF93C5FD)
+                      : const Color(0xFFE5E7EB),
                 ),
               ),
               child: Row(
@@ -431,16 +467,16 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   Icon(Icons.tune_rounded,
                       size: 14.w,
                       color: activeCount > 0
-                          ? HomeDesignTokens.accentBlue
+                          ? const Color(0xFF2563EB)
                           : HomeDesignTokens.textPrimary),
-                  SizedBox(width: 6.w),
+                  SizedBox(width: 5.w),
                   Text(
                     'Filters',
                     style: GoogleFonts.inter(
                       fontSize: 12.sp,
                       fontWeight: FontWeight.w600,
                       color: activeCount > 0
-                          ? HomeDesignTokens.accentBlue
+                          ? const Color(0xFF2563EB)
                           : HomeDesignTokens.textPrimary,
                     ),
                   ),
@@ -451,7 +487,7 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                       height: 17.w,
                       alignment: Alignment.center,
                       decoration: const BoxDecoration(
-                        color: HomeDesignTokens.accentBlue,
+                        color: Color(0xFF2563EB),
                         shape: BoxShape.circle,
                       ),
                       child: Text(
@@ -491,13 +527,13 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: _filterState.sortBy != 'recommended'
-                    ? HomeDesignTokens.accentBlueBg
+                    ? const Color(0xFFEFF6FF)
                     : HomeDesignTokens.surface,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(8.r),
                 border: Border.all(
                   color: _filterState.sortBy != 'recommended'
-                      ? HomeDesignTokens.accentBlueBorder
-                      : HomeDesignTokens.border,
+                      ? const Color(0xFF93C5FD)
+                      : const Color(0xFFE5E7EB),
                 ),
               ),
               child: Row(
@@ -506,7 +542,7 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   Icon(Icons.swap_vert_rounded,
                       size: 14.w,
                       color: _filterState.sortBy != 'recommended'
-                          ? HomeDesignTokens.accentBlue
+                          ? const Color(0xFF2563EB)
                           : HomeDesignTokens.textPrimary),
                   SizedBox(width: 4.w),
                   Text(
@@ -515,7 +551,7 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                       fontSize: 12.sp,
                       fontWeight: FontWeight.w600,
                       color: _filterState.sortBy != 'recommended'
-                          ? HomeDesignTokens.accentBlue
+                          ? const Color(0xFF2563EB)
                           : HomeDesignTokens.textPrimary,
                     ),
                   ),
@@ -523,11 +559,28 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   Icon(Icons.keyboard_arrow_down_rounded,
                       size: 15.w,
                       color: _filterState.sortBy != 'recommended'
-                          ? HomeDesignTokens.accentBlue
+                          ? const Color(0xFF2563EB)
                           : HomeDesignTokens.textSecondary),
                 ],
               ),
             ),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'With offers',
+            active: _filterState.withOffersOnly,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                withOffersOnly: !_filterState.withOffersOnly)),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'Under 30 min',
+            active: _filterState.maxDurationMinutes == 30,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                  maxDurationMinutes:
+                      _filterState.maxDurationMinutes == 30 ? null : 30,
+                  clearMaxDuration: _filterState.maxDurationMinutes == 30,
+                )),
           ),
           if (_filterState.category != null) ...[
             SizedBox(width: 8.w),
@@ -535,14 +588,6 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               _filterState.category!,
               () => setState(
                   () => _filterState = _filterState.copyWith(clearCategory: true)),
-            ),
-          ],
-          if (_filterState.maxDurationMinutes != null) ...[
-            SizedBox(width: 8.w),
-            _removableChip(
-              'Under ${_filterState.maxDurationMinutes} min',
-              () => setState(() =>
-                  _filterState = _filterState.copyWith(clearMaxDuration: true)),
             ),
           ],
           if (_filterState.maxPrice != null) ...[
@@ -553,15 +598,38 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   _filterState = _filterState.copyWith(clearMaxPrice: true)),
             ),
           ],
-          if (_filterState.withOffersOnly) ...[
-            SizedBox(width: 8.w),
-            _removableChip(
-              'With offers',
-              () => setState(() => _filterState =
-                  _filterState.copyWith(withOffersOnly: false)),
-            ),
-          ],
         ],
+      ),
+    );
+  }
+
+  Widget _inlineToggleChip({
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 11.w),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFFEFF6FF) : HomeDesignTokens.surface,
+          borderRadius: BorderRadius.circular(8.r),
+          border: Border.all(
+            color: active ? const Color(0xFF93C5FD) : const Color(0xFFE5E7EB),
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 12.sp,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+            color: active
+                ? const Color(0xFF2563EB)
+                : HomeDesignTokens.textPrimary,
+          ),
+        ),
       ),
     );
   }
