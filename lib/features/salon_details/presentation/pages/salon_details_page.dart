@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/constants/salon_detail_design_tokens.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/services/app_analytics_service.dart';
+import 'package:tressy/features/favorites/presentation/bloc/favorites_bloc.dart';
+import 'package:tressy/features/favorites/presentation/bloc/favorites_event.dart'
+    as fav_event;
+import 'package:tressy/features/favorites/presentation/bloc/favorites_state.dart';
 import 'package:tressy/shared/domain/entities/salon_entity.dart';
 import 'package:tressy/shared/domain/usecases/get_salons_usecase.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
@@ -69,6 +75,105 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
   late AnimationController _bottomNavController;
   late Animation<Offset> _bottomNavAnimation;
   List<SalonEntity> _nearbyUnisexSalons = const [];
+  bool _isFavoriteLocal = false;
+
+  bool _resolveIsFavorite(BuildContext context) {
+    try {
+      final favState = context.read<FavoritesBloc?>()?.state;
+      final storeIdInt = int.tryParse(widget.salonId ?? '');
+      if (favState is FavoritesState) {
+        if (storeIdInt != null &&
+            favState.optimisticUpdates.containsKey(storeIdInt)) {
+          return favState.optimisticUpdates[storeIdInt]!;
+        }
+        return favState.favoritesList.any((s) => s.id == widget.salonId) ||
+            _isFavoriteLocal;
+      }
+    } catch (_) {}
+    return _isFavoriteLocal;
+  }
+
+  void _toggleFavorite(BuildContext context) {
+    final current = _resolveIsFavorite(context);
+    setState(() => _isFavoriteLocal = !current);
+    final storeIdInt = int.tryParse(widget.salonId ?? '');
+    if (storeIdInt == null) return;
+    try {
+      context
+          .read<FavoritesBloc?>()
+          ?.add(fav_event.ToggleFavoriteEvent(storeIdInt, current));
+    } catch (_) {}
+  }
+
+  void _openMenuSheet(BuildContext context, SalonDetailEntity salon) {
+    final categories = SalonDetailsPageCubit.getUniqueCategories(salon.services);
+    final allCats = ['Featured', ...categories];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Service menu',
+              style: GoogleFonts.inter(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: HomeDesignTokens.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: allCats.length,
+                separatorBuilder: (_, __) =>
+                    const Divider(height: 1, color: HomeDesignTokens.border),
+                itemBuilder: (_, idx) {
+                  final cat = allCats[idx];
+                  final count = cat == 'Featured'
+                      ? salon.services.length
+                      : salon.services.where((s) => s.category == cat).length;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      cat,
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: HomeDesignTokens.textPrimary,
+                      ),
+                    ),
+                    trailing: Text(
+                      '$count',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: HomeDesignTokens.textSecondary,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(sheetCtx).pop();
+                      final cubit = context.read<SalonDetailsPageCubit>();
+                      cubit.setActiveTab(0);
+                      cubit.setServiceCategoryIndex(idx);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -182,6 +287,24 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
               backgroundColor: isDarkMode
                   ? AppColors.surfaceDark
                   : SalonDetailDesignTokens.pageBackground,
+              floatingActionButton: detailState.salonDetail != null &&
+                      detailState.salonDetail!.services.isNotEmpty
+                  ? FloatingActionButton.extended(
+                      onPressed: () =>
+                          _openMenuSheet(context, detailState.salonDetail!),
+                      backgroundColor: const Color(0xFF1F2937),
+                      foregroundColor: Colors.white,
+                      elevation: 4,
+                      icon: const Icon(Icons.list_rounded, size: 18),
+                      label: Text(
+                        'Menu',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    )
+                  : null,
               bottomNavigationBar: SalonDetailsBottomBar(
                 isDarkMode: isDarkMode,
                 bottomNavAnimation: _bottomNavAnimation,
@@ -279,6 +402,10 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                   SalonDetailsActionBar(
                     isCollapsed: pageState.isCollapsed,
                     isDarkMode: isDarkMode,
+                    isFavorite: _resolveIsFavorite(context),
+                    onToggleFavorite: detailState.salonDetail != null
+                        ? () => _toggleFavorite(context)
+                        : null,
                     onShare: detailState.salonDetail != null
                         ? () => SalonShare.shareSalon(detailState.salonDetail!)
                         : null,

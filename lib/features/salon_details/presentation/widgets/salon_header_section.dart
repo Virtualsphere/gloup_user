@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_icons.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
@@ -114,6 +115,13 @@ class SalonHeaderSection extends StatelessWidget {
 
   Widget _buildTitleAndCrownSection(
       BuildContext context, bool isDarkMode, SalonDetailEntity salonDetail) {
+    final categoriesLine = salonDetail.services
+        .map((s) => s.category.trim())
+        .where((c) => c.isNotEmpty)
+        .toSet()
+        .take(5)
+        .join(' · ');
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -162,7 +170,21 @@ class SalonHeaderSection extends StatelessWidget {
                   ],
                 ],
               ),
-              const SizedBox(height: 6),
+              if (categoriesLine.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  categoriesLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: isDarkMode
+                        ? AppColors.textSecondaryDark
+                        : const Color(0xFF6B7280),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 4),
               Row(
                 children: [
                   if (salonDetail.isPremium) ...[
@@ -379,73 +401,130 @@ class SalonHeaderSection extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            if (salonDetail.openingTime.isNotEmpty &&
-                salonDetail.closingTime.isNotEmpty) ...[
-              Text(
-                '${salonDetail.isOpen ? 'Open' : 'Closed'} · ${salonDetail.openingTime} - ${salonDetail.closingTime}',
-                style: GoogleFonts.inter(
-                  color: salonDetail.isOpen
-                      ? const Color(0xFF21C45D)
-                      : AppColors.error,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  height: 16 / 12,
-                ),
-              ),
-            ] else ...[
-              Text(
-                'Hours not set',
-                style: GoogleFonts.inter(
-                  color: isDarkMode
-                      ? AppColors.textSecondaryDark
-                      : const Color(0xFF737373),
-                  fontSize: 12,
-                  fontStyle: FontStyle.italic,
-                  height: 16 / 12,
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            SvgPicture.asset(
-              'assets/icons/ic_translate.svg',
-              width: 16,
-              height: 16,
-              colorFilter: ColorFilter.mode(
-                isDarkMode
-                    ? AppColors.textSecondaryDark
-                    : const Color(0xFF737373),
-                BlendMode.srcIn,
-              ),
-            ),
-            const SizedBox(width: 10),
             Expanded(
-              child: salonDetail.languages.isEmpty
+              child: (salonDetail.openingTime.isNotEmpty &&
+                      salonDetail.closingTime.isNotEmpty)
                   ? Text(
-                      'Language not set',
+                      '${salonDetail.isOpen ? 'Open now' : 'Closed'} · ${salonDetail.openingTime} - ${salonDetail.closingTime}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        color: salonDetail.isOpen
+                            ? const Color(0xFF15803D)
+                            : AppColors.error,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        height: 16 / 12,
+                      ),
+                    )
+                  : Text(
+                      'Hours not set',
                       style: GoogleFonts.inter(
                         color: isDarkMode
                             ? AppColors.textSecondaryDark
                             : const Color(0xFF737373),
                         fontSize: 12,
                         fontStyle: FontStyle.italic,
-                        height: 20 / 12,
+                        height: 16 / 12,
                       ),
-                    )
-                  : Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: salonDetail.languages
-                          .map((lang) => _buildLanguageBadge(lang, isDarkMode))
-                          .toList(),
                     ),
             ),
+            if (tabs.contains('Opening Hours'))
+              GestureDetector(
+                onTap: () => onTabChanged(tabs.indexOf('Opening Hours')),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Hours',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF2563EB),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: Color(0xFF2563EB),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          height: 36,
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              final lat = salonDetail.location.latitude;
+              final lng = salonDetail.location.longitude;
+              final uri = Uri.parse(
+                'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
+              );
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            },
+            icon: Icon(
+              Icons.near_me_outlined,
+              size: 15,
+              color: isDarkMode
+                  ? AppColors.textPrimaryDark
+                  : const Color(0xFF111827),
+            ),
+            label: Text(
+              'Directions',
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: isDarkMode
+                    ? AppColors.textPrimaryDark
+                    : const Color(0xFF111827),
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(
+                color: isDarkMode
+                    ? AppColors.borderDark
+                    : const Color(0xFFCBD5E1),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              padding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+        if (salonDetail.languages.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SvgPicture.asset(
+                'assets/icons/ic_translate.svg',
+                width: 16,
+                height: 16,
+                colorFilter: ColorFilter.mode(
+                  isDarkMode
+                      ? AppColors.textSecondaryDark
+                      : const Color(0xFF737373),
+                  BlendMode.srcIn,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: salonDetail.languages
+                      .map((lang) => _buildLanguageBadge(lang, isDarkMode))
+                      .toList(),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

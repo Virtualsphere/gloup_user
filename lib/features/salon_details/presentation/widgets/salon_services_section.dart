@@ -232,6 +232,7 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _buildOffersForYouStrip(),
         if (flashService != null)
           GloUpFlashCard(
             salonDetail: salonDetail,
@@ -320,6 +321,134 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                     ))
                 .toList(),
           ),
+      ],
+    );
+  }
+
+  Widget _buildOffersForYouStrip() {
+    final discountedCount = salonDetail.services
+        .where((s) => s.originalPrice != null && s.originalPrice! > s.price)
+        .length;
+    final offers = [
+      (
+        true,
+        Icons.percent_rounded,
+        discountedCount > 0 ? 'Save on $discountedCount services' : '50% off up to ₹100',
+        'Use GLOWNEW · first booking',
+      ),
+      (
+        false,
+        Icons.account_balance_wallet_outlined,
+        '₹50 cashback',
+        'Pay via GloUp Wallet or UPI',
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Offers for you',
+              style: GoogleFonts.inter(
+                fontSize: 15.sp,
+                fontWeight: FontWeight.w700,
+                color: isDarkMode ? Colors.white : HomeDesignTokens.textPrimary,
+              ),
+            ),
+            Text(
+              '${offers.length} offers',
+              style: GoogleFonts.inter(
+                fontSize: 12.sp,
+                color: HomeDesignTokens.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 10.h),
+        SizedBox(
+          height: 66.h,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: offers.length,
+            separatorBuilder: (_, __) => SizedBox(width: 10.w),
+            itemBuilder: (_, index) {
+              final (highlighted, icon, title, subtitle) = offers[index];
+              return Container(
+                width: 230.w,
+                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+                decoration: BoxDecoration(
+                  color: highlighted
+                      ? const Color(0xFFEFF6FF)
+                      : (isDarkMode ? AppColors.surfaceDark : Colors.white),
+                  borderRadius: BorderRadius.circular(12.r),
+                  border: Border.all(
+                    color: highlighted
+                        ? const Color(0xFF93C5FD)
+                        : (isDarkMode
+                            ? AppColors.borderDark
+                            : HomeDesignTokens.border),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34.w,
+                      height: 34.w,
+                      decoration: BoxDecoration(
+                        color: highlighted
+                            ? const Color(0xFFDBEAFE)
+                            : HomeDesignTokens.pageBackground,
+                        borderRadius: BorderRadius.circular(8.r),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 18.w,
+                        color: highlighted
+                            ? const Color(0xFF2563EB)
+                            : HomeDesignTokens.textSecondary,
+                      ),
+                    ),
+                    SizedBox(width: 10.w),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w700,
+                              color: isDarkMode
+                                  ? Colors.white
+                                  : HomeDesignTokens.textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: 2.h),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 11.sp,
+                              color: HomeDesignTokens.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        SizedBox(height: 14.h),
       ],
     );
   }
@@ -1227,72 +1356,81 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
             ),
           ),
           const SizedBox(width: 12),
-          GestureDetector(
-            onTap: () => onToggleService(service),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? (isDarkMode
-                        ? AppColors.borderDark.withValues(alpha: 0.6)
-                        : SalonDetailDesignTokens.addedButtonBg)
-                    : (isDarkMode
-                        ? AppColors.primaryDarkTheme
-                        : const Color(0xFF171717)),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isSelected
-                      ? (isDarkMode
-                          ? AppColors.borderDark
-                          : SalonDetailDesignTokens.addedButtonBorder)
-                      : (isDarkMode
-                          ? AppColors.primaryDarkTheme
-                          : const Color(0xFF171717)),
-                  width: 1,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!isSelected) ...[
-                    Icon(Icons.add,
-                        color: isDarkMode ? AppColors.black : Colors.white,
-                        size: 14),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Add',
-                      style: GoogleFonts.inter(
-                        color: isDarkMode ? AppColors.black : Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                        height: 16 / 12,
-                      ),
-                    ),
-                  ] else ...[
-                    Text(
-                      'Added',
-                      style: GoogleFonts.inter(
-                        color: isDarkMode
-                            ? AppColors.textSecondaryDark
-                            : SalonDetailDesignTokens.addedButtonText,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                        height: 16 / 12,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.check,
-                      size: 14,
-                      color: isDarkMode
-                          ? AppColors.textSecondaryDark
-                          : SalonDetailDesignTokens.addedButtonText,
+          _buildPhotoAddButton(service, isSelected),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhotoAddButton(ServiceEntity service, bool isSelected) {
+    final thumbUrl =
+        salonDetail.images.isNotEmpty ? salonDetail.images.first : '';
+
+    return SizedBox(
+      width: 78.w,
+      height: 82.h,
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10.r),
+            child: SalonNetworkImage(
+              imageUrl: thumbUrl,
+              width: 74.w,
+              height: 66.h,
+              showErrorLabel: false,
+              logTag: 'SalonServiceThumb',
+            ),
+          ),
+          Positioned(
+            bottom: 0,
+            child: GestureDetector(
+              onTap: () => onToggleService(service),
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 6.h),
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFF1F2937) : Colors.white,
+                  borderRadius: BorderRadius.circular(8.r),
+                  border: Border.all(
+                    color: isSelected
+                        ? const Color(0xFF1F2937)
+                        : const Color(0xFF93C5FD),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
                     ),
                   ],
-                ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isSelected) ...[
+                      Icon(Icons.check_rounded,
+                          size: 13.w, color: Colors.white),
+                      SizedBox(width: 3.w),
+                      Text(
+                        'ADDED',
+                        style: GoogleFonts.inter(
+                          fontSize: 10.sp,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ] else ...[
+                      Text(
+                        'ADD +',
+                        style: GoogleFonts.inter(
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF2563EB),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),

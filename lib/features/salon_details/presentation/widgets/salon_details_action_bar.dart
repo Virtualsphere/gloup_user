@@ -9,12 +9,16 @@ class SalonDetailsActionBar extends StatelessWidget {
   final bool isCollapsed;
   final bool isDarkMode;
   final VoidCallback? onShare;
+  final bool isFavorite;
+  final VoidCallback? onToggleFavorite;
 
   const SalonDetailsActionBar({
     super.key,
     required this.isCollapsed,
     required this.isDarkMode,
     this.onShare,
+    this.isFavorite = false,
+    this.onToggleFavorite,
   });
 
   @override
@@ -72,6 +76,33 @@ class SalonDetailsActionBar extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: AppSizes.spaceS),
+                if (onToggleFavorite != null) ...[
+                  Container(
+                    decoration: BoxDecoration(
+                      color: isCollapsed
+                          ? Colors.transparent
+                          : SalonDetailDesignTokens.heroControlBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      padding: EdgeInsets.all(AppSizes.paddingXS),
+                      constraints: const BoxConstraints(),
+                      icon: Icon(
+                        isFavorite
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        color: isFavorite
+                            ? const Color(0xFFEF4444)
+                            : (isCollapsed
+                                ? (isDarkMode ? AppColors.white : AppColors.black)
+                                : SalonDetailDesignTokens.heroControlIcon),
+                        size: AppSizes.iconS,
+                      ),
+                      onPressed: onToggleFavorite,
+                    ),
+                  ),
+                  SizedBox(width: AppSizes.spaceS),
+                ],
                 if (onShare != null)
                   Container(
                     decoration: BoxDecoration(
