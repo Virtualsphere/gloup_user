@@ -6,6 +6,18 @@ import 'package:tressy/features/bookings/data/models/appointment_model.dart';
 
 abstract class AppointmentsRemoteDataSource {
   Future<Map<String, List<AppointmentModel>>> getAllAppointments();
+
+  Future<void> rescheduleAppointment({
+    required int bookingId,
+    required String bookingDate,
+    required int slotId,
+  });
+
+  Future<String> cancelAppointment({
+    required int bookingId,
+    required String reason,
+    required String refundTo,
+  });
 }
 
 class AppointmentsRemoteDataSourceImpl implements AppointmentsRemoteDataSource {
@@ -33,6 +45,80 @@ class AppointmentsRemoteDataSourceImpl implements AppointmentsRemoteDataSource {
           .toList();
 
       return {'upcoming': upcoming, 'completed': completed, 'cancelled': cancelled};
+    } on DioException catch (e) {
+      throw _handleDioException(e);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(message: 'Unexpected error: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<void> rescheduleAppointment({
+    required int bookingId,
+    required String bookingDate,
+    required int slotId,
+  }) async {
+    try {
+      final response = await dioClient.post(
+        ApiRoutes.updateBooking,
+        data: {
+          'id': bookingId,
+          'booking_date': bookingDate,
+          'slot_id': slotId,
+        },
+      );
+      final body = response.data;
+      if (body is Map && body['status'] != null && body['status'] != 200 && body['success'] == false) {
+        throw ApiException(
+          message: body['message']?.toString() ?? 'Could not reschedule booking',
+          statusCode: response.statusCode,
+        );
+      }
+    } on DioException catch (e) {
+      throw _handleDioException(e);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(message: 'Unexpected error: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<String> cancelAppointment({
+    required int bookingId,
+    required String reason,
+    required String refundTo,
+  }) async {
+    try {
+      final response = await dioClient.post(
+        ApiRoutes.initiateRefund,
+        data: {
+          'id': bookingId,
+          'reason': reason,
+          'refund_to': refundTo,
+        },
+      );
+      // Best-effort cancellation feedback logging; ignore errors
+      try {
+        await dioClient.post(
+          ApiRoutes.feedback,
+          data: {
+            'type': 'cancel_booking',
+            'reason': reason,
+            'appointment_id': bookingId,
+          },
+        );
+      } catch (_) {}
+
+      final body = response.data;
+      if (body is Map) {
+        final data = body['data'];
+        if (data is String && data.isNotEmpty) return data;
+        if (body['message'] is String && (body['message'] as String).isNotEmpty) {
+          return body['message'] as String;
+        }
+      }
+      return 'Order cancelled successfully';
     } on DioException catch (e) {
       throw _handleDioException(e);
     } catch (e) {

@@ -82,6 +82,8 @@ class ApiRoutes {
   // Appointments
   static const String getAllAppointments =
       '$baseUrl/user/app/getallapointments';
+  static const String updateBooking = '$baseUrl/user/app/updatebooking';
+  static const String initiateRefund = '$baseUrl/user/app/initiaterefund';
 
   // Order
   static const String createOrder = '$baseUrl/user/app/v2/createorder';
@@ -152,6 +154,8 @@ class ApiRoutes {
     'deleteProfile': deleteProfile,
     // Appointments & coupons
     'getAllAppointments': getAllAppointments,
+    'updateBooking': updateBooking,
+    'initiateRefund': initiateRefund,
     'getActiveCoupons': getActiveCoupons,
     'validateCoupon': validateCoupon,
     'addReview': addReview,

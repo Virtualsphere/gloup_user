@@ -50,6 +50,20 @@ class AppointmentModel {
   final double averageRating;
   final String status;
   final List<AppointmentItemModel> items;
+  final int? slotId;
+  final String? storePhone;
+  final String? bookingCode;
+  final String? servicePin;
+  final double gst;
+  final double platformFee;
+  final bool isWallet;
+  final String? paymentId;
+  final double userRating;
+  final double? refundAmount;
+  final String? refundMethod;
+  final String? refundStatus;
+  final String? cancelReason;
+  final bool? refundToWallet;
 
   const AppointmentModel({
     required this.id,
@@ -71,6 +85,20 @@ class AppointmentModel {
     required this.averageRating,
     required this.status,
     required this.items,
+    this.slotId,
+    this.storePhone,
+    this.bookingCode,
+    this.servicePin,
+    this.gst = 0,
+    this.platformFee = 3,
+    this.isWallet = false,
+    this.paymentId,
+    this.userRating = 0,
+    this.refundAmount,
+    this.refundMethod,
+    this.refundStatus,
+    this.cancelReason,
+    this.refundToWallet,
   });
 
   factory AppointmentModel.fromJson(Map<String, dynamic> json) {
@@ -103,6 +131,24 @@ class AppointmentModel {
       items: rawItems
           .map((e) => AppointmentItemModel.fromJson(e as Map<String, dynamic>))
           .toList(),
+      slotId: (common['slot_id'] as num?)?.toInt(),
+      storePhone: common['store_phone']?.toString(),
+      bookingCode: common['booking_code']?.toString(),
+      servicePin: common['service_pin']?.toString(),
+      gst: (common['gst'] as num?)?.toDouble() ?? 0,
+      platformFee: (common['platform_fee'] as num?)?.toDouble() ?? 3,
+      isWallet: common['is_wallet'] == true || common['is_wallet'] == 1,
+      paymentId: common['payment_id']?.toString(),
+      userRating:
+          double.tryParse(common['user_rating']?.toString() ?? '0') ?? 0.0,
+      refundAmount: (common['refund_amount'] as num?)?.toDouble(),
+      refundMethod: common['refund_method']?.toString(),
+      refundStatus: common['refund_status']?.toString(),
+      cancelReason: common['cancel_reason']?.toString(),
+      refundToWallet: common['refund_to_wallet'] == null
+          ? null
+          : (common['refund_to_wallet'] == true ||
+              common['refund_to_wallet'] == 1),
     );
   }
 
@@ -126,5 +172,19 @@ class AppointmentModel {
         averageRating: averageRating,
         status: status,
         items: items.map((e) => e.toEntity()).toList(),
+        slotId: slotId,
+        storePhone: storePhone,
+        bookingCode: bookingCode,
+        servicePin: servicePin,
+        gst: gst,
+        platformFee: platformFee,
+        isWallet: isWallet,
+        paymentId: paymentId,
+        userRating: userRating,
+        refundAmount: refundAmount,
+        refundMethod: refundMethod,
+        refundStatus: refundStatus,
+        cancelReason: cancelReason,
+        refundToWallet: refundToWallet,
       );
 }
