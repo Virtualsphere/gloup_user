@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/app_sizes.dart';
 
 class BillingSummaryCard extends StatelessWidget {
   final double serviceAmount;
-  final double? couponDiscount; // null if no coupon applied
-  final String? appliedCouponCode; // null if no coupon applied
-  final double serviceDiscount; // Service-level discount (e.g., promotional)
+  final double? couponDiscount;
+  final String? appliedCouponCode;
+  final double serviceDiscount;
   final double gstPercentage;
   final double platformFee;
   final bool isPlatformFeeWaived;
-  final double gloupCash; // Gloup wallet credit
+  final double gloupCash;
 
   const BillingSummaryCard({
     super.key,
@@ -21,200 +21,253 @@ class BillingSummaryCard extends StatelessWidget {
     this.gstPercentage = 5.0,
     this.platformFee = 3.0,
     this.isPlatformFeeWaived = false,
-    this.gloupCash = 70.0,
+    this.gloupCash = 0,
   });
+
+  static final NumberFormat _inrFormat = NumberFormat('#,##,##0', 'en_IN');
+
+  static String _formatRupees(num value) => '₹${_inrFormat.format(value.round())}';
 
   @override
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final surface = isDarkMode ? AppColors.surfaceDark : AppColors.surface;
+    final cardBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
+    final borderColor = isDarkMode ? AppColors.borderDark : const Color(0xFFEAEEF4);
+    final labelColor = isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF4B5563);
+    final valueColor = isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF111827);
+    final headerColor = isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
+    const greenColor = Color(0xFF16A34A);
 
-    // Calculate subtotal (after service discount and coupon)
-    double subtotal = serviceAmount - serviceDiscount;
-    if (couponDiscount != null) {
-      subtotal -= couponDiscount!;
-    }
+    final discountedBase =
+        (serviceAmount - serviceDiscount - (couponDiscount ?? 0) - gloupCash)
+            .clamp(0.0, double.infinity);
+    final gstAmount = discountedBase * (gstPercentage / 100);
+    final effectivePlatformFee = isPlatformFeeWaived ? 0.0 : platformFee;
+    final finalTotal = discountedBase + gstAmount + effectivePlatformFee;
 
-    // Calculate GST
-    final gst = (subtotal * gstPercentage) / 100;
-
-    // Platform fee (waived = FREE)
-    final actualPlatformFee = isPlatformFeeWaived ? 0.0 : platformFee;
-
-    // Total before Gloup Cash
-    final totalBeforeGloupCash = subtotal + gst + actualPlatformFee;
-
-    // Final total after Gloup Cash
-    final finalTotal = totalBeforeGloupCash - gloupCash;
+    final totalSavings =
+        serviceDiscount + (couponDiscount ?? 0) + gloupCash;
 
     return Container(
-      margin: EdgeInsets.symmetric(horizontal: AppSizes.paddingM),
-      padding: EdgeInsets.all(AppSizes.paddingM),
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(AppSizes.radiusM),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: isDarkMode
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0A0F172A),
+                  blurRadius: 12,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Amount (Service total)
-          _buildRow(
-            context,
-            label: 'Amount',
-            value: '₹${serviceAmount.toStringAsFixed(0)}',
-            isBold: true,
-            valueBold: true,
-            isDarkMode: isDarkMode,
-          ),
-          SizedBox(height: AppSizes.spaceM),
-
-          // Coupon discount (conditional)
-          if (couponDiscount != null && appliedCouponCode != null) ...[
-            _buildRow(
-              context,
-              label: 'Coupon ($appliedCouponCode)',
-              value: '-₹${couponDiscount!.toStringAsFixed(0)}',
-              isBold: true,
-              valueBold: true,
-              valueColor: AppColors.success,
-              isDarkMode: isDarkMode,
+          Text(
+            'BILL DETAILS',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.7,
+              color: headerColor,
             ),
-            SizedBox(height: AppSizes.spaceM),
-            Divider(height: AppSizes.spaceM),
-            SizedBox(height: AppSizes.spaceM),
-          ],
-
-          // Service Discount (if any)
+          ),
+          const SizedBox(height: 12),
+          _BillRow(
+            label: 'Item total',
+            value: _formatRupees(serviceAmount),
+            labelColor: labelColor,
+            valueColor: valueColor,
+          ),
           if (serviceDiscount > 0) ...[
-            _buildRow(
-              context,
-              label: 'Discount',
-              value: '-₹${serviceDiscount.toStringAsFixed(0)}',
-              isBold: false,
-              valueBold: true,
-              isDarkMode: isDarkMode,
+            const SizedBox(height: 8),
+            _BillRow(
+              label: 'Salon discount',
+              value: '− ${_formatRupees(serviceDiscount)}',
+              labelColor: labelColor,
+              valueColor: greenColor,
             ),
-            SizedBox(height: AppSizes.spaceM),
           ],
-
-          // Subtotal
-          _buildRow(
-            context,
-            label: 'Subtotal',
-            value: '₹${subtotal.toStringAsFixed(0)}',
-            isBold: false,
-            valueBold: true,
-            isDarkMode: isDarkMode,
-          ),
-          SizedBox(height: AppSizes.spaceM),
-
-          // GST
-          _buildRow(
-            context,
-            label: 'GST ($gstPercentage%)',
-            value: '₹${gst.toStringAsFixed(0)}',
-            isBold: false,
-            valueBold: true,
-            isDarkMode: isDarkMode,
-          ),
-          SizedBox(height: AppSizes.spaceM),
-
-          // Platform Fee (strikethrough if waived)
-          _buildRow(
-            context,
-            label: 'Platform fee',
-            value: isPlatformFeeWaived
-                ? 'FREE'
-                : '₹${platformFee.toStringAsFixed(0)}',
-            isBold: isPlatformFeeWaived,
-            valueBold: true,
-            valueColor: isPlatformFeeWaived ? AppColors.success : null,
-            strikethrough: isPlatformFeeWaived ? platformFee : null,
-            isDarkMode: isDarkMode,
-          ),
-          SizedBox(height: AppSizes.spaceM),
-
-          // Gloup Cash (conditional)
+          if ((couponDiscount ?? 0) > 0) ...[
+            const SizedBox(height: 8),
+            _BillRow(
+              label: appliedCouponCode != null && appliedCouponCode!.isNotEmpty
+                  ? 'Coupon ($appliedCouponCode)'
+                  : 'Coupon discount',
+              value: '− ${_formatRupees(couponDiscount!)}',
+              labelColor: labelColor,
+              valueColor: greenColor,
+            ),
+          ],
           if (gloupCash > 0) ...[
-            _buildRow(
-              context,
+            const SizedBox(height: 8),
+            _BillRow(
               label: 'Gloup Cash',
-              value: '-₹${gloupCash.toStringAsFixed(0)}',
-              isBold: false,
-              valueBold: true,
-              valueColor: AppColors.success,
-              isDarkMode: isDarkMode,
+              value: '− ${_formatRupees(gloupCash)}',
+              labelColor: labelColor,
+              valueColor: greenColor,
             ),
-            SizedBox(height: AppSizes.spaceM),
           ],
-
-          Divider(height: AppSizes.spaceM),
-          SizedBox(height: AppSizes.spaceM),
-
-          // Total (with strikethrough original total if different)
-          _buildRow(
-            context,
-            label: 'Total',
-            value: '₹${finalTotal.toStringAsFixed(0)}',
-            isBold: true,
-            valueBold: true,
-            strikethrough: totalBeforeGloupCash != finalTotal
-                ? totalBeforeGloupCash
-                : null,
-            isDarkMode: isDarkMode,
+          if (gstAmount > 0) ...[
+            const SizedBox(height: 8),
+            _BillRow(
+              label: 'GST (${gstPercentage.toStringAsFixed(0)}%)',
+              value: _formatRupees(gstAmount),
+              labelColor: labelColor,
+              valueColor: valueColor,
+            ),
+          ],
+          const SizedBox(height: 8),
+          _BillRow(
+            label: 'Platform fee',
+            value: isPlatformFeeWaived ? 'FREE' : _formatRupees(effectivePlatformFee),
+            labelColor: labelColor,
+            valueColor: isPlatformFeeWaived ? greenColor : valueColor,
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: _DashedHorizontalLine(color: borderColor),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'To pay',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: valueColor,
+                ),
+              ),
+              Text(
+                _formatRupees(finalTotal),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: valueColor,
+                ),
+              ),
+            ],
+          ),
+          if (totalSavings > 0) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDarkMode ? const Color(0xFF172536) : const Color(0xFFEAF2FC),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_offer_outlined,
+                    size: 15,
+                    color: Color(0xFF1D63B8),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      "You're saving ${_formatRupees(totalSavings)} on this booking",
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1D63B8),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
+}
 
-  Widget _buildRow(
-    BuildContext context, {
-    required String label,
-    required String value,
-    bool isBold = false,
-    bool valueBold = false,
-    Color? valueColor,
-    double? strikethrough,
-    required bool isDarkMode,
-  }) {
-    final textColor =
-        isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimary;
-    final secondaryColor =
-        isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondary;
+class _BillRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color labelColor;
+  final Color valueColor;
 
+  const _BillRow({
+    required this.label,
+    required this.value,
+    required this.labelColor,
+    required this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: valueColor ?? textColor,
-                fontWeight: isBold ? FontWeight.w700 : FontWeight.w400,
-              ),
-        ),
-        Row(
-          children: [
-            if (strikethrough != null) ...[
-              Text(
-                '₹${strikethrough.toStringAsFixed(0)}',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: secondaryColor,
-                      decoration: TextDecoration.lineThrough,
-                      decorationColor: secondaryColor,
-                    ),
-              ),
-              SizedBox(width: AppSizes.spaceS),
-            ],
-            Text(
-              value,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: valueColor ?? textColor,
-                    fontWeight: valueBold ? FontWeight.w700 : FontWeight.w400,
-                  ),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w400,
+              color: labelColor,
             ),
-          ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+            color: valueColor,
+          ),
         ),
       ],
     );
   }
+}
+
+class _DashedHorizontalLine extends StatelessWidget {
+  final Color color;
+
+  const _DashedHorizontalLine({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 1,
+      width: double.infinity,
+      child: CustomPaint(painter: _DashedLinePainter(color: color)),
+    );
+  }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  final Color color;
+
+  _DashedLinePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    const dash = 4.0;
+    const gap = 3.0;
+    double x = 0;
+    while (x < size.width) {
+      canvas.drawLine(Offset(x, 0), Offset((x + dash).clamp(0, size.width), 0), paint);
+      x += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedLinePainter oldDelegate) =>
+      oldDelegate.color != color;
 }

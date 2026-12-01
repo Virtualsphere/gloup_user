@@ -210,6 +210,14 @@ class SalonDetailsBottomBar extends StatelessWidget {
                             'address': state.salonDetail?.address,
                             'openingTime': state.salonDetail?.openingTime,
                             'closingTime': state.salonDetail?.closingTime,
+                            'teamMembers': state.salonDetail?.teamMembers
+                                .map((member) => {
+                                      'id': member.id,
+                                      'name': member.name,
+                                      'role': member.role,
+                                      'imageUrl': member.imageUrl,
+                                    })
+                                .toList(),
                             'selectedServices': selectedServices.values
                                 .map((service) => {
                                       'id': service.id,

@@ -19,7 +19,6 @@ import 'package:tressy/features/booking_confirmation/presentation/bloc/guest_sta
 import 'package:tressy/features/booking_confirmation/presentation/bloc/order_bloc.dart';
 import 'package:tressy/features/booking_confirmation/presentation/bloc/order_event.dart';
 import 'package:tressy/features/booking_confirmation/presentation/bloc/order_state.dart';
-import 'package:tressy/features/booking_confirmation/presentation/widgets/guest_shimmers.dart';
 import 'package:tressy/features/coupons/presentation/bloc/coupon_bloc.dart';
 import 'package:tressy/features/coupons/presentation/bloc/coupon_event.dart';
 import 'package:tressy/features/coupons/presentation/bloc/coupon_state.dart';
@@ -27,23 +26,21 @@ import 'package:tressy/features/profile/domain/entities/profile_entity.dart';
 import 'package:tressy/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:tressy/features/profile/presentation/bloc/profile_event.dart';
 import 'package:tressy/features/profile/presentation/bloc/profile_state.dart';
-import 'package:tressy/shared/extensions/context_extensions.dart';
 import 'package:tressy/shared/widgets/custom_toast.dart';
-import 'package:tressy/shared/widgets/offer_banner.dart';
-import 'package:tressy/shared/widgets/salon_info_card.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/selected_services_card.dart';
-import 'package:tressy/features/booking_confirmation/presentation/widgets/profile_card.dart';
 import 'package:tressy/shared/widgets/add_person_bottom_sheet.dart';
 import 'package:tressy/shared/widgets/edit_person_bottom_sheet.dart';
-import 'package:tressy/features/booking_confirmation/presentation/widgets/coupon_card.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/coupons_bottom_sheet.dart';
 import 'package:tressy/shared/widgets/coupon_applied_dialog.dart';
+import 'package:intl/intl.dart';
+import 'package:tressy/features/booking_confirmation/presentation/widgets/add_more_services_sheet.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/billing_summary_card.dart';
+import 'package:tressy/features/booking_confirmation/presentation/widgets/booking_for_card.dart';
+import 'package:tressy/features/booking_confirmation/presentation/widgets/cancellation_policy_card.dart';
+import 'package:tressy/features/booking_confirmation/presentation/widgets/review_booking_summary_card.dart';
+import 'package:tressy/features/booking_confirmation/presentation/widgets/review_coupon_section.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/booking_details_bottom_sheet.dart';
-import 'package:tressy/features/booking_confirmation/presentation/widgets/recommended_service_card.dart';
-import 'package:tressy/shared/widgets/primary_button.dart';
 import 'package:tressy/shared/widgets/login_bottom_sheet.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/network/dio_client.dart';
@@ -157,6 +154,32 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _requestProfileIfNeeded();
     });
+  }
+
+  int? _selectedStylistId;
+  String? _selectedStylistName;
+  bool _guestsPreloaded = false;
+
+  static final NumberFormat _inrFormat = NumberFormat('#,##,##0', 'en_IN');
+
+  static String _formatRupees(num value) =>
+      '₹${_inrFormat.format(value.round())}';
+
+  CouponData? _findCouponByCode(String? code) {
+    if (code == null || code.isEmpty) return null;
+    for (final coupon in availableCoupons) {
+      if (coupon.couponCode == code) return coupon;
+    }
+    return null;
+  }
+
+  List<Map<String, dynamic>> get _teamMembersList {
+    final raw = widget.bookingData?['teamMembers'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
   void _requestProfileIfNeeded() {
@@ -356,6 +379,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     return '${request.slotId}|$serviceIds|${request.finalAmount}|'
         '${request.couponCode ?? ''}|${request.walletAmountUsed}|'
         '${request.bookingFor}|${request.guestId ?? ''}|'
+        '${request.professionalId ?? ''}|'
         '${request.customerName}|${request.customerPhone}|'
         '${request.customerEmail}';
   }
@@ -415,23 +439,6 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
         // This will trigger rebuild and check login state again
       });
     }
-  }
-
-  // Calculate highest offer percentage from selected services
-  int get _highestOfferPercentage {
-    if (widget.bookingData == null) return 0;
-
-    final selectedServices = widget.bookingData!['selectedServices'] as List?;
-    if (selectedServices == null || selectedServices.isEmpty) return 0;
-
-    return selectedServices
-        .where((service) => service['discountPercentage'] != null)
-        .map((service) {
-      final discountStr = service['discountPercentage'] as String;
-      final discountInt =
-          int.tryParse(discountStr.replaceAll('%', '').trim()) ?? 0;
-      return discountInt;
-    }).fold<int>(0, (max, discount) => discount > max ? discount : max);
   }
 
   List<Map<String, dynamic>> get _allSelectedServices {
@@ -531,17 +538,19 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                 child: Scaffold(
                   backgroundColor: isDarkMode
                       ? AppColors.backgroundDark
-                      : AppColors.background,
+                      : const Color(0xFFF5F7FA),
                   appBar: AppBar(
-                    backgroundColor: isDarkMode
-                        ? AppColors.backgroundDark
-                        : AppColors.background,
+                    backgroundColor:
+                        isDarkMode ? AppColors.surfaceDark : Colors.white,
                     elevation: 0,
                     surfaceTintColor: Colors.transparent,
                     leading: IconButton(
                       icon: Icon(
-                        Icons.arrow_back_ios_new,
-                        color: isDarkMode ? Colors.white : Colors.black,
+                        Icons.chevron_left_rounded,
+                        size: 28,
+                        color: isDarkMode
+                            ? Colors.white
+                            : const Color(0xFF111827),
                       ),
                       onPressed: () async {
                         final nav = Navigator.of(context);
@@ -551,150 +560,68 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                         }
                       },
                     ),
-                  title: Text('Review & Confirm',
-                      style: context.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      )),
-                  centerTitle: false,
-                  titleSpacing: 0,
-                ),
-                body: Column(
-                  children: [
-                    // Offer banner below app bar
-                    OfferBanner(discountPercentage: _highestOfferPercentage),
-                    // Main content
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.only(
-                            bottom: 100), // Padding for bottom button
-                        child: Column(
-                          children: [
-                            if (widget.bookingData != null) ...[
-                              // Salon info card with date and time
-                              SalonInfoCard(
-                                salonName: widget.bookingData!['salonName']
-                                        as String? ??
-                                    'N/A',
-                                salonImage: widget.bookingData!['salonImage']
-                                    as String?,
-                                rating:
-                                    widget.bookingData!['rating'] as double? ??
-                                        0.0,
-                                reviewCount: widget.bookingData!['reviewCount']
-                                        as int? ??
-                                    0,
-                                gender:
-                                    widget.bookingData!['gender'] as String? ??
-                                        'N/A',
-                                address:
-                                    widget.bookingData!['address'] as String? ??
-                                        'N/A',
-                                isPremium:
-                                    widget.bookingData!['isPremium'] as bool? ??
-                                        false,
-                                selectedDate: widget
-                                    .bookingData!['selectedDate'] as String?,
-                                selectedTimeSlot: (widget
-                                            .bookingData!['selectedTimeSlot'] ??
-                                        widget.bookingData![
-                                            'selectedTimeFormatted'])
-                                    as String?,
-                              ),
-                              // Selected services card (including added services)
-                              SelectedServicesCard(
-                                services: _allSelectedServices,
-                              ),
-                              SizedBox(height: AppSizes.spaceM),
-                              _buildContactDetailsSection(context, isDarkMode),
-                              SizedBox(height: AppSizes.spaceM),
-                              // Who is this booking for section - Only show if logged in
-                              if (isLoggedIn) ...[
-                                _buildSectionTitle(context,
-                                    'Who is this booking for?', isDarkMode),
-                                SizedBox(height: AppSizes.spaceS),
-                                // Booking for selector (Myself / Someone else)
-                                _buildBookingForSelector(context, isDarkMode),
-                                SizedBox(height: AppSizes.spaceM),
-                              ],
-                              // Profile card (shown when "Myself" is selected and logged in)
-                              if (isLoggedIn && selectedBookingFor == 'myself')
-                                BlocBuilder<ProfileBloc, ProfileState>(
-                                  builder: (context, profileState) {
-                                    final profile =
-                                        _profileFromState(profileState);
-
-                                    if (profileState is ProfileLoading ||
-                                        (profileState is ProfileInitial &&
-                                            profile == null)) {
-                                      return Padding(
-                                        padding: EdgeInsets.symmetric(
-                                            horizontal: AppSizes.paddingM),
-                                        child: Center(
-                                          child: CircularProgressIndicator(),
-                                        ),
-                                      );
+                    title: Text(
+                      'Review & confirm',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: isDarkMode
+                            ? Colors.white
+                            : const Color(0xFF111827),
+                      ),
+                    ),
+                    centerTitle: false,
+                    titleSpacing: 0,
+                    bottom: PreferredSize(
+                      preferredSize: const Size.fromHeight(1),
+                      child: Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: isDarkMode
+                            ? AppColors.borderDark
+                            : const Color(0xFFE5E9F0),
+                      ),
+                    ),
+                  ),
+                  body: SingleChildScrollView(
+                    padding: const EdgeInsets.only(top: 14, bottom: 110),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (widget.bookingData != null) ...[
+                          // 1. WHO IS THIS BOOKING FOR?
+                          if (!isLoggedIn)
+                            BookingForCard(
+                              selectedBookingFor: 'myself',
+                              selectedGuestIndex: null,
+                              guests: const [],
+                              isLoadingGuests: false,
+                              onSelectMyself: () {},
+                              onSelectGuest: (_) {},
+                              onAddGuest: () => _promptLoginAndRefresh(context),
+                            )
+                          else
+                            Builder(
+                              builder: (context) {
+                                if (!_guestsPreloaded) {
+                                  _guestsPreloaded = true;
+                                  WidgetsBinding.instance
+                                      .addPostFrameCallback((_) {
+                                    if (mounted) {
+                                      context
+                                          .read<GuestBloc>()
+                                          .add(const LoadGuestsEvent());
                                     }
-
-                                    // Show error state
-                                    if (profileState is ProfileFailure) {
-                                      return Padding(
-                                        padding: EdgeInsets.symmetric(
-                                            horizontal: AppSizes.paddingM),
-                                        child: Center(
-                                          child: Text(
-                                            profileState.message,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium
-                                                ?.copyWith(
-                                                  color: AppColors.error,
-                                                ),
-                                          ),
-                                        ),
-                                      );
-                                    }
-
-                                    final userName =
-                                        profile?.fullName ?? 'User';
-                                    final userGender =
-                                        Validators.normalizeGender(
-                                              profile?.gender,
-                                            ) ??
-                                            'Not Selected';
-                                    // Calculate age from date of birth if available
-                                    int? userAge;
-                                    if (profile?.dateOfBirth != null &&
-                                        profile!.dateOfBirth.isNotEmpty) {
-                                      userAge =
-                                          _calculateAge(profile.dateOfBirth);
-                                    }
-
-                                    return Padding(
-                                      padding: EdgeInsets.symmetric(
-                                          horizontal: AppSizes.paddingM),
-                                      child: ProfileCard(
-                                        name: userName,
-                                        age: userAge ?? 0,
-                                        gender: userGender,
-                                        isSelected:
-                                            true, // Always selected for "Myself"
-                                      ),
-                                    );
-                                  },
-                                ),
-                              // Someone else cards (loaded from API and logged in)
-                              if (isLoggedIn &&
-                                  selectedBookingFor == 'someone_else')
-                                BlocConsumer<GuestBloc, GuestState>(
+                                  });
+                                }
+                                return BlocConsumer<GuestBloc, GuestState>(
                                   listener: (context, guestState) {
-                                    // Show success message when guest is added
                                     if (guestState.addSuccessMessage != null) {
                                       CustomToast.showSuccess(
                                         context,
                                         guestState.addSuccessMessage!,
                                       );
                                     }
-                                    // Show success message when guest is updated
                                     if (guestState.updateSuccessMessage !=
                                         null) {
                                       CustomToast.showSuccess(
@@ -704,538 +631,301 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                     }
                                   },
                                   builder: (context, guestState) {
-                                    // Show shimmer while loading
-                                    if (guestState.isLoading) {
-                                      return GuestShimmers.guestListShimmer(
-                                          context);
-                                    }
-
-                                    // Show error state
-                                    if (guestState.errorMessage != null) {
-                                      return Padding(
-                                        padding:
-                                            EdgeInsets.all(AppSizes.paddingXL),
-                                        child: Center(
-                                          child: Column(
-                                            children: [
-                                              Icon(
-                                                Icons.error_outline,
-                                                size: 48,
-                                                color: AppColors.error,
-                                              ),
-                                              SizedBox(height: AppSizes.spaceM),
-                                              Text(
-                                                guestState.errorMessage!,
-                                                textAlign: TextAlign.center,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodyMedium,
-                                              ),
-                                              SizedBox(height: AppSizes.spaceM),
-                                              ElevatedButton(
-                                                onPressed: () {
-                                                  context.read<GuestBloc>().add(
-                                                      const LoadGuestsEvent());
-                                                },
-                                                child: const Text('Retry'),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    }
-
-                                    // Show guest list
-                                    return Padding(
-                                      padding: EdgeInsets.symmetric(
-                                          horizontal: AppSizes.paddingM),
-                                      child: Column(
-                                        children: [
-                                          // Display all guests from API
-                                          ...List.generate(
-                                            guestState.guests.length,
-                                            (index) {
-                                              final guest =
-                                                  guestState.guests[index];
-                                              return Padding(
-                                                padding: EdgeInsets.only(
-                                                    bottom: AppSizes.spaceM),
-                                                child: ProfileCard(
-                                                  name: guest.name,
-                                                  age: guest.age,
-                                                  gender: guest.gender,
-                                                  isSelected:
-                                                      selectedSomeoneElseIndex ==
-                                                          index,
-                                                  onTap: () {
-                                                    setState(() {
-                                                      selectedSomeoneElseIndex =
-                                                          index;
-                                                    });
-                                                    context
-                                                        .read<GuestBloc>()
-                                                        .add(SelectGuestEvent(
-                                                            index));
-                                                  },
-                                                  onEdit: () {
-                                                    if (guest.guestId == null) {
-                                                      return;
-                                                    }
-
-                                                    showEditPersonBottomSheet(
-                                                      context,
-                                                      initialName: guest.name,
-                                                      initialAge: guest.age,
-                                                      initialGender:
-                                                          guest.gender,
-                                                      initialPhone: guest.phone,
-                                                      onSave: (result) {
-                                                        // Update guest via API
-                                                        context
-                                                            .read<GuestBloc>()
-                                                            .add(
-                                                              UpdateGuestEvent(
-                                                                guestId: guest
-                                                                    .guestId!,
-                                                                name: result
-                                                                    .fullName,
-                                                                gender: result
-                                                                    .gender,
-                                                                age: result.age,
-                                                                phone: result
-                                                                    .phone,
-                                                              ),
-                                                            );
-
-                                                        CustomToast.showInfo(
-                                                          context,
-                                                          'Updating ${result.fullName}...',
-                                                        );
-                                                      },
-                                                    );
-                                                  },
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                          SizedBox(height: AppSizes.spaceM),
-                                          // Add a New Person card-styled button
-                                          GestureDetector(
-                                            onTap: () {
-                                              showAddPersonBottomSheet(context);
-                                            },
-                                            child: Container(
-                                              constraints: const BoxConstraints(
-                                                  minHeight: 72.0),
-                                              padding: EdgeInsets.symmetric(
-                                                  horizontal:
-                                                      AppSizes.paddingL),
-                                              decoration: BoxDecoration(
-                                                color: isDarkMode
-                                                    ? AppColors.surfaceDark
-                                                    : AppColors.surface,
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                        AppSizes.radiusM),
-                                                border: Border.all(
-                                                  color: isDarkMode
-                                                      ? AppColors.borderDark
-                                                      : AppColors.border,
-                                                  width: 1,
-                                                ),
-                                              ),
-                                              child: Row(
-                                                children: [
-                                                  Container(
-                                                    width: 36,
-                                                    height: 36,
-                                                    decoration: BoxDecoration(
-                                                      color: (isDarkMode
-                                                              ? AppColors
-                                                                  .primaryDarkTheme
-                                                              : AppColors
-                                                                  .primary)
-                                                          .withValues(
-                                                              alpha: 0.1),
-                                                      shape: BoxShape.circle,
-                                                    ),
-                                                    child: Center(
-                                                      child: Icon(
-                                                        Icons.add,
-                                                        size: 22,
-                                                        color: isDarkMode
-                                                            ? AppColors
-                                                                .primaryDarkTheme
-                                                            : AppColors.primary,
-                                                      ),
-                                                    ),
+                                    return BookingForCard(
+                                      selectedBookingFor: selectedBookingFor,
+                                      selectedGuestIndex:
+                                          selectedSomeoneElseIndex,
+                                      guests: guestState.guests,
+                                      isLoadingGuests: guestState.isLoading,
+                                      onSelectMyself: () {
+                                        setState(() {
+                                          selectedBookingFor = 'myself';
+                                          selectedSomeoneElseIndex = null;
+                                        });
+                                      },
+                                      onSelectGuest: (index) {
+                                        setState(() {
+                                          selectedBookingFor = 'someone_else';
+                                          selectedSomeoneElseIndex = index;
+                                        });
+                                        context
+                                            .read<GuestBloc>()
+                                            .add(SelectGuestEvent(index));
+                                      },
+                                      onEditGuest: (index, guest) {
+                                        if (guest.guestId == null) return;
+                                        showEditPersonBottomSheet(
+                                          context,
+                                          initialName: guest.name,
+                                          initialAge: guest.age,
+                                          initialGender: guest.gender,
+                                          initialPhone: guest.phone,
+                                          onSave: (result) {
+                                            context.read<GuestBloc>().add(
+                                                  UpdateGuestEvent(
+                                                    guestId: guest.guestId!,
+                                                    name: result.fullName,
+                                                    gender: result.gender,
+                                                    age: result.age,
+                                                    phone: result.phone,
                                                   ),
-                                                  SizedBox(
-                                                      width: AppSizes.spaceM),
-                                                  Expanded(
-                                                    child: Text(
-                                                      'Add a New Person',
-                                                      style: Theme.of(context)
-                                                          .textTheme
-                                                          .bodyMedium
-                                                          ?.copyWith(
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            color: isDarkMode
-                                                                ? AppColors
-                                                                    .textPrimaryDark
-                                                                : AppColors
-                                                                    .textPrimary,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                                );
+                                            CustomToast.showInfo(
+                                              context,
+                                              'Updating ${result.fullName}...',
+                                            );
+                                          },
+                                        );
+                                      },
+                                      onAddGuest: () {
+                                        showAddPersonBottomSheet(context);
+                                      },
                                     );
                                   },
-                                ),
-                              SizedBox(height: AppSizes.spaceL),
-                              // Coupons & Offers section
-                              _buildSectionTitle(
-                                  context, 'Coupons & Offers', isDarkMode),
-                              SizedBox(height: AppSizes.spaceS),
-                              // Show login message if not logged in, otherwise show coupons
-                              if (!isLoggedIn)
-                                Text(
-                                  'Sign in to access exclusive discounts and offers',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium
-                                      ?.copyWith(
-                                        color: isDarkMode
-                                            ? AppColors.textSecondaryDark
-                                            : AppColors.textSecondary,
-                                      ),
-                                  textAlign: TextAlign.center,
-                                )
-                              else
-                                // Fetch coupons from BLoC
-                                BlocBuilder<CouponBloc, CouponState>(
-                                  builder: (context, couponState) {
-                                    // Show loading state
-                                    if (couponState is CouponLoading) {
-                                      return Padding(
-                                        padding: EdgeInsets.symmetric(
-                                            horizontal: AppSizes.paddingM),
-                                        child: Center(
-                                          child: CircularProgressIndicator(),
-                                        ),
-                                      );
-                                    }
+                                );
+                              },
+                            ),
+                          const SizedBox(height: 12),
 
-                                    // Show error state
-                                    if (couponState is CouponFailure) {
-                                      return Padding(
-                                        padding: EdgeInsets.symmetric(
-                                            horizontal: AppSizes.paddingM),
-                                        child: Center(
-                                          child: Text(
-                                            couponState.message,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium
-                                                ?.copyWith(
-                                                  color: AppColors.error,
-                                                ),
-                                          ),
-                                        ),
-                                      );
-                                    }
+                          // 2. Booking Summary + Stylist & Time Slot
+                          ReviewBookingSummaryCard(
+                            salonName:
+                                widget.bookingData!['salonName'] as String? ??
+                                    'Salon',
+                            salonImage:
+                                widget.bookingData!['salonImage'] as String?,
+                            address: widget.bookingData!['address'] as String?,
+                            rating: (widget.bookingData!['rating'] as num?)
+                                    ?.toDouble() ??
+                                0.0,
+                            selectedDate:
+                                widget.bookingData!['selectedDate'] as String?,
+                            selectedTime:
+                                widget.bookingData!['selectedTime'] as String?,
+                            selectedTimeSlot:
+                                (widget.bookingData!['selectedTimeSlot'] ??
+                                        widget.bookingData![
+                                            'selectedTimeFormatted'])
+                                    as String?,
+                            services: _allSelectedServices,
+                            stylistName: _selectedStylistName ??
+                                (widget.bookingData!['professionalName']
+                                    as String?),
+                            onChangePressed: () async {
+                              final result = await showStylistAndSlotSheet(
+                                context,
+                                teamMembers: _teamMembersList,
+                                selectedStylistId: _selectedStylistId ??
+                                    (widget.bookingData!['professionalId']
+                                        as int?),
+                              );
+                              if (result == null ||
+                                  !mounted ||
+                                  !context.mounted) {
+                                return;
+                              }
+                              if (result.changeSlot) {
+                                Navigator.of(context).pop();
+                                return;
+                              }
+                              setState(() {
+                                _selectedStylistId = result.stylistId;
+                                _selectedStylistName = result.stylistName;
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 12),
 
-                                    // Get coupons from loaded state and convert to CouponData
-                                    final coupons = couponState is CouponLoaded
-                                        ? couponState.coupons
-                                        : [];
+                          // 3. SERVICES (N) + "+ Add more"
+                          SelectedServicesCard(
+                            services: _allSelectedServices,
+                            onAddMore: () async {
+                              final rawAll =
+                                  widget.bookingData!['allServices'];
+                              if (rawAll is! List || rawAll.isEmpty) {
+                                Navigator.of(context).pop();
+                                return;
+                              }
+                              final allNormalized =
+                                  BookingPriceCalculator.normalizeServices(
+                                rawAll,
+                              );
+                              final baseNormalized =
+                                  BookingPriceCalculator.normalizeServices(
+                                widget.bookingData!['selectedServices']
+                                    as List?,
+                              );
+                              final updated = await showAddMoreServicesSheet(
+                                context,
+                                allServices: allNormalized,
+                                baseSelectedServices: baseNormalized,
+                                addedServices: addedServices,
+                              );
+                              if (updated != null && mounted) {
+                                setState(() {
+                                  addedServices
+                                    ..clear()
+                                    ..addAll(updated);
+                                });
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 12),
 
-                                    // Update state with fetched coupons
-                                    if (couponState is CouponLoaded) {
-                                      WidgetsBinding.instance
-                                          .addPostFrameCallback((_) {
-                                        if (mounted) {
-                                          setState(() {
-                                            availableCoupons = coupons
-                                                .map(_convertToCouponData)
-                                                .toList();
-                                          });
-                                        }
+                          // 4. Coupon Card + "View all coupons >"
+                          if (!isLoggedIn)
+                            ReviewCouponSection(
+                              isLoggedIn: false,
+                              appliedCouponCode: null,
+                              appliedSavings: 0,
+                              availableCount: 0,
+                              onOpenCouponsSheet: () =>
+                                  _promptLoginAndRefresh(context),
+                              onRemoveCoupon: () {},
+                            )
+                          else
+                            BlocBuilder<CouponBloc, CouponState>(
+                              builder: (context, couponState) {
+                                if (couponState is CouponLoaded) {
+                                  final synced = couponState.coupons
+                                      .map(_convertToCouponData)
+                                      .toList();
+                                  if (synced.length != availableCoupons.length ||
+                                      !synced.every((s) => availableCoupons.any(
+                                          (a) => a.couponCode == s.couponCode))) {
+                                    WidgetsBinding.instance
+                                        .addPostFrameCallback((_) {
+                                      if (mounted) {
+                                        setState(() {
+                                          availableCoupons = synced;
+                                        });
+                                      }
+                                    });
+                                  }
+                                }
+
+                                final discountedAmount =
+                                    _totalServiceAmount - _totalServiceDiscount;
+                                final appliedCoupon =
+                                    _findCouponByCode(selectedCouponCode);
+                                final isAppliedValid = appliedCoupon != null &&
+                                    discountedAmount >=
+                                        (appliedCoupon.discountAmount
+                                                .toDouble() +
+                                            30);
+
+                                if (selectedCouponCode != null &&
+                                    appliedCoupon != null &&
+                                    !isAppliedValid) {
+                                  WidgetsBinding.instance
+                                      .addPostFrameCallback((_) {
+                                    if (mounted) {
+                                      setState(() {
+                                        selectedCouponCode = null;
                                       });
-                                    }
-
-                                    if (availableCoupons.isEmpty) {
-                                      return Padding(
-                                        padding: EdgeInsets.symmetric(
-                                            horizontal: AppSizes.paddingM),
-                                        child: Center(
-                                          child: Text(
-                                            'No coupons available',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium,
-                                          ),
-                                        ),
+                                      CustomToast.showWarning(
+                                        context,
+                                        'Coupon removed: Add more services to apply this coupon',
                                       );
                                     }
+                                  });
+                                }
 
-                                    // Find selected coupon or show first one
-                                    final displayCoupon =
-                                        selectedCouponCode != null
-                                            ? availableCoupons.firstWhere(
-                                                (c) =>
-                                                    c.couponCode ==
-                                                    selectedCouponCode,
-                                                orElse: () =>
-                                                    availableCoupons.first,
-                                              )
-                                            : availableCoupons.first;
-
-                                    // Check if coupon can be applied
-                                    // Use discounted price (after service discount) for validation
-                                    final originalAmount = _totalServiceAmount;
-                                    final serviceDiscount =
-                                        _totalServiceDiscount;
-                                    final discountedAmount =
-                                        originalAmount - serviceDiscount;
-                                    final minAmountRequired =
-                                        displayCoupon.discountAmount.toDouble();
-                                    final isCouponValid = discountedAmount >=
-                                        (minAmountRequired + 30);
-                                    final amountNeeded = (minAmountRequired +
-                                            30 -
-                                            discountedAmount)
-                                        .clamp(0, double.infinity);
-
-                                    // Auto-deselect coupon if it becomes invalid
-                                    if (!isCouponValid &&
-                                        selectedCouponCode ==
-                                            displayCoupon.couponCode) {
-                                      WidgetsBinding.instance
-                                          .addPostFrameCallback((_) {
-                                        if (mounted) {
-                                          setState(() {
-                                            selectedCouponCode = null;
-                                          });
-                                          CustomToast.showWarning(
-                                            context,
-                                            'Coupon removed: Add more services to apply this coupon',
-                                          );
-                                        }
-                                      });
-                                    }
-
-                                    String? disabledReason;
-                                    if (!isCouponValid) {
-                                      disabledReason =
-                                          'Add services worth ₹${amountNeeded.toStringAsFixed(0)} more to avail this coupon';
-                                    }
-
-                                    return Column(
-                                      children: [
-                                        // Show first coupon or selected coupon
-                                        Padding(
-                                          padding: EdgeInsets.symmetric(
-                                              horizontal: AppSizes.paddingM),
-                                          child: CouponCard(
-                                            discountAmount:
-                                                displayCoupon.discountAmount,
-                                            couponCode:
-                                                displayCoupon.couponCode,
-                                            discountType:
-                                                displayCoupon.discountType,
-                                            isSelected: selectedCouponCode ==
-                                                displayCoupon.couponCode,
-                                            isEnabled: isCouponValid,
-                                            disabledReason: disabledReason,
-                                            onTap: () async {
-                                              if (!isCouponValid) {
-                                                CustomToast.showWarning(
-                                                  context,
-                                                  disabledReason ??
-                                                      'Cannot apply this coupon',
-                                                );
-                                                return;
-                                              }
-
-                                              final newSelection =
-                                                  selectedCouponCode ==
-                                                          displayCoupon
-                                                              .couponCode
-                                                      ? null
-                                                      : displayCoupon
-                                                          .couponCode;
-
-                                              setState(() {
-                                                selectedCouponCode =
-                                                    newSelection;
-                                              });
-
-                                              // Show success dialog when applying a coupon
-                                              if (newSelection != null) {
-                                                final valid = await _validateCouponWithBackend(displayCoupon.couponCode);
-                                                if (!valid) {
-                                                  if (mounted && context.mounted) {
-                                                    setState(() => selectedCouponCode = null);
-                                                    CustomToast.showError(context, 'The coupon is invalid or has expired');
-                                                  }
-                                                  return;
-                                                }
-                                                if (!mounted || !context.mounted) return;
-                                                await CouponAppliedDialog.show(
-                                                  context,
-                                                  couponCode:
-                                                      displayCoupon.couponCode,
-                                                  discountAmount:
-                                                      _resolveDiscount(
-                                                              displayCoupon,
-                                                              discountedAmount)
-                                                          .round(),
-                                                );
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                        SizedBox(height: AppSizes.spaceM),
-                                        // View all coupons link
-                                        if (availableCoupons.length > 1)
-                                          Padding(
-                                            padding: EdgeInsets.symmetric(
-                                              horizontal: AppSizes.paddingM,
-                                              vertical: AppSizes.paddingS,
-                                            ),
-                                            child: GestureDetector(
-                                              onTap: () async {
-                                                final result =
-                                                    await showCouponsBottomSheet(
-                                                  context,
-                                                  coupons: availableCoupons,
-                                                  selectedCouponCode:
-                                                      selectedCouponCode,
-                                                  serviceAmount:
-                                                      _totalServiceAmount -
-                                                          _totalServiceDiscount,
-                                                );
-                                                if (result != null &&
-                                                    result !=
-                                                        selectedCouponCode) {
-                                                  final valid = await _validateCouponWithBackend(result);
-                                                  if (!valid) {
-                                                    if (mounted && context.mounted) {
-                                                      CustomToast.showError(context, 'The coupon is invalid or has expired');
-                                                    }
-                                                    return;
-                                                  }
-                                                  setState(() {
-                                                    selectedCouponCode = result;
-                                                  });
-
-                                                  // Show success dialog when applying from bottom sheet
-                                                  final selectedCoupon =
-                                                      availableCoupons
-                                                          .firstWhere(
-                                                    (c) =>
-                                                        c.couponCode == result,
-                                                  );
-                                                  if (!context.mounted) return;
-                                                  await CouponAppliedDialog
-                                                      .show(
-                                                    context,
-                                                    couponCode: selectedCoupon
-                                                        .couponCode,
-                                                    discountAmount: _resolveDiscount(
-                                                            selectedCoupon,
-                                                            _totalServiceAmount -
-                                                                _totalServiceDiscount)
-                                                        .round(),
-                                                  );
-                                                }
-                                              },
-                                              child: Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment
-                                                        .spaceBetween,
-                                                children: [
-                                                  Text(
-                                                    'View all coupons',
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .bodyMedium
-                                                        ?.copyWith(
-                                                          color: isDarkMode
-                                                              ? AppColors
-                                                                  .primaryDarkTheme
-                                                              : AppColors
-                                                                  .primary,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                  Icon(
-                                                    Icons.chevron_right,
-                                                    size: 20,
-                                                    color: isDarkMode
-                                                        ? AppColors
-                                                            .primaryDarkTheme
-                                                        : AppColors.primary,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                              SizedBox(height: AppSizes.spaceL),
-                              // Billing Summary section
-                              _buildSectionTitle(
-                                  context, 'Billing Summary', isDarkMode),
-                              SizedBox(height: AppSizes.spaceS),
-                              BillingSummaryCard(
-                                serviceAmount: _totalServiceAmount,
-                                couponDiscount: selectedCouponCode != null
+                                final appliedSavings = appliedCoupon != null
                                     ? _resolveDiscount(
-                                        availableCoupons.firstWhere((c) =>
-                                            c.couponCode == selectedCouponCode),
-                                        _totalServiceAmount -
-                                            _totalServiceDiscount)
-                                    : null,
-                                appliedCouponCode: selectedCouponCode,
-                                serviceDiscount: _totalServiceDiscount,
-                                gstPercentage: 5.0,
-                                platformFee: 3.0,
-                                isPlatformFeeWaived: false,
-                                gloupCash: useGloupCash ? 70.0 : 0.0,
-                              ),
-                              SizedBox(height: AppSizes.spaceL),
-                              // You might also like section
-                              _buildSectionTitle(
-                                  context, 'You might also like', isDarkMode),
-                              SizedBox(height: AppSizes.spaceS),
-                              // Recommended services horizontal scroll
-                              _buildRecommendedServices(context, isDarkMode),
-                            ],
-                          ],
-                        ),
-                      ),
+                                            appliedCoupon, discountedAmount)
+                                        .round()
+                                    : 0;
+
+                                return ReviewCouponSection(
+                                  isLoggedIn: true,
+                                  isLoading: couponState is CouponLoading &&
+                                      availableCoupons.isEmpty,
+                                  appliedCouponCode: selectedCouponCode,
+                                  appliedSavings: appliedSavings,
+                                  availableCount: availableCoupons.length,
+                                  onRemoveCoupon: () {
+                                    setState(() {
+                                      selectedCouponCode = null;
+                                    });
+                                  },
+                                  onOpenCouponsSheet: () async {
+                                    final sheetResult =
+                                        await showCouponsBottomSheet(
+                                      context,
+                                      coupons: availableCoupons,
+                                      selectedCouponCode: selectedCouponCode,
+                                      serviceAmount: discountedAmount,
+                                      onValidateCode:
+                                          _validateCouponWithBackend,
+                                    );
+                                    if (sheetResult == null ||
+                                        sheetResult == selectedCouponCode ||
+                                        !mounted) {
+                                      return;
+                                    }
+                                    if (!context.mounted) return;
+                                    final valid =
+                                        await _validateCouponWithBackend(
+                                            sheetResult);
+                                    if (!mounted || !context.mounted) return;
+                                    if (!valid) {
+                                      CustomToast.showError(
+                                        context,
+                                        'The coupon is invalid or has expired',
+                                      );
+                                      return;
+                                    }
+                                    setState(() {
+                                      selectedCouponCode = sheetResult;
+                                    });
+                                    final matched =
+                                        _findCouponByCode(sheetResult);
+                                    final savings = matched != null
+                                        ? _resolveDiscount(
+                                                matched, discountedAmount)
+                                            .round()
+                                        : 0;
+                                    await CouponAppliedDialog.show(
+                                      context,
+                                      couponCode: sheetResult,
+                                      discountAmount: savings,
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          const SizedBox(height: 12),
+
+                          // 5. BILL DETAILS card + savings pill
+                          BillingSummaryCard(
+                            serviceAmount: _totalServiceAmount,
+                            couponDiscount: _findCouponByCode(
+                                        selectedCouponCode) !=
+                                    null
+                                ? _resolveDiscount(
+                                    _findCouponByCode(selectedCouponCode)!,
+                                    _totalServiceAmount - _totalServiceDiscount,
+                                  )
+                                : null,
+                            appliedCouponCode: selectedCouponCode,
+                            serviceDiscount: _totalServiceDiscount,
+                            gstPercentage: 5.0,
+                            platformFee: 3.0,
+                            isPlatformFeeWaived: false,
+                            gloupCash: useGloupCash ? 70.0 : 0.0,
+                          ),
+                          const SizedBox(height: 12),
+
+                          // 6. Cancellation policy card
+                          const CancellationPolicyCard(),
+                        ],
+                      ],
                     ),
-                  ],
+                  ),
+                  bottomNavigationBar: _buildBottomConfirmButton(
+                      context, isDarkMode, isLoggedIn),
                 ),
-                bottomNavigationBar: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // _buildGloupCashCheckbox(context, isDarkMode),
-                    _buildBottomConfirmButton(context, isDarkMode, isLoggedIn),
-                  ],
-                ),
-              ),
               ),
               if (orderState.isVerifyingPayment)
                 Container(
@@ -1253,6 +943,19 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     );
   }
 
+  Future<void> _promptLoginAndRefresh(BuildContext sheetHostContext) async {
+    await LoginBottomSheet.show(sheetHostContext);
+    if (!mounted) return;
+    setState(() {
+      _guestsPreloaded = false;
+    });
+    if (LocalStorageService.isLoggedIn &&
+        LocalStorageService.accessToken != null) {
+      context.read<ProfileBloc>().add(const GetProfileEvent());
+      context.read<GuestBloc>().add(const LoadGuestsEvent());
+    }
+  }
+
   /// Convert CouponEntity to CouponData for UI compatibility
   CouponData _convertToCouponData(dynamic coupon) {
     return CouponData(
@@ -1260,6 +963,8 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
       id: coupon.id as int,
       couponCode: coupon.code as String,
       discountType: coupon.discountType as String,
+      description: coupon.description as String?,
+      expiryDate: coupon.expiryDate as DateTime?,
     );
   }
 
@@ -1269,63 +974,6 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
       return (coupon.discountAmount / 100) * serviceAmount;
     }
     return coupon.discountAmount.toDouble();
-  }
-
-  /// Calculate age from date of birth string
-  /// Handles multiple date formats: YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY
-  int? _calculateAge(String dateOfBirth) {
-    if (dateOfBirth.isEmpty) return null;
-
-    try {
-      DateTime? birthDate;
-
-      // Try YYYY-MM-DD format (2000-03-15)
-      if (dateOfBirth.contains('-') && dateOfBirth.indexOf('-') == 4) {
-        birthDate = DateTime.tryParse(dateOfBirth);
-      }
-      // Try DD/MM/YYYY format (15/03/2000)
-      else if (dateOfBirth.contains('/')) {
-        final parts = dateOfBirth.split('/');
-        if (parts.length == 3) {
-          final day = int.tryParse(parts[0]);
-          final month = int.tryParse(parts[1]);
-          final year = int.tryParse(parts[2]);
-          if (day != null && month != null && year != null) {
-            birthDate = DateTime(year, month, day);
-          }
-        }
-      }
-      // Try DD-MM-YYYY format (15-03-2000)
-      else if (dateOfBirth.contains('-')) {
-        final parts = dateOfBirth.split('-');
-        if (parts.length == 3) {
-          final day = int.tryParse(parts[0]);
-          final month = int.tryParse(parts[1]);
-          final year = int.tryParse(parts[2]);
-          if (day != null && month != null && year != null) {
-            birthDate = DateTime(year, month, day);
-          }
-        }
-      }
-
-      if (birthDate != null) {
-        final today = DateTime.now();
-        int age = today.year - birthDate.year;
-
-        // Adjust age if birthday hasn't occurred yet this year
-        if (today.month < birthDate.month ||
-            (today.month == birthDate.month && today.day < birthDate.day)) {
-          age--;
-        }
-
-        return age >= 0 ? age : null;
-      }
-    } catch (e) {
-      // If parsing fails, return null
-      return null;
-    }
-
-    return null;
   }
 
   // ignore: unused_element
@@ -1398,196 +1046,188 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     );
   }
 
-  Widget _buildContactDetailsSection(BuildContext context, bool isDarkMode) {
+  Future<void> _showPaymentAndContactSheet(BuildContext context) async {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final contact = _effectiveContact();
-    final bool hasValidContact = contact != null &&
-        Validators.isValidIndianMobile(contact.phone) &&
-        Validators.isValidGender(contact.gender);
+    final sheetBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
+    final primaryText =
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF111827);
+    final mutedText =
+        isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
+    final borderColor =
+        isDarkMode ? AppColors.borderDark : const Color(0xFFE5E9F0);
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: AppSizes.paddingM),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Your contact details',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: isDarkMode
-                            ? AppColors.textPrimaryDark
-                            : AppColors.textPrimary,
-                      ),
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => Container(
+        decoration: BoxDecoration(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: isDarkMode
+                          ? AppColors.borderDark
+                          : const Color(0xFFD1D5DB),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-              ),
-              TextButton(
-                onPressed: () async {
-                  await _promptForContactDetails();
-                },
-                child: Text(!hasValidContact ? 'Add' : 'Edit'),
-              ),
-            ],
-          ),
-          SizedBox(height: AppSizes.spaceS),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(AppSizes.paddingM),
-            decoration: BoxDecoration(
-              color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
-              borderRadius: BorderRadius.circular(AppSizes.radiusM),
-              border: Border.all(
-                color: !hasValidContact
-                    ? AppColors.error
-                    : (isDarkMode ? AppColors.borderDark : AppColors.border),
-                width: !hasValidContact ? 1.2 : 1,
-              ),
-            ),
-            child: !hasValidContact
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Text(
+                  'Payment & contact details',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: primaryText,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF2FC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF93C5FD)),
+                  ),
+                  child: const Row(
                     children: [
-                      Text(
-                        'A valid 10-digit mobile number and contact details are required to complete your booking.',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: isDarkMode
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondary,
-                            ),
-                      ),
-                      SizedBox(height: AppSizes.spaceS),
-                      InkWell(
-                        onTap: () => _promptForContactDetails(),
+                      Icon(Icons.verified_user_outlined,
+                          size: 20, color: Color(0xFF1D63B8)),
+                      SizedBox(width: 10),
+                      Expanded(
                         child: Text(
-                          'Tap here to enter your details',
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                          'Secured via Razorpay · Supports GPay, PhonePe, UPI, Cards & Netbanking',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1D63B8),
+                          ),
                         ),
                       ),
                     ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Row(
                     children: [
-                      _buildContactDetailRow(
-                        context,
-                        isDarkMode,
-                        'Name',
-                        contact.name,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              contact?.name ?? 'Booking contact missing',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: primaryText,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              contact != null
+                                  ? '${contact.phone} · ${contact.email}'
+                                  : 'Tap Edit to add phone, email & gender',
+                              style: TextStyle(fontSize: 12, color: mutedText),
+                            ),
+                          ],
+                        ),
                       ),
-                      SizedBox(height: AppSizes.spaceS),
-                      _buildContactDetailRow(
-                        context,
-                        isDarkMode,
-                        'Phone',
-                        '+91 ${contact.phone}',
-                      ),
-                      SizedBox(height: AppSizes.spaceS),
-                      _buildContactDetailRow(
-                        context,
-                        isDarkMode,
-                        'Email',
-                        contact.email,
+                      TextButton(
+                        onPressed: () async {
+                          Navigator.pop(sheetCtx);
+                          await _promptForContactDetails();
+                        },
+                        child: const Text(
+                          'Edit',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1D63B8),
+                          ),
+                        ),
                       ),
                     ],
                   ),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
-    );
-  }
-
-  Widget _buildContactDetailRow(
-    BuildContext context,
-    bool isDarkMode,
-    String label,
-    String value,
-  ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 56,
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: isDarkMode
-                      ? AppColors.textSecondaryDark
-                      : AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: isDarkMode
-                      ? AppColors.textPrimaryDark
-                      : AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ),
-      ],
     );
   }
 
   Widget _buildBottomConfirmButton(
       BuildContext context, bool isDarkMode, bool isLoggedIn) {
-    // If not logged in, show "Login to Continue" button
+    final surfaceBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
+    final borderColor =
+        isDarkMode ? AppColors.borderDark : const Color(0xFFE5E9F0);
+    final primaryText =
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF111827);
+    final mutedText =
+        isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
+
     if (!isLoggedIn) {
       return Container(
-        padding: EdgeInsets.all(AppSizes.paddingM),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         decoration: BoxDecoration(
-          color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
+          color: surfaceBg,
+          border: Border(top: BorderSide(color: borderColor, width: 1)),
         ),
         child: SafeArea(
-          child: PrimaryButton(
-            text: 'Login to Continue',
-            onPressed: () async {
-              // Show login bottom sheet
-              await LoginBottomSheet.show(context);
-
-              // Refresh the page after login sheet closes
-              if (mounted) {
-                setState(() {
-                  // This will trigger rebuild and check login state again
-                });
-              }
-            },
-            backgroundColor:
-                isDarkMode ? AppColors.background : AppColors.backgroundDark,
-            textColor: context.onPrimaryFill,
+          top: false,
+          child: SizedBox(
+            width: double.infinity,
             height: 52,
+            child: ElevatedButton(
+              onPressed: () => _promptLoginAndRefresh(context),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1B1E23),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: const Text(
+                'Login to continue',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+            ),
           ),
         ),
       );
     }
 
-    // Calculate final total from billing summary
-    final couponDiscount = selectedCouponCode != null
+    final matchedCoupon = _findCouponByCode(selectedCouponCode);
+    final couponDiscount = matchedCoupon != null
         ? _resolveDiscount(
-            availableCoupons
-                .firstWhere((c) => c.couponCode == selectedCouponCode),
-            _totalServiceAmount - _totalServiceDiscount)
+            matchedCoupon,
+            _totalServiceAmount - _totalServiceDiscount,
+          )
         : 0.0;
-    final couponId = selectedCouponCode != null
-        ? availableCoupons
-            .firstWhere((c) => c.couponCode == selectedCouponCode)
-            .id
-        : null;
+    final couponId = matchedCoupon?.id;
     final serviceAmount = _totalServiceAmount;
     final serviceDiscount = _totalServiceDiscount;
-
-    // Platform fee (₹3 charged)
-    final platformFee = 3.0;
-
-    // Gloup Cash (only if checkbox is checked)
+    const platformFee = 3.0;
     final gloupCash = useGloupCash ? 70.0 : 0.0;
 
     final billing = _billingBreakdown(
@@ -1599,427 +1239,268 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     final finalTotal = billing.finalTotal;
 
     return Container(
-      padding: EdgeInsets.all(AppSizes.paddingM),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
-        color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
-      ),
-      child: SafeArea(
-        child: Row(
-          children: [
-            // Left side - Razorpay logo and text
-            Row(
-              children: [
-                SvgPicture.asset(
-                  'assets/icons/ic_razorpay.svg',
-                  height: 32,
-                  width: 32,
-                ),
-                SizedBox(width: AppSizes.spaceS),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pay via',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: isDarkMode
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textSecondary,
-                            fontSize: 11,
-                          ),
-                    ),
-                    Text(
-                      'Razorpay',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: isDarkMode
-                                ? AppColors.textPrimaryDark
-                                : AppColors.textPrimary,
-                          ),
-                    ),
-                  ],
+        color: surfaceBg,
+        border: Border(top: BorderSide(color: borderColor, width: 1)),
+        boxShadow: isDarkMode
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0D0F172A),
+                  blurRadius: 12,
+                  offset: Offset(0, -3),
                 ),
               ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            // Left: PAY USING v / Razorpay · UPI
+            GestureDetector(
+              onTap: () => _showPaymentAndContactSheet(context),
+              behavior: HitTestBehavior.opaque,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'PAY USING',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4,
+                          color: mutedText,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 15,
+                        color: mutedText,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'UPI · Card',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: primaryText,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            SizedBox(width: AppSizes.spaceXL),
-            // Right side - Pay button with amount
+            const SizedBox(width: 16),
+            // Right: Dark pill Pay & book button
             Expanded(
               child: BlocBuilder<OrderBloc, OrderState>(
-                builder: (context, orderState) => PrimaryButton(
-                  text: (orderState.isLoading || orderState.isVerifyingPayment)
-                      ? 'Processing...'
-                      : 'Pay ₹${finalTotal.toStringAsFixed(0)}',
-                  onPressed: (orderState.isLoading ||
-                          orderState.isVerifyingPayment)
-                      ? null
-                      : () async {
-                          AppAnalyticsService.instance.trackTap('pay_button', screen: 'checkout');
-                          AppAnalyticsService.instance.trackCheckoutStep('payment_page');
-                          final allSelectedServices = _allSelectedServices;
+                builder: (context, orderState) {
+                  final busy =
+                      orderState.isLoading || orderState.isVerifyingPayment;
+                  return SizedBox(
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              AppAnalyticsService.instance
+                                  .trackTap('pay_button', screen: 'checkout');
+                              AppAnalyticsService.instance
+                                  .trackCheckoutStep('payment_page');
+                              final allSelectedServices = _allSelectedServices;
+                              final servicesPayload = allSelectedServices
+                                  .map((s) => {'service_id': s['id']})
+                                  .toList();
 
-                          final servicesPayload = allSelectedServices
-                              .map((s) => {'service_id': s['id']})
-                              .toList();
+                              final guestState =
+                                  context.read<GuestBloc>().state;
+                              final selectedGuest =
+                                  selectedBookingFor == 'someone_else' &&
+                                          selectedSomeoneElseIndex != null &&
+                                          selectedSomeoneElseIndex! <
+                                              guestState.guests.length
+                                      ? guestState
+                                          .guests[selectedSomeoneElseIndex!]
+                                      : null;
 
-                          final guestState = context.read<GuestBloc>().state;
-                          final selectedGuest =
-                              selectedBookingFor == 'someone_else' &&
-                                      selectedSomeoneElseIndex != null &&
-                                      selectedSomeoneElseIndex! <
-                                          guestState.guests.length
-                                  ? guestState.guests[selectedSomeoneElseIndex!]
-                                  : null;
+                              if (selectedBookingFor == 'someone_else') {
+                                if (selectedGuest == null) {
+                                  CustomToast.showError(
+                                    context,
+                                    'Please select who you are booking for',
+                                  );
+                                  return;
+                                }
+                                if (!Validators.isValidGender(
+                                    selectedGuest.gender)) {
+                                  CustomToast.showError(
+                                    context,
+                                    'Guest gender must be Male or Female. Please edit the guest.',
+                                  );
+                                  return;
+                                }
+                                if (!Validators.isValidIndianMobile(
+                                    selectedGuest.phone)) {
+                                  CustomToast.showError(
+                                    context,
+                                    'A valid 10-digit mobile number is required for the guest. Please edit the guest.',
+                                  );
+                                  return;
+                                }
+                              }
 
-                          if (selectedBookingFor == 'someone_else') {
-                            if (selectedGuest == null) {
-                              CustomToast.showError(
-                                context,
-                                'Please select who you are booking for',
+                              var contact = _effectiveContact();
+                              if (contact == null ||
+                                  !Validators.isValidIndianMobile(
+                                      contact.phone) ||
+                                  !Validators.isValidGender(contact.gender)) {
+                                contact = await _promptForContactDetails();
+                                if (contact == null || !context.mounted) return;
+                              }
+
+                              var cleanCustomerPhone =
+                                  Validators.normalizeIndianMobile(
+                                      contact.phone);
+                              if (cleanCustomerPhone == null) {
+                                CustomToast.showError(
+                                  context,
+                                  'A valid 10-digit mobile number is required before confirming your booking.',
+                                );
+                                contact = await _promptForContactDetails();
+                                if (contact == null || !context.mounted) return;
+                                cleanCustomerPhone =
+                                    Validators.normalizeIndianMobile(
+                                        contact.phone);
+                                if (cleanCustomerPhone == null) return;
+                              }
+                              _contactDetails = contact;
+
+                              final position = await BookingLocationValidator
+                                  .ensureLocationEnabled(context);
+                              if (position == null || !context.mounted) return;
+
+                              final request = CreateOrderRequest(
+                                bookingDate:
+                                    widget.bookingData!['selectedDate'] ?? '',
+                                slotId:
+                                    widget.bookingData!['slotId'] as int? ?? 0,
+                                services: servicesPayload,
+                                isCombo: false,
+                                bookingFor: selectedBookingFor,
+                                guestId: selectedGuest?.guestId,
+                                professionalId: _selectedStylistId ??
+                                    widget.bookingData!['professionalId']
+                                        as int?,
+                                storeId: widget.bookingData!['salonId'],
+                                gst: gst,
+                                platformFee: platformFee,
+                                serviceAmount: serviceAmount,
+                                serviceDiscount: serviceDiscount,
+                                couponDiscount:
+                                    couponDiscount > 0 ? couponDiscount : null,
+                                couponId: couponId,
+                                couponCode: selectedCouponCode,
+                                walletAmountUsed: gloupCash,
+                                finalAmount: finalTotal,
+                                customerName: contact.name,
+                                customerPhone: cleanCustomerPhone,
+                                customerEmail: contact.email,
+                                lat: position.latitude,
+                                lng: position.longitude,
                               );
-                              return;
-                            }
-                            if (!Validators.isValidGender(
-                                selectedGuest.gender)) {
-                              CustomToast.showError(
-                                context,
-                                'Guest gender must be Male or Female. Please edit the guest.',
-                              );
-                              return;
-                            }
-                            if (!Validators.isValidIndianMobile(
-                                selectedGuest.phone)) {
-                              CustomToast.showError(
-                                context,
-                                'A valid 10-digit mobile number is required for the guest. Please edit the guest.',
-                              );
-                              return;
-                            }
-                          }
 
-                          // Contact details: valid 10-digit mobile number + valid Male/Female gender required.
-                          var contact = _effectiveContact();
-                          if (contact == null ||
-                              !Validators.isValidIndianMobile(contact.phone) ||
-                              !Validators.isValidGender(contact.gender)) {
-                            contact = await _promptForContactDetails();
-                            if (contact == null || !context.mounted) return;
-                          }
-
-                          var cleanCustomerPhone =
-                              Validators.normalizeIndianMobile(contact.phone);
-                          if (cleanCustomerPhone == null) {
-                            CustomToast.showError(
-                              context,
-                              'A valid 10-digit mobile number is required before confirming your booking.',
-                            );
-                            contact = await _promptForContactDetails();
-                            if (contact == null || !context.mounted) return;
-                            cleanCustomerPhone =
-                                Validators.normalizeIndianMobile(contact.phone);
-                            if (cleanCustomerPhone == null) return;
-                          }
-                          _contactDetails = contact;
-
-                          // Check whether device location is enabled before allowing a booking.
-                          // Prevents bookings from using an incorrect or outdated location.
-                          final position =
-                              await BookingLocationValidator.ensureLocationEnabled(
-                                  context);
-                          if (position == null || !context.mounted) return;
-
-                          final request = CreateOrderRequest(
-                            bookingDate:
-                                widget.bookingData!['selectedDate'] ?? '',
-                            slotId: widget.bookingData!['slotId'] as int? ?? 0,
-                            services: servicesPayload,
-                            isCombo: false,
-                            bookingFor: selectedBookingFor,
-                            guestId: selectedGuest?.guestId,
-                            professionalId:
-                                widget.bookingData!['professionalId'] as int?,
-                            storeId: widget.bookingData!['salonId'],
-                            gst: gst,
-                            platformFee: platformFee,
-                            serviceAmount: serviceAmount,
-                            serviceDiscount: serviceDiscount,
-                            couponDiscount:
-                                couponDiscount > 0 ? couponDiscount : null,
-                            couponId: couponId,
-                            couponCode: selectedCouponCode,
-                            walletAmountUsed: gloupCash,
-                            finalAmount: finalTotal,
-                            customerName: contact.name,
-                            customerPhone: cleanCustomerPhone,
-                            customerEmail: contact.email,
-                            lat: position.latitude,
-                            lng: position.longitude,
-                          );
-
-                          _initiateOrResumePayment(context, request);
-                        },
-                  backgroundColor: AppColors.success,
-                  textColor: AppColors.white,
-                  height: 52,
-                ),
+                              _initiateOrResumePayment(context, request);
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1B1E23),
+                        disabledBackgroundColor: const Color(0xFF4B5563),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: busy
+                          ? const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(width: 10),
+                                Text(
+                                  'Processing...',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _formatRupees(finalTotal),
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        height: 1.1,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    const Text(
+                                      'TOTAL',
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        letterSpacing: 0.6,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFFD1D5DB),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const Spacer(),
+                                const Text(
+                                  'Pay & book',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                  color: Colors.white,
+                                ),
+                              ],
+                            ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  // Reusable title widget
-  Widget _buildSectionTitle(
-      BuildContext context, String title, bool isDarkMode) {
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppSizes.paddingM,
-        vertical: AppSizes.paddingS,
-      ),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          title,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: isDarkMode
-                    ? AppColors.textPrimaryDark
-                    : AppColors.textPrimary,
-              ),
-        ),
-      ),
-    );
-  }
-
-  // Booking for selector (Myself / Someone else)
-  Widget _buildBookingForSelector(BuildContext context, bool isDarkMode) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: AppSizes.paddingM),
-      child: Row(
-        children: [
-          // Myself button
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  selectedBookingFor = 'myself';
-                  selectedSomeoneElseIndex =
-                      null; // clear someone else selection
-                });
-              },
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  vertical: AppSizes.paddingM,
-                  horizontal: AppSizes.paddingS,
-                ),
-                decoration: BoxDecoration(
-                  color: selectedBookingFor == 'myself'
-                      ? context.primaryFill
-                      : (isDarkMode
-                          ? AppColors.surfaceDark
-                          : AppColors.surface),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                  border: selectedBookingFor != 'myself'
-                      ? Border.all(
-                          color: isDarkMode
-                              ? AppColors.borderDark
-                              : AppColors.border,
-                          width: 1,
-                        )
-                      : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.person,
-                      size: 20,
-                      color: selectedBookingFor == 'myself'
-                          ? (isDarkMode
-                              ? AppColors.textPrimary
-                              : AppColors.textPrimaryDark)
-                          : (isDarkMode
-                              ? AppColors.textPrimaryDark
-                              : AppColors.textPrimary),
-                    ),
-                    SizedBox(width: AppSizes.spaceXS),
-                    Text(
-                      'Myself',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                            color: selectedBookingFor == 'myself'
-                                ? (isDarkMode
-                                    ? AppColors.primary
-                                    : AppColors.textPrimaryDark)
-                                : (isDarkMode
-                                    ? AppColors.textPrimaryDark
-                                    : AppColors.textPrimary),
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SizedBox(width: AppSizes.spaceM),
-          // Someone else button
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  selectedBookingFor = 'someone_else';
-                  // Load guests when switching to "Someone Else" tab
-                  context.read<GuestBloc>().add(const LoadGuestsEvent());
-                });
-              },
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  vertical: AppSizes.paddingM,
-                  horizontal: AppSizes.paddingS,
-                ),
-                decoration: BoxDecoration(
-                  color: selectedBookingFor == 'someone_else'
-                      ? context.primaryFill
-                      : (isDarkMode
-                          ? AppColors.surfaceDark
-                          : AppColors.surface),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                  border: selectedBookingFor != 'someone_else'
-                      ? Border.all(
-                          color: isDarkMode
-                              ? AppColors.borderDark
-                              : AppColors.border,
-                          width: 1,
-                        )
-                      : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.people,
-                      size: 20,
-                      color: selectedBookingFor == 'someone_else'
-                          ? (isDarkMode
-                              ? AppColors.primary
-                              : AppColors.textPrimaryDark)
-                          : (isDarkMode
-                              ? AppColors.textPrimaryDark
-                              : AppColors.textPrimary),
-                    ),
-                    SizedBox(width: AppSizes.spaceXS),
-                    Text(
-                      'Someone else',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                            color: selectedBookingFor == 'someone_else'
-                                ? (isDarkMode
-                                    ? AppColors.textPrimary
-                                    : AppColors.textPrimaryDark)
-                                : (isDarkMode
-                                    ? AppColors.textPrimaryDark
-                                    : AppColors.textPrimary),
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRecommendedServices(BuildContext context, bool isDarkMode) {
-    if (widget.bookingData == null) return const SizedBox.shrink();
-
-    final allServices = widget.bookingData!['allServices'] as List?;
-    final selectedServices = widget.bookingData!['selectedServices'] as List?;
-
-    if (allServices == null || allServices.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    // Get selected service names to filter them out
-    final selectedServiceNames = selectedServices
-            ?.map((s) => s['name'] as String?)
-            .where((name) => name != null)
-            .toSet() ??
-        {};
-
-    // Filter out already selected services
-    final recommendedServices = allServices.where((service) {
-      final serviceName = service['name'] as String?;
-      return serviceName != null && !selectedServiceNames.contains(serviceName);
-    }).toList();
-
-    if (recommendedServices.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return SizedBox(
-      height: 140,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: AppSizes.paddingM),
-        itemCount: recommendedServices.length,
-        itemBuilder: (context, index) {
-          final service = recommendedServices[index];
-          final name = service['name'] as String? ?? 'N/A';
-          final duration = service['duration'] as String? ?? 'N/A';
-          final price = BookingPriceCalculator.sellingPriceOf(
-            Map<String, dynamic>.from(service),
-          );
-          final listPrice = BookingPriceCalculator.listPriceOf(
-            Map<String, dynamic>.from(service),
-          );
-          final hasMrp = listPrice > price;
-          final originalPrice = hasMrp ? listPrice : price;
-          final discountPercentage = service['discountPercentage'] as String?;
-
-          final serviceId = service['id'] as int? ?? name;
-          final isAdded =
-              addedServices.any((s) => (s['id'] ?? s['name']) == serviceId);
-
-          return RecommendedServiceCard(
-            name: name,
-            duration: duration,
-            price: price,
-            originalPrice: originalPrice,
-            discountPercentage: discountPercentage,
-            isAdded: isAdded,
-            onAdd: () {
-              setState(() {
-                if (isAdded) {
-                  // Remove service
-                  addedServices
-                      .removeWhere((s) => (s['id'] ?? s['name']) == serviceId);
-                } else {
-                  // Add service — keep originalPrice null when there is no MRP
-                  addedServices.add({
-                    'id': serviceId,
-                    'name': name,
-                    'price': price,
-                    'originalPrice': hasMrp ? listPrice : null,
-                    'duration': duration,
-                    'discountPercentage': discountPercentage,
-                    'isPopular': service['isPopular'] ?? false,
-                  });
-                }
-              });
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                      isAdded ? 'Removed "$name"' : 'Added "$name" to booking'),
-                  duration: const Duration(seconds: 1),
-                ),
-              );
-            },
-          );
-        },
       ),
     );
   }
