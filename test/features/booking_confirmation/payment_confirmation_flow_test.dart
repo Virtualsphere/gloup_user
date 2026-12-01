@@ -83,6 +83,14 @@ void main() {
               'price': 1499,
             },
           ],
+          optionalServices: const [
+            {
+              'name': 'Hair spa mask',
+              'duration': '30 min',
+              'price': 499,
+              'discountPercentage': '20%',
+            },
+          ],
           couponDiscount: 100,
           couponCode: 'GLOWNEW',
           platformFee: 9,
@@ -104,8 +112,14 @@ void main() {
     expect(find.text('Getting there'), findsOneWidget);
     expect(find.text('Start navigation'), findsOneWidget);
     expect(find.text('Calendar'), findsOneWidget);
+    expect(find.text('Before your visit'), findsOneWidget);
+    expect(find.text('Hair spa mask · ₹499'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('View my booking'), 200);
+    await tester.scrollUntilVisible(
+      find.text('View my booking'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('View my booking'));
     await tester.tap(find.text('Back to home'));
 

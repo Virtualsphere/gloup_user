@@ -687,6 +687,22 @@ class BookingConfirmedPage extends StatelessWidget {
                   salonLat: args.salonLat,
                   salonLng: args.salonLng,
                 ),
+                if (args.optionalServices.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  _BeforeYourVisitSection(
+                    salonName: args.salonName,
+                    salonImage: args.salonImage,
+                    services: args.optionalServices,
+                    titleColor: titleColor,
+                    mutedColor: mutedColor,
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    onCallSalon: args.salonPhone != null &&
+                            args.salonPhone!.trim().isNotEmpty
+                        ? _callSalon
+                        : null,
+                  ),
+                ],
                 const SizedBox(height: 22),
 
                 // Primary & secondary actions
@@ -736,6 +752,193 @@ class BookingConfirmedPage extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _BeforeYourVisitSection extends StatelessWidget {
+  final String salonName;
+  final String? salonImage;
+  final List<Map<String, dynamic>> services;
+  final Color titleColor;
+  final Color mutedColor;
+  final Color cardBg;
+  final Color borderColor;
+  final VoidCallback? onCallSalon;
+
+  const _BeforeYourVisitSection({
+    required this.salonName,
+    this.salonImage,
+    required this.services,
+    required this.titleColor,
+    required this.mutedColor,
+    required this.cardBg,
+    required this.borderColor,
+    this.onCallSalon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Text(
+                'Before your visit',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Text(
+                  'At salon',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: mutedColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 108,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: services.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final service = services[index];
+              final name = service['name'] as String? ?? 'Service';
+              final duration = (service['duration'] as String?) ?? '';
+              final discount = (service['discountPercentage'] as String?) ?? '';
+              final price = BookingPriceCalculator.sellingPriceOf(service);
+              final priceStr = BookingConfirmedPage._rupees(price);
+
+              return GestureDetector(
+                onTap: onCallSalon,
+                child: Container(
+                  width: 274,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: borderColor),
+                    boxShadow: isDarkMode
+                        ? null
+                        : const [
+                            BoxShadow(
+                              color: Color(0x080F172A),
+                              blurRadius: 8,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                  ),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: salonImage != null && salonImage!.isNotEmpty
+                            ? Image.network(
+                                salonImage!,
+                                width: 64,
+                                height: 64,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => _AddonThumb(
+                                    mutedColor: mutedColor,
+                                    isDarkMode: isDarkMode),
+                              )
+                            : _AddonThumb(
+                                mutedColor: mutedColor, isDarkMode: isDarkMode),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              discount.isNotEmpty
+                                  ? '$salonName · $discount OFF'
+                                  : salonName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 10.5, color: mutedColor),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '$name · $priceStr',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: titleColor,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              duration.isNotEmpty
+                                  ? 'Ask reception to add ($duration)'
+                                  : 'Available to add at reception',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: mutedColor),
+                            ),
+                            const SizedBox(height: 4),
+                            if (onCallSalon != null)
+                              const Text(
+                                'Ask salon',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF1D6FD6),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AddonThumb extends StatelessWidget {
+  final Color mutedColor;
+  final bool isDarkMode;
+
+  const _AddonThumb({required this.mutedColor, required this.isDarkMode});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 64,
+      height: 64,
+      color: isDarkMode ? AppColors.backgroundDark : const Color(0xFFEAF2FC),
+      child: Icon(Icons.spa_outlined, size: 24, color: mutedColor),
     );
   }
 }

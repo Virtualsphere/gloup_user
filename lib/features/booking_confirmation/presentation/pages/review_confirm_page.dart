@@ -246,6 +246,13 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     final selectedTime = (data['selectedTime'] as String?) ??
         (data['selectedTimeSlot'] as String?)?.split('-').first.trim();
 
+    final bookedKeys = services.map((s) => s['id'] ?? s['name']).toSet();
+    final optionalServices =
+        BookingPriceCalculator.normalizeServices(data['allServices'] as List?)
+            .where((s) => !bookedKeys.contains(s['id'] ?? s['name']))
+            .take(5)
+            .toList();
+
     final args = BookingConfirmedArgs(
       bookingCode: bookingCode,
       servicePin: servicePin,
@@ -264,6 +271,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
       customerName: contact?.name,
       customerPhone: contact?.phone,
       services: services,
+      optionalServices: optionalServices,
       salonDiscount: breakdown.serviceDiscount,
       couponDiscount: breakdown.couponDiscount,
       couponCode: selectedCouponCode,
