@@ -198,24 +198,33 @@ class PastBookingCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () => onRate(0),
-                    child: Text(
-                      'Rate',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: titleColor,
-                      ),
-                    ),
-                  ),
                 ] else
                   Text(
                     'Completed',
                     style: TextStyle(fontSize: 12.5, color: mutedColor),
                   ),
                 const Spacer(),
+                if (effectiveRating <= 0 && canRate) ...[
+                  GestureDetector(
+                    onTap: () => onRate(0),
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 2,
+                        horizontal: 2,
+                      ),
+                      child: Text(
+                        'Rate',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: titleColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                ],
                 GestureDetector(
                   onTap: onBookAgain,
                   behavior: HitTestBehavior.opaque,
