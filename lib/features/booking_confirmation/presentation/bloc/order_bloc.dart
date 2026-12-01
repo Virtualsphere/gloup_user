@@ -50,7 +50,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
 
     result.fold(
       (failure) => emit(state.copyWithVerifyError(failure.message)),
-      (_) => emit(state.copyWithPaymentVerified()),
+      (data) => emit(state.copyWithPaymentVerified(confirmationData: data)),
     );
   }
 

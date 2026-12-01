@@ -8,6 +8,7 @@ class OrderState extends Equatable {
   final bool isSuccess;
   final bool isPaymentVerified;
   final bool isVerifyingPayment;
+  final PaymentConfirmationData? confirmationData;
 
   const OrderState({
     this.isLoading = false,
@@ -16,6 +17,7 @@ class OrderState extends Equatable {
     this.isSuccess = false,
     this.isPaymentVerified = false,
     this.isVerifyingPayment = false,
+    this.confirmationData,
   });
 
   factory OrderState.initial() => const OrderState();
@@ -37,9 +39,13 @@ class OrderState extends Equatable {
         isVerifyingPayment: true, isSuccess: false, errorMessage: null);
   }
 
-  OrderState copyWithPaymentVerified() {
+  OrderState copyWithPaymentVerified({PaymentConfirmationData? confirmationData}) {
     return copyWith(
-        isVerifyingPayment: false, isSuccess: false, isPaymentVerified: true);
+      isVerifyingPayment: false,
+      isSuccess: false,
+      isPaymentVerified: true,
+      confirmationData: confirmationData ?? this.confirmationData,
+    );
   }
 
   OrderState copyWithVerifyError(String message) {
@@ -54,6 +60,7 @@ class OrderState extends Equatable {
     bool? isSuccess,
     bool? isPaymentVerified,
     bool? isVerifyingPayment,
+    PaymentConfirmationData? confirmationData,
   }) {
     return OrderState(
       isLoading: isLoading ?? this.isLoading,
@@ -62,6 +69,7 @@ class OrderState extends Equatable {
       isSuccess: isSuccess ?? this.isSuccess,
       isPaymentVerified: isPaymentVerified ?? this.isPaymentVerified,
       isVerifyingPayment: isVerifyingPayment ?? this.isVerifyingPayment,
+      confirmationData: confirmationData ?? this.confirmationData,
     );
   }
 
@@ -74,6 +82,7 @@ class OrderState extends Equatable {
         errorMessage,
         isSuccess,
         isPaymentVerified,
-        isVerifyingPayment
+        isVerifyingPayment,
+        confirmationData,
       ];
 }

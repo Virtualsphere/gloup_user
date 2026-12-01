@@ -49,8 +49,10 @@ import 'package:tressy/core/services/feedback_service.dart';
 import 'package:tressy/shared/widgets/reason_prompt_sheet.dart';
 import 'package:tressy/features/bookings/presentation/bloc/appointments_bloc.dart';
 import 'package:tressy/features/bookings/presentation/bloc/appointments_event.dart';
-import 'package:tressy/shared/widgets/payment_success_dialog.dart';
-import 'package:tressy/shared/widgets/payment_failed_dialog.dart';
+import 'package:tressy/features/booking_confirmation/presentation/pages/booking_confirmed_page.dart';
+import 'package:tressy/features/booking_confirmation/presentation/pages/payment_failed_page.dart';
+import 'package:tressy/features/booking_confirmation/presentation/widgets/payment_pending_view.dart';
+import 'package:tressy/features/booking_confirmation/presentation/widgets/post_booking_sheet.dart';
 
 class ReviewConfirmPage extends StatefulWidget {
   final Map<String, dynamic>? bookingData;
@@ -159,11 +161,152 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
   int? _selectedStylistId;
   String? _selectedStylistName;
   bool _guestsPreloaded = false;
+  String? _verifyRazorpayOrderId;
+  String? _verifyPaymentId;
+  String? _verifySignature;
+  DateTime? _verifyStartedAt;
 
   static final NumberFormat _inrFormat = NumberFormat('#,##,##0', 'en_IN');
 
   static String _formatRupees(num value) =>
       '₹${_inrFormat.format(value.round())}';
+
+  BookingPriceBreakdown _currentPayableBreakdown() {
+    final matchedCoupon = _findCouponByCode(selectedCouponCode);
+    final couponDiscount = matchedCoupon != null
+        ? _resolveDiscount(
+            matchedCoupon,
+            _totalServiceAmount - _totalServiceDiscount,
+          )
+        : 0.0;
+    return _billingBreakdown(
+      couponDiscount: couponDiscount,
+      platformFee: 3.0,
+      walletAmountUsed: useGloupCash ? 70.0 : 0.0,
+    );
+  }
+
+  String _slotSummaryLabel() {
+    final rawDate = widget.bookingData?['selectedDate'] as String? ?? '';
+    String datePart = rawDate;
+    final parsed = rawDate.isNotEmpty ? DateTime.tryParse(rawDate) : null;
+    if (parsed != null) {
+      datePart = DateFormat('EEE, d MMM').format(parsed);
+    }
+    final rawTime = (widget.bookingData?['selectedTime'] as String?) ??
+        (widget.bookingData?['selectedTimeSlot'] as String?)
+            ?.split('-')
+            .first
+            .trim() ??
+        '';
+    if (datePart.isNotEmpty && rawTime.isNotEmpty) {
+      return '$datePart · $rawTime';
+    }
+    return datePart.isNotEmpty ? datePart : rawTime;
+  }
+
+  Future<void> _openPaymentFailedScreen(String reason) async {
+    if (!mounted) return;
+    final salonName = widget.bookingData?['salonName'] as String? ?? 'Salon';
+    final amount = _currentPayableBreakdown().finalTotal;
+    final action = await PaymentFailedPage.show(
+      context,
+      amount: amount,
+      reason: reason,
+      salonName: salonName,
+      slotSummary: _slotSummaryLabel(),
+    );
+    if (!mounted) return;
+    if (action == PaymentFailedAction.retrySameMethod ||
+        action == PaymentFailedAction.tryAnotherMethod) {
+      _retryPendingPayment(context);
+    } else if (action == PaymentFailedAction.contactSupport) {
+      GoRouter.of(context).pushNamed(RouteNames.support);
+    }
+  }
+
+  Future<void> _openBookingConfirmedScreen(OrderState orderState) async {
+    if (!mounted) return;
+    final data = widget.bookingData ?? const <String, dynamic>{};
+    final orderId =
+        orderState.confirmationData?.orderId ?? orderState.order?.orderId ?? 0;
+    final bookingCode = orderState.confirmationData?.bookingCode ??
+        (orderId > 0 ? 'GLU-$orderId' : 'GLU-BOOKED');
+    final fallbackPin = ((orderId * 7919 + 104729) % 9000 + 1000).toString();
+    final servicePin = orderState.confirmationData?.servicePin ?? fallbackPin;
+    final breakdown = _currentPayableBreakdown();
+    final contact = _effectiveContact();
+    final services = _allSelectedServices;
+    final salonName = data['salonName'] as String? ?? 'Salon';
+    final salonImage = data['salonImage'] as String?;
+    final salonAddress = data['address'] as String?;
+    final salonLat = (data['salonLatitude'] as num?)?.toDouble();
+    final salonLng = (data['salonLongitude'] as num?)?.toDouble();
+    final selectedDate = data['selectedDate'] as String?;
+    final selectedTime = (data['selectedTime'] as String?) ??
+        (data['selectedTimeSlot'] as String?)?.split('-').first.trim();
+
+    final args = BookingConfirmedArgs(
+      bookingCode: bookingCode,
+      servicePin: servicePin,
+      salonName: salonName,
+      salonImage: salonImage,
+      salonAddress: salonAddress,
+      salonPhone: data['salonPhone'] as String?,
+      salonLat: salonLat,
+      salonLng: salonLng,
+      userLat: (data['customerLatitude'] as num?)?.toDouble(),
+      userLng: (data['customerLongitude'] as num?)?.toDouble(),
+      selectedDate: selectedDate,
+      selectedTime: selectedTime,
+      selectedTimeSlot: data['selectedTimeSlot'] as String?,
+      stylistName: _selectedStylistName ?? (data['professionalName'] as String?),
+      customerName: contact?.name,
+      customerPhone: contact?.phone,
+      services: services,
+      salonDiscount: breakdown.serviceDiscount,
+      couponDiscount: breakdown.couponDiscount,
+      couponCode: selectedCouponCode,
+      gstAmount: breakdown.gstAmount,
+      platformFee: breakdown.platformFee,
+      totalPaid: breakdown.finalTotal,
+      paidAt: orderState.confirmationData?.paidAt ?? DateTime.now(),
+    );
+
+    final primaryService =
+        services.isNotEmpty ? (services.first['name'] as String? ?? 'Service') : 'Salon booking';
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (confirmedCtx) => BookingConfirmedPage(
+          args: args,
+          onViewMyBooking: () {
+            sl<AppointmentsBloc>().add(const LoadAppointmentsEvent());
+            GoRouter.of(confirmedCtx).go(RouteNames.bookings);
+          },
+          onBackToHome: () {
+            PostBookingStore.queue(
+              PostBookingBannerData(
+                bookingCode: bookingCode,
+                servicePin: servicePin,
+                customerName: contact?.name,
+                salonName: salonName,
+                salonImage: salonImage,
+                salonAddress: salonAddress,
+                salonLat: salonLat,
+                salonLng: salonLng,
+                selectedDate: selectedDate,
+                selectedTime: selectedTime,
+                primaryServiceName: primaryService,
+                totalServicesCount: services.length,
+              ),
+            );
+            GoRouter.of(confirmedCtx).go(RouteNames.home);
+          },
+        ),
+      ),
+    );
+  }
 
   CouponData? _findCouponByCode(String? code) {
     if (code == null || code.isEmpty) return null;
@@ -343,11 +486,15 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
 
   void _handlePaymentSuccess(PaymentSuccessResponse response) {
     _lastPaymentId = response.paymentId;
+    _verifyRazorpayOrderId = response.orderId ?? '';
+    _verifyPaymentId = response.paymentId ?? '';
+    _verifySignature = response.signature ?? '';
+    _verifyStartedAt = DateTime.now();
     _orderBloc.add(
       VerifyPaymentEvent(
-        razorpayOrderId: response.orderId ?? '',
-        razorpayPaymentId: response.paymentId ?? '',
-        razorpaySignature: response.signature ?? '',
+        razorpayOrderId: _verifyRazorpayOrderId!,
+        razorpayPaymentId: _verifyPaymentId!,
+        razorpaySignature: _verifySignature!,
       ),
     );
   }
@@ -356,13 +503,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     final orderId = _orderBloc.state.order?.orderId;
     _pendingOrderFingerprint = null;
     _orderBloc.add(PaymentFailedEvent(orderId: orderId));
-    if (mounted) {
-      PaymentFailedDialog.show(
-        context,
-        message: _paymentFailureMessage(response),
-        onRetry: () => _retryPendingPayment(context),
-      );
-    }
+    _openPaymentFailedScreen(_paymentFailureMessage(response));
   }
 
   String _paymentFailureMessage(PaymentFailureResponse response) {
@@ -499,24 +640,16 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
             _paymentCompleted = true;
             _pendingOrderFingerprint = null;
             _lastCreateOrderFingerprint = null;
-            AppAnalyticsService.instance.trackCheckoutStep('payment_success', screen: 'payment_success');
-            PaymentSuccessDialog.show(
-              context,
-              paymentId: _lastPaymentId ?? '',
-              onViewBooking: () {
-                sl<AppointmentsBloc>().add(const LoadAppointmentsEvent());
-                GoRouter.of(context).go(RouteNames.bookings);
-              },
+            AppAnalyticsService.instance.trackCheckoutStep(
+              'payment_success',
+              screen: 'payment_success',
             );
+            _openBookingConfirmedScreen(orderState);
           } else if (orderState.errorMessage != null) {
-            // Show failed dialog if verification failed, else toast for order creation errors
+            // Show failed page if verification failed, else toast for order creation errors
             if (orderState.isVerifyingPayment == false &&
                 _lastPaymentId != null) {
-              PaymentFailedDialog.show(
-                context,
-                message: orderState.errorMessage!,
-                onRetry: () => _retryPendingPayment(context),
-              );
+              _openPaymentFailedScreen(orderState.errorMessage!);
             } else {
               CustomToast.showError(context, orderState.errorMessage!);
             }
@@ -928,12 +1061,30 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                 ),
               ),
               if (orderState.isVerifyingPayment)
-                Container(
-                  color: Colors.black54,
-                  child: const Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.success,
-                    ),
+                Positioned.fill(
+                  child: PaymentPendingView(
+                    amount: _currentPayableBreakdown().finalTotal,
+                    orderRef: orderState.order?.razorpayOrderId ??
+                        _verifyRazorpayOrderId ??
+                        'GLU-PENDING',
+                    startedAt: _verifyStartedAt ?? DateTime.now(),
+                    onCheckStatusNow: () {
+                      if (_verifyRazorpayOrderId != null &&
+                          _verifyPaymentId != null &&
+                          _verifySignature != null) {
+                        _orderBloc.add(
+                          VerifyPaymentEvent(
+                            razorpayOrderId: _verifyRazorpayOrderId!,
+                            razorpayPaymentId: _verifyPaymentId!,
+                            razorpaySignature: _verifySignature!,
+                          ),
+                        );
+                      }
+                    },
+                    onGoToMyBookings: () {
+                      sl<AppointmentsBloc>().add(const LoadAppointmentsEvent());
+                      GoRouter.of(context).go(RouteNames.bookings);
+                    },
                   ),
                 ),
             ],

@@ -22,6 +22,7 @@ class SalonDetailEntity extends Equatable {
   final List<ReviewEntity> reviews;
   final Map<String, String> openingHours; // day: hours
   final LocationEntity location;
+  final String? phone;
 
   const SalonDetailEntity({
     required this.id,
@@ -44,6 +45,7 @@ class SalonDetailEntity extends Equatable {
     required this.reviews,
     required this.openingHours,
     required this.location,
+    this.phone,
   });
 
   @override
@@ -68,6 +70,7 @@ class SalonDetailEntity extends Equatable {
         reviews,
         openingHours,
         location,
+        phone,
       ];
 }
 

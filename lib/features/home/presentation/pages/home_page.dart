@@ -50,6 +50,9 @@ import 'package:tressy/shared/widgets/notification_permission_sheet.dart';
 import 'package:tressy/shared/widgets/location_required_dialog.dart';
 import 'package:tressy/shared/widgets/location_permission_dialog.dart';
 import 'package:tressy/shared/widgets/custom_toast.dart';
+import 'package:tressy/features/booking_confirmation/presentation/widgets/post_booking_sheet.dart';
+import 'package:tressy/features/bookings/presentation/bloc/appointments_bloc.dart';
+import 'package:tressy/features/bookings/presentation/bloc/appointments_event.dart';
 import 'package:tressy/features/favorites/presentation/bloc/favorites_bloc.dart';
 import 'package:tressy/features/favorites/presentation/bloc/favorites_state.dart';
 import 'package:tressy/core/services/review_service.dart';
@@ -96,6 +99,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await _maybeShowWelcomeOffer();
     });
     _checkPendingReviews();
+    PostBookingStore.pending.addListener(_onPostBookingPending);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onPostBookingPending());
+  }
+
+  void _onPostBookingPending() {
+    if (!mounted) return;
+    if (PostBookingStore.pending.value == null) return;
+    Future.delayed(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      final banner = PostBookingStore.consumeIfPending();
+      if (banner == null) return;
+      showPostBookingBottomSheet(
+        context,
+        data: banner,
+        onViewBooking: () {
+          sl<AppointmentsBloc>().add(const LoadAppointmentsEvent());
+          GoRouter.of(context).go(RouteNames.bookings);
+        },
+      );
+    });
   }
 
   @override
@@ -707,6 +730,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    PostBookingStore.pending.removeListener(_onPostBookingPending);
     _locationProvider?.removeListener(_onLocationToastChanged);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();

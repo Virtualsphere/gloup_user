@@ -5,7 +5,7 @@ import 'package:tressy/features/booking_confirmation/domain/entities/order_entit
 
 abstract class OrderRepository {
   Future<Either<Failure, OrderEntity>> createOrder(CreateOrderRequest request);
-  Future<Either<Failure, void>> verifyPayment({
+  Future<Either<Failure, PaymentConfirmationData?>> verifyPayment({
     required String razorpayOrderId,
     required String razorpayPaymentId,
     required String razorpaySignature,

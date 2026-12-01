@@ -208,6 +208,9 @@ class SalonDetailsBottomBar extends StatelessWidget {
                             'isPremium': state.salonDetail?.isPremium,
                             'gender': state.salonDetail?.gender,
                             'address': state.salonDetail?.address,
+                            'salonPhone': state.salonDetail?.phone,
+                            'salonLatitude': state.salonDetail?.location.latitude,
+                            'salonLongitude': state.salonDetail?.location.longitude,
                             'openingTime': state.salonDetail?.openingTime,
                             'closingTime': state.salonDetail?.closingTime,
                             'teamMembers': state.salonDetail?.teamMembers
