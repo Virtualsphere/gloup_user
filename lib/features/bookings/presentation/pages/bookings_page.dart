@@ -18,8 +18,7 @@ import 'package:tressy/features/bookings/presentation/widgets/bookings_shimmer.d
 import 'package:tressy/features/bookings/presentation/widgets/cancelled_booking_card.dart';
 import 'package:tressy/features/bookings/presentation/widgets/past_booking_card.dart';
 import 'package:tressy/features/bookings/presentation/widgets/upcoming_booking_card.dart';
-import 'package:tressy/features/profile/presentation/model/review_data.dart';
-import 'package:tressy/features/widgets/add_rating_dialogue.dart';
+import 'package:tressy/features/my_reviews/rate_visit_page.dart';
 import 'package:tressy/shared/widgets/custom_toast.dart';
 import 'package:tressy/shared/widgets/login_required_widget.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -88,41 +87,27 @@ class _BookingsPageState extends State<BookingsPage>
     AppointmentEntity appointment, {
     int initialRating = 0,
   }) async {
-    int submittedRating = initialRating;
-    final submitted = await AddRatingDialogue().showAddReviewDialogue(
-      context: context,
-      reviewData: ReviewData(
-        storeId: appointment.storeId,
-        storeName: appointment.salonName,
-        rating: initialRating,
-        reviewDescription: '',
+    final submittedRating =
+        await Navigator.of(context, rootNavigator: true).push<int?>(
+      MaterialPageRoute<int?>(
+        builder: (_) => RateVisitPage(
+          args: RateVisitArgs.fromAppointment(
+            appointment,
+            initialRating: initialRating,
+          ),
+        ),
       ),
-      isEditReview: false,
-      onSubmit: (rating, description) async {
-        submittedRating = rating.round();
-        return ReviewService.submitReview(
-          storeId: appointment.storeId,
-          rating: rating,
-          description: description,
-        );
-      },
     );
 
+    if (!mounted || submittedRating == null) return;
+    setState(() {
+      _reviewedStoreIds.add(appointment.storeId);
+      _pendingReviewStoreIds.remove(appointment.storeId);
+      _localRatings[appointment.storeId] = submittedRating.toDouble();
+    });
+    await LocalStorageService.dismissPendingReviewAppointment(appointment.id);
     if (!mounted) return;
-    if (submitted == true) {
-      setState(() {
-        _reviewedStoreIds.add(appointment.storeId);
-        _pendingReviewStoreIds.remove(appointment.storeId);
-        _localRatings[appointment.storeId] =
-            submittedRating > 0 ? submittedRating.toDouble() : 5.0;
-      });
-      CustomToast.showSuccess(context, 'Thanks for your review!');
-    } else if (submitted == false) {
-      CustomToast.showError(
-        context,
-        'Could not submit review. Please try again.',
-      );
-    }
+    CustomToast.showSuccess(context, 'Thanks for your review!');
   }
 
   Future<void> _openMapsDirections(AppointmentEntity appointment) async {

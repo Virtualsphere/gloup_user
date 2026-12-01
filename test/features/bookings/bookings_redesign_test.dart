@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tressy/core/providers/location_provider.dart';
+import 'package:tressy/features/bookings/data/models/appointment_model.dart';
 import 'package:tressy/features/bookings/domain/entities/appointment_entity.dart';
 import 'package:tressy/features/bookings/presentation/pages/booking_details_page.dart';
 import 'package:tressy/features/bookings/presentation/pages/cancel_booking_page.dart';
@@ -194,5 +195,60 @@ void main() {
     await tester.scrollUntilVisible(find.text('Original payment method'), 200);
     await tester.tap(find.text('Original payment method'));
     await tester.pump();
+  });
+
+  test('AppointmentModel.fromJson parses DECIMAL string numbers cleanly', () {
+    final model = AppointmentModel.fromJson({
+      'common_data': {
+        'id': '5587',
+        'booking_date': '2026-11-15T00:00:00.000Z',
+        'total_amount': '317',
+        'discounted_amount': '299',
+        'appointment_status': 'refunded',
+        'slot_from': '12:00:00',
+        'slot_to': '12:30:00',
+        'slot_id': '64710',
+        'store_id': '949',
+        'name': 'Urban Scissors Family Salon',
+        'images': ['/store/49/images/sample.png'],
+        'addressLine1': 'G-3, LIG Square',
+        'addressLine2': '',
+        'district': 'Indore',
+        'city': 'Indore',
+        'latitude': '22.734100',
+        'longitude': '75.890200',
+        'averagerating': '4.50',
+        'user_rating': '5',
+        'status': 'cancelled',
+        'gst': '15.00',
+        'platform_fee': '3.00',
+        'refund_amount': '317.00',
+        'refund_method': 'razorpay',
+        'refund_status': 'approved',
+        'refund_to_wallet': '0',
+      },
+      'items': [
+        {
+          'amount': '299.00',
+          'service_id': '19784',
+          'service_name': 'Fruit Clean-Up',
+          'service_duration': '00:30:00',
+        },
+      ],
+    });
+
+    expect(model.id, 5587);
+    expect(model.storeId, 949);
+    expect(model.slotId, 64710);
+    expect(model.totalAmount, 317.0);
+    expect(model.discountedAmount, 299.0);
+    expect(model.gst, 15.0);
+    expect(model.platformFee, 3.0);
+    expect(model.refundAmount, 317.0);
+    expect(model.averageRating, 4.5);
+    expect(model.userRating, 5.0);
+    expect(model.refundToWallet, isFalse);
+    expect(model.items.single.serviceId, 19784);
+    expect(model.items.single.amount, 299.0);
   });
 }

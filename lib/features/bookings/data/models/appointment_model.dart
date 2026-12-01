@@ -1,3 +1,4 @@
+import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/features/bookings/domain/entities/appointment_entity.dart';
 
 class AppointmentItemModel {
@@ -15,10 +16,10 @@ class AppointmentItemModel {
 
   factory AppointmentItemModel.fromJson(Map<String, dynamic> json) {
     return AppointmentItemModel(
-      amount: (json['amount'] as num).toDouble(),
-      serviceId: json['service_id'] as int,
-      serviceName: json['service_name'] as String? ?? '',
-      serviceDuration: json['service_duration'] as String? ?? '',
+      amount: JsonParse.toDouble(json['amount']),
+      serviceId: JsonParse.toInt(json['service_id']),
+      serviceName: json['service_name']?.toString() ?? '',
+      serviceDuration: json['service_duration']?.toString() ?? '',
     );
   }
 
@@ -106,49 +107,50 @@ class AppointmentModel {
     final rawItems = json['items'] as List<dynamic>? ?? [];
 
     return AppointmentModel(
-      id: common['id'] as int,
-      bookingDate: common['booking_date'] as String? ?? '',
-      totalAmount: (common['total_amount'] as num).toDouble(),
-      discountedAmount: (common['discounted_amount'] as num).toDouble(),
-      appointmentStatus: common['appointment_status'] as String? ?? '',
-      slotFrom: common['slot_from'] as String? ?? '',
-      slotTo: common['slot_to'] as String? ?? '',
-      storeId: common['store_id'] as int,
-      salonName: common['name'] as String? ?? '',
+      id: JsonParse.toInt(common['id']),
+      bookingDate: common['booking_date']?.toString() ?? '',
+      totalAmount: JsonParse.toDouble(common['total_amount']),
+      discountedAmount: JsonParse.toDouble(common['discounted_amount']),
+      appointmentStatus: common['appointment_status']?.toString() ?? '',
+      slotFrom: common['slot_from']?.toString() ?? '',
+      slotTo: common['slot_to']?.toString() ?? '',
+      storeId: JsonParse.toInt(common['store_id']),
+      salonName: common['name']?.toString() ?? '',
       images: (common['images'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           [],
-      addressLine1: common['addressLine1'] as String? ?? '',
-      addressLine2: common['addressLine2'] as String? ?? '',
-      district: common['district'] as String? ?? '',
-      city: common['city'] as String? ?? '',
-      latitude: common['latitude'] as String? ?? '0',
-      longitude: common['longitude'] as String? ?? '0',
-      averageRating:
-          double.tryParse(common['averagerating']?.toString() ?? '0') ?? 0.0,
-      status: common['status'] as String? ?? '',
+      addressLine1: common['addressLine1']?.toString() ?? '',
+      addressLine2: common['addressLine2']?.toString() ?? '',
+      district: common['district']?.toString() ?? '',
+      city: common['city']?.toString() ?? '',
+      latitude: common['latitude']?.toString() ?? '0',
+      longitude: common['longitude']?.toString() ?? '0',
+      averageRating: JsonParse.toDouble(common['averagerating']),
+      status: common['status']?.toString() ?? '',
       items: rawItems
           .map((e) => AppointmentItemModel.fromJson(e as Map<String, dynamic>))
           .toList(),
-      slotId: (common['slot_id'] as num?)?.toInt(),
+      slotId: JsonParse.toIntOrNull(common['slot_id']),
       storePhone: common['store_phone']?.toString(),
       bookingCode: common['booking_code']?.toString(),
       servicePin: common['service_pin']?.toString(),
-      gst: (common['gst'] as num?)?.toDouble() ?? 0,
-      platformFee: (common['platform_fee'] as num?)?.toDouble() ?? 3,
-      isWallet: common['is_wallet'] == true || common['is_wallet'] == 1,
+      gst: JsonParse.toDouble(common['gst']),
+      platformFee: JsonParse.toDouble(common['platform_fee'], fallback: 3),
+      isWallet: common['is_wallet'] == true ||
+          common['is_wallet'] == 1 ||
+          common['is_wallet']?.toString() == '1',
       paymentId: common['payment_id']?.toString(),
-      userRating:
-          double.tryParse(common['user_rating']?.toString() ?? '0') ?? 0.0,
-      refundAmount: (common['refund_amount'] as num?)?.toDouble(),
+      userRating: JsonParse.toDouble(common['user_rating']),
+      refundAmount: JsonParse.toDoubleOrNull(common['refund_amount']),
       refundMethod: common['refund_method']?.toString(),
       refundStatus: common['refund_status']?.toString(),
       cancelReason: common['cancel_reason']?.toString(),
       refundToWallet: common['refund_to_wallet'] == null
           ? null
           : (common['refund_to_wallet'] == true ||
-              common['refund_to_wallet'] == 1),
+              common['refund_to_wallet'] == 1 ||
+              common['refund_to_wallet']?.toString() == '1'),
     );
   }
 

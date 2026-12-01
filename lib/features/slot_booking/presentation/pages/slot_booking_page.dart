@@ -11,6 +11,7 @@ import 'package:tressy/core/network/dio_client.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/services/app_analytics_service.dart';
 import 'package:tressy/core/utils/booking_location_validator.dart';
+import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/core/utils/validators.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/booking_details_bottom_sheet.dart';
 import 'package:tressy/features/profile/domain/entities/profile_entity.dart';
@@ -131,7 +132,7 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
           if (d.isEmpty) continue;
           map[d] = _DaySummary(
             date: d,
-            availableCount: (row['available_count'] as num?)?.toInt() ?? 0,
+            availableCount: JsonParse.toInt(row['available_count']),
             isClosed: row['is_closed'] == true,
           );
         }

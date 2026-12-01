@@ -56,8 +56,8 @@ import 'package:tressy/features/bookings/presentation/bloc/appointments_event.da
 import 'package:tressy/features/favorites/presentation/bloc/favorites_bloc.dart';
 import 'package:tressy/features/favorites/presentation/bloc/favorites_state.dart';
 import 'package:tressy/core/services/review_service.dart';
-import 'package:tressy/features/profile/presentation/model/review_data.dart';
-import 'package:tressy/features/widgets/add_rating_dialogue.dart';
+import 'package:tressy/features/home/presentation/widgets/home_rate_prompt_banner.dart';
+import 'package:tressy/features/my_reviews/rate_visit_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -85,6 +85,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _profileRequested = false;
   bool _homeDataRequested = false;
   bool _pendingReviewChecked = false;
+  PendingReview? _pendingRateVisit;
   LocationProvider? _locationProvider;
 
   @override
@@ -309,30 +310,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     if (item == null || !mounted) return;
 
-    await AddRatingDialogue().showAddReviewDialogue(
-      context: context,
-      reviewData: ReviewData(
-        storeId: item.storeId,
-        storeName: item.storeName,
-        rating: 0,
-        reviewDescription: '',
-      ),
-      isEditReview: false,
-      onSubmit: (rating, description) async {
-        return ReviewService.submitReview(
-          storeId: item!.storeId,
-          rating: rating,
-          description: description,
-        );
-      },
-    );
+    setState(() => _pendingRateVisit = item);
+  }
 
+  Future<void> _dismissRateVisitPrompt() async {
+    final current = _pendingRateVisit;
+    if (current == null) return;
+    setState(() => _pendingRateVisit = null);
+    await LocalStorageService.dismissPendingReviewAppointment(
+      current.appointmentId,
+    );
+  }
+
+  Future<void> _openRateVisitFlow() async {
+    final current = _pendingRateVisit;
+    if (current == null || !mounted) return;
+    final submittedRating =
+        await Navigator.of(context, rootNavigator: true).push<int?>(
+      MaterialPageRoute<int?>(
+        builder: (_) => RateVisitPage(
+          args: RateVisitArgs.fromPendingReview(current),
+        ),
+      ),
+    );
     if (!mounted) return;
 
-    // After submit or "Not Now" → never prompt again for this booking
+    setState(() => _pendingRateVisit = null);
     await LocalStorageService.dismissPendingReviewAppointment(
-      item.appointmentId,
+      current.appointmentId,
     );
+    if (!mounted) return;
+    if (submittedRating != null) {
+      CustomToast.showSuccess(context, 'Thanks for your review!');
+    }
   }
 
   void _onLocationToastChanged() {
@@ -779,11 +789,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           backgroundColor: isDarkMode
               ? AppColors.backgroundDark
               : HomeDesignTokens.pageBackground,
-          body: BlocBuilder<HomeBloc, HomeState>(
-            builder: (context, state) {
-              return RefreshIndicator(
-                onRefresh: _refresh,
-                child: CustomScrollView(
+          body: Stack(
+            children: [
+              BlocBuilder<HomeBloc, HomeState>(
+                builder: (context, state) {
+                  return RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: CustomScrollView(
                   controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
@@ -976,12 +988,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
 
                     // Bottom spacing
-                    SliverToBoxAdapter(child: AppSizes.heightXXL),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: _pendingRateVisit != null ? 92.h : 24.h,
+                      ),
+                    ),
                   ],
                 ),
               );
             },
           ),
+          if (_pendingRateVisit != null)
+            Positioned(
+              left: 16.w,
+              right: 16.w,
+              bottom: 12.h,
+              child: HomeRatePromptBanner(
+                pendingReview: _pendingRateVisit!,
+                onRate: _openRateVisitFlow,
+                onDismiss: _dismissRateVisitPrompt,
+              ),
+            ),
+        ],
+      ),
         ),
       ),
     );

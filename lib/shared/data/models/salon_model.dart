@@ -1,4 +1,5 @@
 import 'package:tressy/core/utils/image_url_resolver.dart';
+import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/core/utils/salon_address_formatter.dart';
 import 'package:tressy/shared/domain/entities/offer_badge.dart';
 import 'package:tressy/shared/domain/entities/salon_entity.dart';
@@ -114,13 +115,13 @@ class SalonModel {
       images: gallery.isNotEmpty
           ? gallery
           : (salonImage.isNotEmpty ? [salonImage] : []),
-      rating: (json['rating'] as num?)?.toDouble() ?? 0,
-      reviewCount: json['reviewCount'] ?? 0,
-      distance: (json['distance'] as num?)?.toDouble() ?? 0,
+      rating: JsonParse.toDouble(json['rating']),
+      reviewCount: JsonParse.toInt(json['reviewCount']),
+      distance: JsonParse.toDouble(json['distance']),
       isPremium: json['isPremium'] ?? false,
       isFavorite: json['isFavorite'] ?? false,
       serviceName: json['serviceName'],
-      servicePrice: (json['servicePrice'] as num?)?.toDouble(),
+      servicePrice: JsonParse.toDoubleOrNull(json['servicePrice']),
       dynamicServices: _parseDynamicServices(json['dynamicServices'] ??
           json['dynamic_services'] ??
           json['highlightedServices']),

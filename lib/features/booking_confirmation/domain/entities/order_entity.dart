@@ -1,3 +1,5 @@
+import 'package:tressy/core/utils/json_parse.dart';
+
 class OrderEntity {
   final int orderId;
   final String razorpayOrderId;
@@ -32,7 +34,7 @@ class PaymentConfirmationData {
   });
 
   factory PaymentConfirmationData.fromJson(Map<String, dynamic> json) {
-    final orderId = (json['orderId'] as num?)?.toInt() ?? 0;
+    final orderId = JsonParse.toInt(json['orderId']);
     final rawPin = json['servicePin']?.toString() ?? '';
     return PaymentConfirmationData(
       orderId: orderId,

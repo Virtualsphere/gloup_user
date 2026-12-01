@@ -1,3 +1,4 @@
+import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/features/slot_booking/domain/entities/slot_entity.dart';
 
 /// Data model for time slot
@@ -16,12 +17,12 @@ class SlotModel extends SlotEntity {
   factory SlotModel.fromJson(Map<String, dynamic> json) {
     final status = json['status']?.toString() ?? 'available';
     return SlotModel(
-      salonId: json['id'] ?? 0,
+      salonId: JsonParse.toInt(json['id']),
       time: json['time']?.toString() ?? '',
       status: status,
       endTime: json['to']?.toString(),
-      capacity: (json['capacity'] as num?)?.toInt() ?? 1,
-      remaining: (json['remaining'] as num?)?.toInt() ??
+      capacity: JsonParse.toInt(json['capacity'], fallback: 1),
+      remaining: JsonParse.toIntOrNull(json['remaining']) ??
           (status.toLowerCase() == 'available' ? 1 : 0),
       fillingFast: json['filling_fast'] == true,
     );

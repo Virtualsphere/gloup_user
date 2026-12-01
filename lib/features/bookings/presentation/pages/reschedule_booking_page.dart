@@ -7,6 +7,7 @@ import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/network/dio_client.dart';
 import 'package:tressy/core/router/route_names.dart';
+import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/features/bookings/domain/entities/appointment_entity.dart';
 import 'package:tressy/features/bookings/domain/repositories/appointments_repository.dart';
 import 'package:tressy/features/bookings/presentation/bloc/appointments_bloc.dart';
@@ -87,7 +88,7 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
           if (d.isEmpty) continue;
           map[d] = _RescheduleDaySummary(
             date: d,
-            availableCount: (row['available_count'] as num?)?.toInt() ?? 0,
+            availableCount: JsonParse.toInt(row['available_count']),
             isClosed: row['is_closed'] == true,
           );
         }

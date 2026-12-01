@@ -8,6 +8,7 @@ import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/utils/booking_location_validator.dart';
+import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:tressy/core/utils/validators.dart';
 import 'package:tressy/features/booking_confirmation/data/models/order_model.dart';
@@ -240,8 +241,8 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     final salonName = data['salonName'] as String? ?? 'Salon';
     final salonImage = data['salonImage'] as String?;
     final salonAddress = data['address'] as String?;
-    final salonLat = (data['salonLatitude'] as num?)?.toDouble();
-    final salonLng = (data['salonLongitude'] as num?)?.toDouble();
+    final salonLat = JsonParse.toDoubleOrNull(data['salonLatitude']);
+    final salonLng = JsonParse.toDoubleOrNull(data['salonLongitude']);
     final selectedDate = data['selectedDate'] as String?;
     final selectedTime = (data['selectedTime'] as String?) ??
         (data['selectedTimeSlot'] as String?)?.split('-').first.trim();
@@ -262,8 +263,8 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
       salonPhone: data['salonPhone'] as String?,
       salonLat: salonLat,
       salonLng: salonLng,
-      userLat: (data['customerLatitude'] as num?)?.toDouble(),
-      userLng: (data['customerLongitude'] as num?)?.toDouble(),
+      userLat: JsonParse.toDoubleOrNull(data['customerLatitude']),
+      userLng: JsonParse.toDoubleOrNull(data['customerLongitude']),
       selectedDate: selectedDate,
       selectedTime: selectedTime,
       selectedTimeSlot: data['selectedTimeSlot'] as String?,
@@ -836,9 +837,8 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                             salonImage:
                                 widget.bookingData!['salonImage'] as String?,
                             address: widget.bookingData!['address'] as String?,
-                            rating: (widget.bookingData!['rating'] as num?)
-                                    ?.toDouble() ??
-                                0.0,
+                            rating: JsonParse.toDouble(
+                                widget.bookingData!['rating']),
                             selectedDate:
                                 widget.bookingData!['selectedDate'] as String?,
                             selectedTime:
