@@ -8,6 +8,8 @@
     "test:android": "playwright test --project=*android-*",
     "test:ios": "playwright test --project=*ios-*",
     "test:flow": "playwright test --project=flow-*",
+    "test:journey": "playwright test --project=journey-*",
+    "test:discovery": "playwright test --project=discovery-*",
     "test:update": "playwright test --update-snapshots",
     "report": "playwright show-report",
     "typecheck": "tsc --noEmit"

@@ -7,7 +7,8 @@ const LOADING = `Finding salons near ${AREA}...`;
 const SLOW = 'Taking longer than usual';
 const FAILED = "We couldn't load GloUp";
 const FAILED_HINT = 'Check your mobile data or Wi-Fi and try again. Nothing you booked is lost.';
-const AT_LOGIN = 'E2E stub /login';
+// The harness runs the real login page.
+const AT_LOGIN = 'Log in or sign up';
 const AT_HOME = 'E2E stub /home';
 
 const returning = { firstOpenDone: true, area: AREA };

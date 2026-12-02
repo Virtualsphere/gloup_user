@@ -43,6 +43,19 @@ export default defineConfig({
       testMatch: ['flow.spec.ts'],
       workers: 1,
     })),
+    // Sign-up, location and permission journeys: one phone per OS.
+    ...DEVICES.filter(({ name }) => REFERENCE_DEVICES.includes(name)).map((device) => ({
+      ...projectFor(device),
+      name: `journey-${device.name}`,
+      testMatch: ['onboarding.spec.ts', 'location.spec.ts'],
+    })),
+    // Home & discovery (ticket #7): bottom bar, Home, filters, Category,
+    // Favorites. One phone per OS.
+    ...DEVICES.filter(({ name }) => REFERENCE_DEVICES.includes(name)).map((device) => ({
+      ...projectFor(device),
+      name: `discovery-${device.name}`,
+      testMatch: ['discovery.spec.ts'],
+    })),
   ],
   webServer: {
     command: 'node support/serve.mjs ../build/e2e_web 4590',

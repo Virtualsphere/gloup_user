@@ -19,6 +19,74 @@ export interface Stored {
   firstOpenDone?: boolean;
   loggedIn?: boolean;
   area?: string;
+  /** Saved addresses, in the app's own JSON shape (SavedAddress.toJson). */
+  savedAddresses?: readonly SavedAddressJson[];
+  /** Any other SharedPreferences key, without the "flutter." prefix. */
+  prefs?: Record<string, unknown>;
+  /** GPS, permission and geocoder state; see DEFAULT_DEVICE. */
+  device?: Partial<DeviceState>;
+}
+
+export interface SavedAddressJson {
+  id: string;
+  label: 'home' | 'work' | 'other';
+  name?: string | null;
+  flat: string;
+  landmark?: string | null;
+  street: string;
+  area: string;
+  city: string;
+  region: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+/** A reverse-geocoding answer the fake device gives near `lat`/`lng`. */
+export interface Place extends LatLng {
+  name?: string;
+  street?: string;
+  thoroughfare?: string;
+  subLocality?: string;
+  locality?: string;
+  administrativeArea?: string;
+  postalCode?: string;
+}
+
+/** What the phone tells the app about location. Read by e2e/harness/fake_device.dart. */
+export interface DeviceState {
+  /** Device location services (GPS) switched on. */
+  gps: boolean;
+  /** `denied` means not granted yet, so the app may still ask. */
+  permission: 'granted' | 'denied' | 'blocked';
+  /** How the user answers the OS permission dialog. */
+  onRequest: 'grant' | 'deny' | 'block';
+  /** The GPS fix; null never gets one (weak signal, times out). */
+  position: LatLng | null;
+  /** Reverse geocoding answers; the nearest one wins. */
+  places: Place[];
+  /** `fail` makes every address lookup time out. */
+  lookup: 'ok' | 'fail';
+}
+
+export const DEFAULT_DEVICE: DeviceState = {
+  gps: true,
+  permission: 'denied',
+  onRequest: 'grant',
+  position: null,
+  places: [],
+  lookup: 'ok',
+};
+
+/** A request the app sent to the fake backend. */
+export interface ApiCall {
+  method: string;
+  path: string;
+  body: string;
 }
 
 /** How the fake backend answers the launch check. `hang` never responds. */
@@ -35,9 +103,12 @@ interface HarnessGlobals {
     platform: string;
     errors: { message: string; view: string }[];
     log: LogEntry[];
+    calls: string[];
     ready: boolean;
   };
   __gloupShow(request: string): Promise<void>;
+  __gloupDevice: DeviceState;
+  __gloupPanMap(lat: number, lng: number): void;
 }
 declare const globalThis: HarnessGlobals & typeof global;
 
@@ -47,6 +118,8 @@ export class LaunchApp {
   readonly serverCalls: { at: number; state: ServerState }[] = [];
   /** Requests that tried to leave the test machine. All are blocked. */
   readonly blocked: string[] = [];
+  /** Requests answered by a fake set up with respond(). */
+  readonly apiCalls: ApiCall[] = [];
   private insets: Insets = [0, 0, 0, 0];
 
   constructor(
@@ -58,19 +131,78 @@ export class LaunchApp {
   async launch(stored: Stored = {}) {
     // shared_preferences on web: JSON values under a "flutter." prefix. Seeded
     // once, so a reload sees what the app itself stored.
-    const prefs: Record<string, unknown> = {};
+    const prefs: Record<string, unknown> = { ...stored.prefs };
     if (stored.firstOpenDone) prefs.first_open_completed = true;
     if (stored.loggedIn) prefs.is_logged_in = true;
     if (stored.area) prefs.user_area = stored.area;
-    await this.page.addInitScript((seed) => {
-      if (localStorage.getItem('e2e.seeded')) return;
-      localStorage.setItem('e2e.seeded', '1');
-      for (const [key, value] of Object.entries(seed)) {
-        localStorage.setItem(`flutter.${key}`, JSON.stringify(value));
-      }
-    }, prefs);
+    // SavedAddressStore keeps the list as one JSON string.
+    if (stored.savedAddresses) prefs.saved_addresses_v1 = JSON.stringify(stored.savedAddresses);
+    const device: DeviceState = { ...DEFAULT_DEVICE, ...stored.device };
+    await this.page.addInitScript(
+      ({ seed, device }) => {
+        (window as unknown as HarnessGlobals).__gloupDevice = device;
+        if (localStorage.getItem('e2e.seeded')) return;
+        localStorage.setItem('e2e.seeded', '1');
+        for (const [key, value] of Object.entries(seed)) {
+          localStorage.setItem(`flutter.${key}`, JSON.stringify(value));
+        }
+      },
+      { seed: prefs, device },
+    );
     await this.page.goto(`${ORIGIN}/`);
     await this.waitUntilReady();
+  }
+
+  /** Opens a route as a user would see it: animations on, portrait, light.
+   *  `extra` is passed to the route like GoRouter's `extra`. */
+  async open(path: string, extra?: unknown) {
+    const [w, h] = this.device.size;
+    this.insets = this.device.portrait;
+    await this.page.setViewportSize({ width: w, height: h });
+    const request = JSON.stringify({ path, extra, theme: 'light', textScale: 1, insets: this.insets, freeze: false });
+    await this.page.evaluate((r) => globalThis.__gloupShow(r), request);
+  }
+
+  /** Changes what the phone reports from now on, e.g. the user switched GPS off. */
+  async setDevice(change: Partial<DeviceState>) {
+    await this.page.evaluate((c) => Object.assign(globalThis.__gloupDevice, c), change);
+  }
+
+  /** What the app asked the phone to do, e.g. `openAppSettings`. */
+  deviceCalls(): Promise<string[]> {
+    return this.page.evaluate(() => [...globalThis.__gloup!.calls]);
+  }
+
+  /** Drags every open map so that `to` is under the pin. */
+  async panMap(to: LatLng) {
+    await this.page.evaluate(({ lat, lng }) => globalThis.__gloupPanMap(lat, lng), to);
+  }
+
+  /** Answers `path` on the app's backend with `body`, and records each call. */
+  async respond(path: string, body: unknown | ((call: ApiCall) => unknown), { status = 200, delayMs = 0 } = {}) {
+    await this.page.route(`${ORIGIN}${path}`, async (route) => {
+      const request = route.request();
+      const call = { method: request.method(), path, body: request.postData() ?? '' };
+      this.apiCalls.push(call);
+      if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      const json = typeof body === 'function' ? (body as (c: ApiCall) => unknown)(call) : body;
+      await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
+    });
+  }
+
+  /** Answers a Google Places endpoint (nearbysearch, autocomplete, details). */
+  async respondPlaces(endpoint: 'nearbysearch' | 'autocomplete' | 'details', body: unknown) {
+    await this.page.route(`https://maps.googleapis.com/maps/api/place/${endpoint}/json**`, (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+
+  callsTo(path: string): ApiCall[] {
+    return this.apiCalls.filter((call) => call.path === path);
   }
 
   async reload() {
@@ -100,6 +232,54 @@ export class LaunchApp {
 
   button(name: string): Locator {
     return this.page.getByRole('button', { name, exact: true });
+  }
+
+  /** Text containing `value`, for copy that is split across spans. */
+  textContaining(value: string): Locator {
+    return this.page.getByText(value);
+  }
+
+  /** `value` on screen, either as its own text or inside the label Flutter
+   *  builds when it merges a row (title, subtitle, distance) into one node. */
+  shows(value: string): Locator {
+    return this.page
+      .getByText(value, { exact: true })
+      .or(this.page.locator(`[aria-label*=${JSON.stringify(value)}]`))
+      .or(this.page.getByRole('button', { name: value }));
+  }
+
+  /** Taps the middle of what `locator` shows. Works for plain GestureDetector
+   *  targets, which Flutter does not expose as buttons. */
+  async tap(locator: Locator) {
+    await expect(locator.first()).toBeVisible();
+    const box = (await locator.first().boundingBox())!;
+    await this.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
+
+  /** Focuses a text field and types like a keyboard would. */
+  async typeInto(field: Locator, text: string) {
+    await this.tap(field);
+    await this.typeWhenFocused(text);
+  }
+
+  /** Types once Flutter has put a real input element in focus. In WebKit it
+   *  creates that element on focus, and keys sent before it exists are lost. */
+  async typeWhenFocused(text: string) {
+    await this.page.waitForFunction(() => {
+      const el = document.activeElement;
+      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+    });
+    await this.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await this.page.keyboard.type(text);
+  }
+
+  textField(name: string): Locator {
+    return this.page.getByRole('textbox', { name });
+  }
+
+  /** Errors Flutter reported on the current screen, layout overflows included. */
+  flutterErrors(): Promise<string[]> {
+    return this.page.evaluate(() => globalThis.__gloup!.errors.map(({ message }) => message));
   }
 
   /** Flutter's own idea of the platform it is running on. */
