@@ -1,0 +1,20 @@
+{
+  "name": "gloup-user-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-harness.mjs",
+    "test": "playwright test",
+    "test:android": "playwright test --project=*android-*",
+    "test:ios": "playwright test --project=*ios-*",
+    "test:flow": "playwright test --project=flow-*",
+    "test:update": "playwright test --update-snapshots",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
