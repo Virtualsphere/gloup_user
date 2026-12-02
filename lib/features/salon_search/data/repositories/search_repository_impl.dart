@@ -62,6 +62,7 @@ class SearchRepositoryImpl implements SearchRepository {
     String? gender,
     int? limit,
     int? page,
+    Map<String, dynamic>? filters,
   }) async {
     final disconnected =
         await leftIfDisconnected<List<SalonEntity>>(networkInfo);
@@ -76,6 +77,7 @@ class SearchRepositoryImpl implements SearchRepository {
         gender: gender,
         limit: limit,
         page: page,
+        filters: filters,
       );
 
       final entities =

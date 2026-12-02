@@ -1,400 +1,469 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/app_sizes.dart';
-import 'package:tressy/core/constants/app_icons.dart';
-import 'package:tressy/core/providers/location_provider.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/di/injection_container.dart';
+import 'package:tressy/core/network/dio_client.dart';
+import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/router/route_names.dart';
-import 'package:tressy/shared/extensions/context_extensions.dart';
-import 'package:tressy/features/home/presentation/widgets/filter_badges.dart';
-import 'package:tressy/shared/widgets/salon_card.dart';
-import 'package:tressy/features/salon_search/presentation/widgets/search_shimmer.dart';
-import 'package:tressy/features/salon_search/presentation/widgets/map_marker_manager.dart';
+import 'package:tressy/features/category/domain/entities/category_entity.dart';
+import 'package:tressy/features/category/presentation/bloc/category_bloc.dart';
+import 'package:tressy/features/category/presentation/bloc/category_event.dart';
+import 'package:tressy/features/category/presentation/bloc/category_state.dart';
+import 'package:tressy/features/home/data/datasources/service_discovery_datasource.dart';
+import 'package:tressy/features/home/data/home_gender_store.dart';
+import 'package:tressy/features/home/data/models/service_category_model.dart';
+import 'package:tressy/features/home/domain/entities/filter_state.dart';
+import 'package:tressy/features/home/domain/entities/home_gender.dart';
+import 'package:tressy/features/home/presentation/widgets/filters_sheet.dart';
+import 'package:tressy/features/home/presentation/widgets/home_salon_card.dart';
+import 'package:tressy/features/home/presentation/widgets/home_sort_sheet.dart';
+import 'package:tressy/features/home/presentation/widgets/salon_list_header.dart';
 import 'package:tressy/features/salon_search/presentation/bloc/search_bloc.dart';
 import 'package:tressy/features/salon_search/presentation/bloc/search_event.dart';
 import 'package:tressy/features/salon_search/presentation/bloc/search_state.dart';
-import 'package:tressy/features/salon_search/presentation/bloc/map_markers_bloc.dart';
-import 'package:tressy/features/salon_search/presentation/bloc/map_markers_event.dart';
-import 'package:tressy/features/salon_search/presentation/bloc/map_markers_state.dart';
-import 'dart:async';
+import 'package:tressy/features/salon_search/presentation/widgets/search_shimmer.dart';
+import 'package:tressy/shared/domain/entities/salon_entity.dart';
+import 'package:tressy/shared/domain/usecases/get_salons_usecase.dart';
+import 'package:tressy/shared/extensions/context_extensions.dart';
+import 'package:tressy/shared/widgets/salon_network_image.dart';
+
+enum _SuggestionScope { all, services, salons, areas, categories }
+
+enum _SearchResultTab { services, salons }
+
+class _SearchServiceItem {
+  final int serviceId;
+  final String serviceName;
+  final double amount;
+  final double discountedAmount;
+  final int duration;
+  final String serviceFor;
+  final int storeId;
+  final String storeName;
+  final String storeImage;
+  final double storeRating;
+  final double distanceKm;
+
+  const _SearchServiceItem({
+    required this.serviceId,
+    required this.serviceName,
+    required this.amount,
+    required this.discountedAmount,
+    required this.duration,
+    required this.serviceFor,
+    required this.storeId,
+    required this.storeName,
+    required this.storeImage,
+    required this.storeRating,
+    required this.distanceKm,
+  });
+
+  double get effectivePrice =>
+      discountedAmount > 0 ? discountedAmount : amount;
+
+  int get discountPercent {
+    if (amount <= 0 || discountedAmount <= 0 || discountedAmount >= amount) {
+      return 0;
+    }
+    return (((amount - discountedAmount) / amount) * 100).round();
+  }
+
+  factory _SearchServiceItem.fromJson(Map<String, dynamic> json) {
+    final rawImages = json['store_images']?.toString() ?? '';
+    final firstImg = rawImages.split(',').first.trim();
+    final distM = (json['distance_m'] as num?)?.toDouble() ?? 0;
+    return _SearchServiceItem(
+      serviceId: (json['service_id'] as num?)?.toInt() ?? 0,
+      serviceName: json['service_name']?.toString() ?? '',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0,
+      discountedAmount: (json['discounted_amount'] as num?)?.toDouble() ?? 0,
+      duration: (json['duration'] as num?)?.toInt() ?? 30,
+      serviceFor: json['service_for']?.toString() ?? 'unisex',
+      storeId: (json['store_id'] as num?)?.toInt() ?? 0,
+      storeName: json['store_name']?.toString() ?? '',
+      storeImage: firstImg,
+      storeRating: (json['store_rating'] as num?)?.toDouble() ?? 0,
+      distanceKm: distM > 0 ? distM / 1000.0 : 0,
+    );
+  }
+}
 
 class SalonSearchPage extends StatelessWidget {
   const SalonSearchPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        // SearchBloc - ONLY for bottom sheet salon list
-        BlocProvider<SearchBloc>(
-          create: (context) => sl<SearchBloc>(),
-        ),
-        // MapMarkersBloc - ONLY for map markers
-        BlocProvider<MapMarkersBloc>(
-          create: (context) => sl<MapMarkersBloc>(),
-        ),
-      ],
-      child: const _SalonSearchPageContent(),
+    return BlocProvider<SearchBloc>(
+      create: (_) => sl<SearchBloc>(),
+      child: const _SalonSearchView(),
     );
   }
 }
 
-class _SalonSearchPageContent extends StatefulWidget {
-  const _SalonSearchPageContent();
+class _SalonSearchView extends StatefulWidget {
+  const _SalonSearchView();
 
   @override
-  State<_SalonSearchPageContent> createState() =>
-      _SalonSearchPageContentState();
+  State<_SalonSearchView> createState() => _SalonSearchViewState();
 }
 
-class _SalonSearchPageContentState extends State<_SalonSearchPageContent> {
-  GoogleMapController? _mapController;
+class _SalonSearchViewState extends State<_SalonSearchView> {
+  static const _recentKey = 'recent_salon_searches';
+  static const _maxRecent = 6;
+  static const _fallbackSuggestions = [
+    'Haircut',
+    'Hair spa',
+    'Facial',
+    'Massage',
+  ];
+
   final TextEditingController _searchController = TextEditingController();
-  final DraggableScrollableController _draggableController =
-      DraggableScrollableController();
-  final Set<Marker> _markers = {};
-  String _selectedGender = 'all';
+  final FocusNode _focusNode = FocusNode();
+  final ScrollController _scrollController = ScrollController();
 
-  // Map marker management
-  final MapMarkerManager _markerManager = MapMarkerManager();
-  Timer? _debounceTimer;
-  bool _isLoadingMarkers = false;
-
-  CameraPosition? _initialPosition;
+  Timer? _debounce;
+  FilterState _filters = FilterState.empty;
+  List<String> _recentSearches = const [];
+  List<ServiceCategoryModel> _popularServices = const [];
+  List<SalonEntity> _cachedNearbySalons = const [];
+  List<_SearchServiceItem> _serviceSuggestions = const [];
+  List<_SearchServiceItem> _serviceResults = const [];
+  final Map<int, _SearchServiceItem> _cartServices = {};
+  _SuggestionScope _suggestionScope = _SuggestionScope.all;
+  _SearchResultTab _resultTab = _SearchResultTab.services;
+  bool _loadingServices = false;
+  bool _isFocused = false;
+  bool _hasSubmittedSearch = false;
 
   @override
   void initState() {
     super.initState();
-    _initializeLocation();
-    _getCurrentLocation();
+    _focusNode.addListener(() {
+      if (mounted) setState(() => _isFocused = _focusNode.hasFocus);
+    });
+    _scrollController.addListener(_onScroll);
+    _loadRecentSearches();
+    _loadPopularServices();
+    _loadCategoriesIfNeeded();
     _loadNearbySalons();
   }
 
   @override
   void dispose() {
-    _debounceTimer?.cancel();
-    _markerManager.dispose();
+    _debounce?.cancel();
     _searchController.dispose();
-    _mapController?.dispose();
-    // Null out so in-flight camera callbacks bail instead of touching a
-    // disposed platform view (causes a native hang on back navigation).
-    _mapController = null;
+    _focusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  void _initializeLocation() {
-    final locationProvider = context.read<LocationProvider>();
-    _initialPosition = CameraPosition(
-      target: LatLng(locationProvider.latitude, locationProvider.longitude),
-      zoom: 12.0,
-    );
+  String get _query => _searchController.text.trim();
+
+  void _loadCategoriesIfNeeded() {
+    final bloc = context.read<CategoryBloc>();
+    if (bloc.state.categories.isEmpty) {
+      bloc.add(const LoadCategoriesEvent());
+    }
+  }
+
+  Future<void> _loadRecentSearches() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_recentKey) ?? const [];
+      if (mounted) setState(() => _recentSearches = saved);
+    } catch (_) {}
+  }
+
+  Future<void> _saveRecentSearch(String term) async {
+    final clean = term.trim();
+    if (clean.isEmpty) return;
+    final next = [
+      clean,
+      ..._recentSearches.where((s) => s.toLowerCase() != clean.toLowerCase()),
+    ].take(_maxRecent).toList();
+    if (mounted) setState(() => _recentSearches = next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_recentKey, next);
+    } catch (_) {}
+  }
+
+  Future<void> _clearRecentSearches() async {
+    if (mounted) setState(() => _recentSearches = const []);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_recentKey);
+    } catch (_) {}
+  }
+
+  Future<void> _loadPopularServices() async {
+    try {
+      final gender = HomeGenderStore.load();
+      final sex = gender.tab == HomeGenderTab.female ? 'female' : 'male';
+      final items =
+          await sl<ServiceDiscoveryDataSource>().getTopCategories(sex: sex);
+      if (mounted) {
+        setState(() => _popularServices = items.take(4).toList());
+      }
+    } catch (_) {}
   }
 
   void _loadNearbySalons() {
-    final locationProvider = context.read<LocationProvider>();
+    final loc = context.read<LocationProvider>();
     context.read<SearchBloc>().add(
           LoadNearbySalonsEvent(
-            latitude: locationProvider.latitude,
-            longitude: locationProvider.longitude,
-            gender: _selectedGender == 'all' ? null : _selectedGender,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            limit: 10,
           ),
         );
   }
 
-  /// Load map markers based on current camera position (with debouncing)
-  void _onCameraMove(CameraPosition position) {
-    // Cancel previous timer
-    _debounceTimer?.cancel();
+  void _runSearch(String raw, {bool saveRecent = true}) {
+    final q = raw.trim();
+    if (q.isEmpty) {
+      setState(() {
+        _hasSubmittedSearch = false;
+        _serviceResults = const [];
+      });
+      _loadNearbySalons();
+      return;
+    }
+    if (saveRecent) _saveRecentSearch(q);
+    setState(() {
+      _hasSubmittedSearch = true;
+      _loadingServices = true;
+    });
+    final loc = context.read<LocationProvider>();
+    context.read<SearchBloc>().add(
+          SearchSalonsEvent(
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            query: q,
+            limit: 20,
+            filters: _filters.toRequest(),
+          ),
+        );
+    _fetchServiceResults(q);
+  }
 
-    // Set new timer - only trigger after user stops moving for 500ms
-    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
-      _loadMapMarkersForCurrentView();
+  Future<List<_SearchServiceItem>> _queryServicesApi(
+    String q, {
+    int limit = 20,
+  }) async {
+    try {
+      final loc = context.read<LocationProvider>();
+      final gender = HomeGenderStore.load();
+      final sex = gender.tab == HomeGenderTab.female ? 'female' : 'male';
+      final response = await sl<DioClient>().get(
+        ApiRoutes.searchServices,
+        queryParameters: {
+          'q': q,
+          'lat': loc.latitude,
+          'lng': loc.longitude,
+          'gender': sex,
+          'limit': limit,
+          'page': 1,
+        },
+      );
+      final data = response.data;
+      if (data is Map<String, dynamic> && data['success'] == true) {
+        final rawList = (data['data']?['services'] as List?) ?? const [];
+        return rawList
+            .whereType<Map<String, dynamic>>()
+            .map(_SearchServiceItem.fromJson)
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  Future<void> _fetchSuggestions(String q) async {
+    final items = await _queryServicesApi(q, limit: 4);
+    if (!mounted || _query != q) return;
+    setState(() => _serviceSuggestions = items);
+  }
+
+  Future<void> _fetchServiceResults(String q) async {
+    final items = await _queryServicesApi(q, limit: 25);
+    if (!mounted) return;
+    setState(() {
+      _serviceResults = items;
+      _loadingServices = false;
+      if (items.isEmpty) {
+        _resultTab = _SearchResultTab.salons;
+      }
     });
   }
 
-  /// Called when camera movement stops
-  void _onCameraIdle() {
-    if (!mounted) return;
-    // Ensure we load markers when camera is idle
-    _loadMapMarkersForCurrentView();
+  void _toggleCartService(_SearchServiceItem item) {
+    setState(() {
+      if (_cartServices.containsKey(item.serviceId)) {
+        _cartServices.remove(item.serviceId);
+      } else {
+        if (_cartServices.isNotEmpty &&
+            _cartServices.values.first.storeId != item.storeId) {
+          _cartServices.clear();
+        }
+        _cartServices[item.serviceId] = item;
+      }
+    });
   }
 
-  /// Load map markers for current visible region
-  Future<void> _loadMapMarkersForCurrentView() async {
-    if (!mounted || _mapController == null || _isLoadingMarkers) return;
-
-    try {
-      _isLoadingMarkers = true;
-
-      // Get visible region
-      final bounds = await _mapController!.getVisibleRegion();
-      if (!mounted || _mapController == null) return;
-      final zoom = await _mapController!.getZoomLevel();
-      if (!mounted) return;
-
-      // Only load markers if zoom level is reasonable (not too far out)
-      if (zoom < 8) {
-        debugPrint('Zoom too far out, skipping marker load');
-        return;
+  void _onQueryChanged(String value) {
+    setState(() {
+      _hasSubmittedSearch = false;
+    });
+    _debounce?.cancel();
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _serviceSuggestions = const [];
+        _serviceResults = const [];
+      });
+      _loadNearbySalons();
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 280), () {
+      if (mounted && _searchController.text.trim() == trimmed) {
+        _fetchSuggestions(trimmed);
       }
+    });
+  }
 
-      // Trigger map markers event to MapMarkersBloc (separate!)
-      if (mounted) {
-        context.read<MapMarkersBloc>().add(
-              LoadMapMarkersEvent(
-                northEastLat: bounds.northeast.latitude,
-                northEastLng: bounds.northeast.longitude,
-                southWestLat: bounds.southwest.latitude,
-                southWestLng: bounds.southwest.longitude,
-                zoom: zoom.round(),
-                gender: _selectedGender == 'all' ? null : _selectedGender,
-              ),
-            );
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final remaining = _scrollController.position.maxScrollExtent -
+        _scrollController.position.pixels;
+    if (remaining <= 200) {
+      final state = context.read<SearchBloc>().state;
+      if (state is SearchLoaded && state.hasMore) {
+        context
+            .read<SearchBloc>()
+            .add(LoadMoreSalonsEvent(nextPage: state.currentPage + 1));
       }
-    } catch (e) {
-      debugPrint('Error loading map markers: $e');
-    } finally {
-      _isLoadingMarkers = false;
     }
   }
 
-  /// Handle cluster tap - zoom in to show individual markers
-  void _onClusterTap(dynamic cluster) {
-    if (_mapController == null) return;
-
-    // Calculate center of cluster bounds
-    final centerLat =
-        (cluster.bounds.northEastLat + cluster.bounds.southWestLat) / 2;
-    final centerLng =
-        (cluster.bounds.northEastLng + cluster.bounds.southWestLng) / 2;
-
-    // Zoom in to show individual salons
-    _mapController!.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: LatLng(centerLat, centerLng),
-          zoom: 15, // Higher zoom to break cluster into individual markers
-        ),
+  Future<int?> _countForFilter(FilterState draft) async {
+    final loc = context.read<LocationProvider>();
+    final result = await sl<GetSalonsUseCase>().callPage(
+      GetSalonsParams(
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+        limit: 1,
+        page: 1,
+        search: _query.isEmpty ? null : _query,
+        filters: draft.toRequest(),
       ),
+    );
+    return result.fold((_) => null, (p) => p.totalRecords);
+  }
+
+  void _onFiltersChanged(FilterState next) {
+    if (next == _filters) return;
+    setState(() => _filters = next);
+    if (_query.isNotEmpty) {
+      _runSearch(_query, saveRecent: false);
+    }
+  }
+
+  Future<void> _openFilters() async {
+    final picked = await FiltersSheet.show(
+      context,
+      initial: _filters,
+      countFor: _countForFilter,
+    );
+    if (picked != null) _onFiltersChanged(picked);
+  }
+
+  Future<void> _openSort() async {
+    final picked = await HomeSortSheet.show(context, _filters.sort);
+    if (picked != null) _onFiltersChanged(_filters.copyWith(sort: picked));
+  }
+
+  void _openSalon(SalonEntity salon) {
+    GoRouter.of(context).push(
+      RouteNames.salonDetails,
+      extra: {'salonId': salon.id, 'salonName': salon.salonName},
     );
   }
 
-  /// Handle individual marker tap - navigate to salon details
-  void _onMarkerTap(int salonId) {
-    debugPrint('Tapped salon marker: $salonId');
-  }
-
-  /// Update map markers from MapMarkersLoaded state
-  Future<void> _updateMapMarkersFromState(MapMarkersLoaded state) async {
-    final isDarkMode = context.theme.brightness == Brightness.dark;
-    Set<Marker> newMarkers = {};
-
-    try {
-      // RULE: zoom < 14 → Show ONLY clusters (hide individual markers)
-      //       zoom >= 14 → Show ONLY individual markers (hide clusters)
-
-      if (state.zoom < 14) {
-        // Zoomed out - prefer clusters, fallback to markers if no clusters
-        if (state.clusters.isNotEmpty) {
-          final clusterMarkers = await _markerManager.createClusterMarkers(
-            clusters: state.clusters,
-            isDarkMode: isDarkMode,
-            onClusterTap: _onClusterTap,
-          );
-          newMarkers.addAll(clusterMarkers);
-        } else if (state.markers.isNotEmpty) {
-          final individualMarkers =
-              await _markerManager.createIndividualMarkers(
-            markers: state.markers,
-            isDarkMode: isDarkMode,
-            onMarkerTap: _onMarkerTap,
-          );
-          newMarkers.addAll(individualMarkers);
-        }
-      } else {
-        // Zoomed in - show ONLY individual markers
-        if (state.markers.isNotEmpty) {
-          final individualMarkers =
-              await _markerManager.createIndividualMarkers(
-            markers: state.markers,
-            isDarkMode: isDarkMode,
-            onMarkerTap: _onMarkerTap,
-          );
-          newMarkers.addAll(individualMarkers);
-        } else {
-          debugPrint(
-              'Zoom ${state.zoom} >= 14 but no individual markers from backend');
-        }
-      }
-
-      if (newMarkers.isEmpty) {
-        debugPrint(
-            'No markers to show: zoom=${state.zoom}, clusters=${state.clusters.length}, markers=${state.markers.length}');
-      }
-
-      // Update markers on map
-      if (mounted) {
-        setState(() {
-          _markers.clear();
-          _markers.addAll(newMarkers);
-        });
-      }
-    } catch (e) {
-      debugPrint('❌ Error updating map markers: $e');
-    }
-  }
-
-  Future<void> _getCurrentLocation() async {
-    final locationProvider = context.read<LocationProvider>();
-
-    try {
-      // Check if location services are enabled
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        return;
-      }
-
-      // Check location permissions
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          return;
-        }
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        return;
-      }
-
-      // Get current position
-      Position position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
-
-      // Update LocationProvider with current GPS location
-      // Silent update (no toast) for GPS location
-      await locationProvider.updateLocation(
-        latitude: position.latitude,
-        longitude: position.longitude,
-        silent: true, // Don't show toast for GPS updates
-      );
-
-      // Update initial position and move camera
-      final newPosition = CameraPosition(
-        target: LatLng(position.latitude, position.longitude),
-        zoom: 15.0,
-      );
-
-      if (mounted) {
-        setState(() {
-          _initialPosition = newPosition;
-        });
-
-        // Move camera if map is already created
-        _mapController?.animateCamera(
-          CameraUpdate.newCameraPosition(newPosition),
-        );
-      }
-    } catch (e) {
-      // Handle error silently, use location from LocationProvider
-      debugPrint('Error getting location: $e');
-    }
-  }
-
-  void _onMapCreated(GoogleMapController controller) {
-    _mapController = controller;
+  void _pickTerm(String term) {
+    _searchController.text = term;
+    _searchController.selection = TextSelection.fromPosition(
+      TextPosition(offset: term.length),
+    );
+    _focusNode.unfocus();
+    _runSearch(term);
   }
 
   @override
   Widget build(BuildContext context) {
     final isDarkMode = context.theme.brightness == Brightness.dark;
+    final showInitial = _query.isEmpty && !_hasSubmittedSearch;
+    final showSuggestions = _query.isNotEmpty && !_hasSubmittedSearch;
 
-    return BlocListener<MapMarkersBloc, MapMarkersState>(
+    return BlocListener<SearchBloc, SearchState>(
       listener: (context, state) {
-        if (state is MapMarkersLoaded) {
-          _updateMapMarkersFromState(state);
+        if (state is SearchLoaded && !state.isSearchActive) {
+          _cachedNearbySalons = state.salons;
         }
       },
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
-        ),
-        child: Scaffold(
-          body: Stack(
+      child: Scaffold(
+        backgroundColor: isDarkMode
+            ? AppColors.backgroundDark
+            : HomeDesignTokens.pageBackground,
+        bottomNavigationBar:
+            _cartServices.isNotEmpty ? _buildStickyCartBar() : null,
+        body: SafeArea(
+          child: Column(
             children: [
-              // Google Map
-              if (_initialPosition != null)
-                GoogleMap(
-                  onMapCreated: _onMapCreated,
-                  initialCameraPosition: _initialPosition!,
-                  markers: _markers,
-                  myLocationEnabled: true,
-                  myLocationButtonEnabled: true,
-                  zoomControlsEnabled: true,
-                  mapType: MapType.normal,
-                  compassEnabled: true,
-                  onCameraMove: _onCameraMove,
-                  onCameraIdle: _onCameraIdle,
-                ),
-
-              // Back button overlay
-              Positioned(
-                top: AppSizes.paddingM,
-                left: AppSizes.paddingM,
-                right: AppSizes.paddingM,
-                child: SafeArea(
-                  child: Row(
-                    children: [
-                      GestureDetector(
-                        onTap: () => GoRouter.of(context).pop(),
-                        child: Container(
-                          width: AppSizes.iconXXL,
-                          height: AppSizes.iconXXL,
-                          decoration: BoxDecoration(
-                            color: isDarkMode
-                                ? AppColors.surfaceDark
-                                : AppColors.white,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.black.withValues(alpha: 0.1),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            Icons.arrow_back_ios_new,
-                            size: 18,
-                            color: isDarkMode
-                                ? AppColors.textPrimaryDark
-                                : AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: AppSizes.spaceM),
-                      Expanded(child: _buildSearchInput(context))
-                      // _buildSearchInput(context)
-                    ],
-                  ),
+              _buildHeader(isDarkMode),
+              Expanded(
+                child: BlocBuilder<SearchBloc, SearchState>(
+                  builder: (context, state) {
+                    if (showInitial) {
+                      return _buildInitialContent(state);
+                    }
+                    if (showSuggestions) {
+                      return _buildTypingSuggestions();
+                    }
+                    if (state is SearchLoading && !_loadingServices) {
+                      return SearchShimmer(isDarkMode: isDarkMode);
+                    }
+                    if (state is SearchFailure && _serviceResults.isEmpty) {
+                      return _buildNetworkFailure(state.message);
+                    }
+                    if (state is SearchEmpty &&
+                        !_loadingServices &&
+                        _serviceResults.isEmpty) {
+                      return _buildNoResults();
+                    }
+                    if (state is SearchLoaded) {
+                      return _buildResults(state.salons, isLoadingMore: false);
+                    }
+                    if (state is SearchLoadingMore) {
+                      return _buildResults(
+                        state.currentSalons,
+                        isLoadingMore: true,
+                      );
+                    }
+                    if (_serviceResults.isNotEmpty) {
+                      return _buildResults(const [], isLoadingMore: false);
+                    }
+                    return SearchShimmer(isDarkMode: isDarkMode);
+                  },
                 ),
               ),
-
-              // Search input field
-
-              // Draggable Bottom Sheet
-              _buildDraggableBottomSheet(context),
             ],
           ),
         ),
@@ -402,305 +471,1668 @@ class _SalonSearchPageContentState extends State<_SalonSearchPageContent> {
     );
   }
 
-  Widget _buildDraggableBottomSheet(BuildContext context) {
-    final isDarkMode = context.theme.brightness == Brightness.dark;
+  Widget _buildHeader(bool isDarkMode) {
+    final surface =
+        isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface;
+    final borderColor = _isFocused
+        ? HomeDesignTokens.textPrimary
+        : (isDarkMode ? AppColors.borderDark : HomeDesignTokens.border);
 
-    return DraggableScrollableSheet(
-      controller: _draggableController,
-      initialChildSize: 0.5,
-      minChildSize: 0.2,
-      maxChildSize: 0.7,
-      builder: (context, scrollController) {
-        return Container(
-          decoration: BoxDecoration(
-            color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(AppSizes.radiusL),
-              topRight: Radius.circular(AppSizes.radiusL),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.black.withValues(alpha: 0.1),
-                blurRadius: 10,
-                offset: const Offset(0, -2),
-              ),
-            ],
+    return Container(
+      decoration: BoxDecoration(
+        color: surface,
+        border: Border(
+          bottom: BorderSide(
+            color: isDarkMode ? AppColors.borderDark : HomeDesignTokens.border,
           ),
-          child: Column(
+        ),
+      ),
+      padding: EdgeInsets.fromLTRB(8.w, 10.h, 16.w, 12.h),
+      child: Row(
+        children: [
+          IconButton(
+            key: const Key('search_back'),
+            icon: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 18.w,
+              color: isDarkMode ? Colors.white : HomeDesignTokens.textPrimary,
+            ),
+            onPressed: () => GoRouter.of(context).pop(),
+          ),
+          Expanded(
+            child: Container(
+              height: 44.h,
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: BorderRadius.circular(12.r),
+                border: Border.all(
+                  color: borderColor,
+                  width: _isFocused ? 1.5 : 1,
+                ),
+              ),
+              child: TextField(
+                key: const Key('search_input'),
+                controller: _searchController,
+                focusNode: _focusNode,
+                textInputAction: TextInputAction.search,
+                onChanged: _onQueryChanged,
+                onSubmitted: (v) {
+                  _focusNode.unfocus();
+                  _runSearch(v);
+                },
+                style: GoogleFonts.inter(
+                  fontSize: 14.sp,
+                  color:
+                      isDarkMode ? Colors.white : HomeDesignTokens.textPrimary,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Search salons or services',
+                  hintStyle: GoogleFonts.inter(
+                    fontSize: 14.sp,
+                    color: HomeDesignTokens.textSecondary,
+                  ),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    size: 20.w,
+                    color: HomeDesignTokens.textSecondary,
+                  ),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          key: const Key('search_clear'),
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 18.w,
+                            color: HomeDesignTokens.textSecondary,
+                          ),
+                          onPressed: () {
+                            _searchController.clear();
+                            _onQueryChanged('');
+                          },
+                        )
+                      : null,
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(vertical: 11.h),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 07 Search page: Recent searches + Popular services 2x2 + Trending salons
+  Widget _buildInitialContent(SearchState state) {
+    final trending = state is SearchLoaded
+        ? state.salons.take(5).toList()
+        : _cachedNearbySalons.take(5).toList();
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
+      children: [
+        if (_recentSearches.isNotEmpty) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: EdgeInsets.only(
-                      top: AppSizes.paddingM, bottom: AppSizes.paddingS),
-                  decoration: BoxDecoration(
-                    color: isDarkMode
-                        ? AppColors.textSecondaryDark.withValues(alpha: 0.5)
-                        : AppColors.textSecondary.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(2),
+              Text(
+                'Recent searches',
+                style: GoogleFonts.inter(
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.w700,
+                  color: HomeDesignTokens.textPrimary,
+                ),
+              ),
+              GestureDetector(
+                key: const Key('recent_clear'),
+                onTap: _clearRecentSearches,
+                child: Text(
+                  'Clear',
+                  style: GoogleFonts.inter(
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w600,
+                    color: HomeDesignTokens.accentBlue,
                   ),
                 ),
               ),
-              // Filter badges
-              FilterBadges(
-                initialGender: _selectedGender,
-                onGenderSelected: (gender) {
-                  setState(() {
-                    _selectedGender = gender;
-                  });
-
-                  final locationProvider = context.read<LocationProvider>();
-
-                  // Update salon list in bottom sheet
-                  context.read<SearchBloc>().add(
-                        ApplyFiltersEvent(
-                          latitude: locationProvider.latitude,
-                          longitude: locationProvider.longitude,
-                          gender: gender == 'all' ? null : gender,
-                        ),
-                      );
-
-                  // Also update map markers with filter
-                  _loadMapMarkersForCurrentView();
-                },
-              ),
-              // Scrollable content with BlocBuilder
-              Expanded(
-                child: BlocBuilder<SearchBloc, SearchState>(
-                  buildWhen: (previous, current) {
-                    // Only rebuild for salon list states, ignore map marker states
-                    return current is SearchInitial ||
-                        current is SearchLoading ||
-                        current is SearchLoaded ||
-                        current is SearchEmpty ||
-                        current is SearchFailure ||
-                        current is SearchLoadingMore;
-                  },
-                  builder: (context, state) {
-                    // Salons count text
-                    Widget countWidget = const SizedBox.shrink();
-
-                    if (state is SearchLoaded) {
-                      countWidget = Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: AppSizes.paddingL,
-                          vertical: AppSizes.paddingM,
-                        ),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            '${state.salons.length} Salons ${state.isSearchActive ? "Found" : "Nearby"}',
-                            style: context.textTheme.bodyMedium?.copyWith(
-                              color: isDarkMode
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondary,
-                              fontSize: 14,
+            ],
+          ),
+          SizedBox(height: 10.h),
+          Wrap(
+            spacing: 8.w,
+            runSpacing: 8.h,
+            children: _recentSearches
+                .map(
+                  (term) => GestureDetector(
+                    onTap: () => _pickTerm(term),
+                    child: Container(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 12.w, vertical: 7.h),
+                      decoration: BoxDecoration(
+                        color: HomeDesignTokens.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: HomeDesignTokens.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.history_rounded,
+                            size: 14.w,
+                            color: HomeDesignTokens.textSecondary,
+                          ),
+                          SizedBox(width: 6.w),
+                          Text(
+                            term,
+                            style: GoogleFonts.inter(
+                              fontSize: 13.sp,
+                              color: HomeDesignTokens.textPrimary,
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          SizedBox(height: 22.h),
+        ],
+        if (_popularServices.isNotEmpty) ...[
+          Text(
+            'Popular services',
+            style: GoogleFonts.inter(
+              fontSize: 15.sp,
+              fontWeight: FontWeight.w700,
+              color: HomeDesignTokens.textPrimary,
+            ),
+          ),
+          SizedBox(height: 12.h),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _popularServices.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12.w,
+              mainAxisSpacing: 12.h,
+              childAspectRatio: 0.98,
+            ),
+            itemBuilder: (_, index) {
+              final item = _popularServices[index];
+              final price = item.discountedAmount > 0
+                  ? item.discountedAmount
+                  : (item.amount ?? 0);
+              return GestureDetector(
+                onTap: () => _pickTerm(item.name),
+                child: Container(
+                  padding: EdgeInsets.all(10.w),
+                  decoration: BoxDecoration(
+                    color: HomeDesignTokens.surface,
+                    borderRadius: BorderRadius.circular(14.r),
+                    border: Border.all(color: HomeDesignTokens.border),
+                    boxShadow: HomeDesignTokens.cardShadow,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10.r),
+                          child: SalonNetworkImage(
+                            imageUrl: item.imageUrl ?? '',
+                            width: double.infinity,
+                            showErrorLabel: false,
+                            logTag: 'SearchPopularService',
+                          ),
                         ),
-                      );
-                    }
-
-                    return Column(
-                      children: [
-                        countWidget,
-                        Expanded(
-                          child: _buildContent(
-                              state, scrollController, isDarkMode),
+                      ),
+                      SizedBox(height: 8.h),
+                      Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.sp,
+                          fontWeight: FontWeight.w700,
+                          color: HomeDesignTokens.textPrimary,
+                        ),
+                      ),
+                      if (price > 0) ...[
+                        SizedBox(height: 2.h),
+                        Text(
+                          'from ₹$price',
+                          style: GoogleFonts.inter(
+                            fontSize: 12.sp,
+                            color: HomeDesignTokens.textSecondary,
+                          ),
                         ),
                       ],
-                    );
-                  },
+                    ],
+                  ),
                 ),
+              );
+            },
+          ),
+          SizedBox(height: 22.h),
+        ],
+        if (trending.isNotEmpty) ...[
+          Text(
+            'Trending salons near you',
+            style: GoogleFonts.inter(
+              fontSize: 15.sp,
+              fontWeight: FontWeight.w700,
+              color: HomeDesignTokens.textPrimary,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          Container(
+            decoration: BoxDecoration(
+              color: HomeDesignTokens.surface,
+              borderRadius: BorderRadius.circular(14.r),
+              border: Border.all(color: HomeDesignTokens.border),
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: trending.length,
+              separatorBuilder: (_, __) =>
+                  const Divider(height: 1, color: HomeDesignTokens.border),
+              itemBuilder: (_, index) => _TrendingSalonRow(
+                salon: trending[index],
+                onTap: () => _openSalon(trending[index]),
               ),
-            ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// 07b Search — suggestions while typing
+  Widget _buildTypingSuggestions() {
+    final qLower = _query.toLowerCase();
+    final matchingSalons = _cachedNearbySalons
+        .where((s) =>
+            s.salonName.toLowerCase().contains(qLower) ||
+            s.displayAddress.toLowerCase().contains(qLower) ||
+            s.categories.any((c) => c.toLowerCase().contains(qLower)))
+        .take(3)
+        .toList();
+
+    final categories = context.read<CategoryBloc>().state.categories;
+    final matchingCategories = categories
+        .where((c) => c.label.toLowerCase().contains(qLower))
+        .take(3)
+        .toList();
+
+    final city = context.read<LocationProvider>().city;
+    final areaLabel =
+        city.trim().isNotEmpty ? '$_query in $city' : '$_query near me';
+
+    final scopes = const [
+      (_SuggestionScope.all, 'All'),
+      (_SuggestionScope.services, 'Services'),
+      (_SuggestionScope.salons, 'Salons'),
+      (_SuggestionScope.areas, 'Areas'),
+      (_SuggestionScope.categories, 'Categories'),
+    ];
+
+    final showServices = _suggestionScope == _SuggestionScope.all ||
+        _suggestionScope == _SuggestionScope.services;
+    final showSalons = _suggestionScope == _SuggestionScope.all ||
+        _suggestionScope == _SuggestionScope.salons;
+    final showAreas = _suggestionScope == _SuggestionScope.all ||
+        _suggestionScope == _SuggestionScope.areas;
+    final showCategories = _suggestionScope == _SuggestionScope.all ||
+        _suggestionScope == _SuggestionScope.categories;
+
+    return ColoredBox(
+      color: HomeDesignTokens.surface,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 46.h,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+              itemCount: scopes.length,
+              separatorBuilder: (_, __) => SizedBox(width: 8.w),
+              itemBuilder: (_, index) {
+                final (scope, label) = scopes[index];
+                final active = _suggestionScope == scope;
+                return GestureDetector(
+                  onTap: () => setState(() => _suggestionScope = scope),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: 14.w),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: active
+                          ? HomeDesignTokens.accentBlueBg
+                          : HomeDesignTokens.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: active
+                            ? HomeDesignTokens.accentBlueBorder
+                            : HomeDesignTokens.border,
+                      ),
+                    ),
+                    child: Text(
+                      label,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.sp,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                        color: active
+                            ? HomeDesignTokens.accentBlue
+                            : HomeDesignTokens.textPrimary,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const Divider(height: 1, color: HomeDesignTokens.border),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 24.h),
+              children: [
+                if (showServices) ...[
+                  _suggestionHeader('SERVICES'),
+                  if (_serviceSuggestions.isEmpty)
+                    _SuggestionRow(
+                      leading: Icon(
+                        Icons.search_rounded,
+                        size: 18.w,
+                        color: HomeDesignTokens.textSecondary,
+                      ),
+                      title: _query,
+                      subtitle: 'Search all matching services',
+                      onTap: () => _pickTerm(_query),
+                      onPopulate: () => _fillInputOnly(_query),
+                    )
+                  else
+                    for (final s in _serviceSuggestions)
+                      _SuggestionRow(
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(8.r),
+                          child: SalonNetworkImage(
+                            imageUrl: s.storeImage,
+                            width: 36.w,
+                            height: 36.w,
+                            showErrorLabel: false,
+                            logTag: 'SuggestService',
+                          ),
+                        ),
+                        title: s.serviceName,
+                        subtitle:
+                            '${s.storeName} · from ₹${s.effectivePrice.toInt()}',
+                        onTap: () {
+                          _resultTab = _SearchResultTab.services;
+                          _pickTerm(s.serviceName);
+                        },
+                        onPopulate: () => _fillInputOnly(s.serviceName),
+                      ),
+                  SizedBox(height: 16.h),
+                ],
+                if (showSalons && matchingSalons.isNotEmpty) ...[
+                  _suggestionHeader('SALONS'),
+                  for (final salon in matchingSalons)
+                    _SuggestionRow(
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(8.r),
+                        child: SalonNetworkImage(
+                          imageUrl: salon.images.isNotEmpty
+                              ? salon.images.first
+                              : salon.salonImage,
+                          width: 36.w,
+                          height: 36.w,
+                          showErrorLabel: false,
+                          logTag: 'SuggestSalon',
+                        ),
+                      ),
+                      title: salon.salonName,
+                      subtitle: [
+                        if (salon.distance > 0)
+                          '${salon.distance.toStringAsFixed(1)} km',
+                        if (salon.rating > 0)
+                          '${salon.rating.toStringAsFixed(1)} ★',
+                      ].join(' · '),
+                      trailing: Container(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 8.w, vertical: 3.h),
+                        decoration: BoxDecoration(
+                          color: HomeDesignTokens.offerBadgeBg,
+                          borderRadius: BorderRadius.circular(6.r),
+                        ),
+                        child: Text(
+                          'Open',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.sp,
+                            fontWeight: FontWeight.w600,
+                            color: HomeDesignTokens.offerGreen,
+                          ),
+                        ),
+                      ),
+                      onTap: () => _openSalon(salon),
+                    ),
+                  SizedBox(height: 16.h),
+                ],
+                if (showAreas) ...[
+                  _suggestionHeader('AREAS'),
+                  _SuggestionRow(
+                    leading: Container(
+                      width: 36.w,
+                      height: 36.w,
+                      decoration: const BoxDecoration(
+                        color: HomeDesignTokens.pageBackground,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.location_on_outlined,
+                        size: 18.w,
+                        color: HomeDesignTokens.textSecondary,
+                      ),
+                    ),
+                    title: areaLabel,
+                    subtitle: 'Search nearby salons',
+                    onTap: () {
+                      _resultTab = _SearchResultTab.salons;
+                      _pickTerm(_query);
+                    },
+                  ),
+                  SizedBox(height: 16.h),
+                ],
+                if (showCategories && matchingCategories.isNotEmpty) ...[
+                  _suggestionHeader('CATEGORIES'),
+                  for (final cat in matchingCategories)
+                    _SuggestionRow(
+                      leading: ClipOval(
+                        child: SalonNetworkImage(
+                          imageUrl: cat.imageUrl,
+                          width: 36.w,
+                          height: 36.w,
+                          showErrorLabel: false,
+                          logTag: 'SuggestCat',
+                        ),
+                      ),
+                      title: cat.label,
+                      subtitle: 'Browse category',
+                      onTap: () => GoRouter.of(context).push(
+                        RouteNames.category,
+                        extra: {
+                          'categoryName': cat.label,
+                          'categoryId': cat.id,
+                        },
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _fillInputOnly(String term) {
+    _searchController.text = term;
+    _searchController.selection = TextSelection.fromPosition(
+      TextPosition(offset: term.length),
+    );
+    _onQueryChanged(term);
+  }
+
+  Widget _suggestionHeader(String label) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 8.h),
+      child: Text(
+        label,
+        style: GoogleFonts.inter(
+          fontSize: 11.sp,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.7,
+          color: HomeDesignTokens.textHint,
+        ),
+      ),
+    );
+  }
+
+  /// 07c / 08 Search — results with Services/Salons tabs + promoted + cards
+  Widget _buildResults(List<SalonEntity> salons, {required bool isLoadingMore}) {
+    final promotedIndex = salons.indexWhere((s) => s.isPremium);
+    final promoted = promotedIndex >= 0 ? salons[promotedIndex] : null;
+    final rest = promoted != null
+        ? [
+            for (var i = 0; i < salons.length; i++)
+              if (i != promotedIndex) salons[i],
+          ]
+        : salons;
+
+    final showTabs = _serviceResults.isNotEmpty || _loadingServices;
+
+    return Column(
+      children: [
+        if (showTabs)
+          Container(
+            color: HomeDesignTokens.surface,
+            child: Row(
+              children: [
+                _buildTabButton(
+                  label: 'Services (${_serviceResults.length})',
+                  active: _resultTab == _SearchResultTab.services,
+                  onTap: () =>
+                      setState(() => _resultTab = _SearchResultTab.services),
+                ),
+                _buildTabButton(
+                  label: 'Salons (${salons.length})',
+                  active: _resultTab == _SearchResultTab.salons,
+                  onTap: () =>
+                      setState(() => _resultTab = _SearchResultTab.salons),
+                ),
+              ],
+            ),
+          ),
+        if (_resultTab == _SearchResultTab.salons || !showTabs)
+          Container(
+            decoration: const BoxDecoration(
+              color: HomeDesignTokens.surface,
+              border: Border(
+                bottom: BorderSide(color: HomeDesignTokens.border),
+              ),
+            ),
+            padding: EdgeInsets.symmetric(vertical: 10.h),
+            child: SalonListHeader(
+              showHeading: false,
+              showOffersChip: true,
+              totalRecords: null,
+              filters: _filters,
+              onChanged: _onFiltersChanged,
+              onSortTap: _openSort,
+              onFiltersTap: _openFilters,
+            ),
+          ),
+        Expanded(
+          child: (_resultTab == _SearchResultTab.services && showTabs)
+              ? _buildServiceResultsList()
+              : ListView(
+                  controller: _scrollController,
+                  padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
+                  children: [
+                    Text(
+                      '${salons.length} ${salons.length == 1 ? 'salon matches' : 'salons match'} "$_query"',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.sp,
+                        color: HomeDesignTokens.textSecondary,
+                      ),
+                    ),
+                    SizedBox(height: 12.h),
+                    if (promoted != null) ...[
+                      _PromotedSearchCard(
+                        salon: promoted,
+                        onTap: () => _openSalon(promoted),
+                      ),
+                      SizedBox(height: 12.h),
+                    ],
+                    for (final salon in rest) ...[
+                      _StandardSearchCard(
+                        salon: salon,
+                        onTap: () => _openSalon(salon),
+                      ),
+                      SizedBox(height: 12.h),
+                    ],
+                    if (isLoadingMore)
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12.h),
+                        child:
+                            const Center(child: CircularProgressIndicator()),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTabButton({
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: 12.h),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: active
+                    ? HomeDesignTokens.textPrimary
+                    : HomeDesignTokens.border,
+                width: active ? 2 : 1,
+              ),
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 13.sp,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              color: active
+                  ? HomeDesignTokens.textPrimary
+                  : HomeDesignTokens.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildServiceResultsList() {
+    if (_loadingServices && _serviceResults.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return ListView.separated(
+      padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
+      itemCount: _serviceResults.length,
+      separatorBuilder: (_, __) => SizedBox(height: 12.h),
+      itemBuilder: (_, index) {
+        final item = _serviceResults[index];
+        final isAdded = _cartServices.containsKey(item.serviceId);
+        return _ServiceSearchResultCard(
+          item: item,
+          isAdded: isAdded,
+          onToggle: () => _toggleCartService(item),
+          onOpenSalon: () => GoRouter.of(context).push(
+            RouteNames.salonDetails,
+            extra: {'salonId': item.storeId.toString()},
           ),
         );
       },
     );
   }
 
-  Widget _buildContent(
-      SearchState state, ScrollController scrollController, bool isDarkMode) {
-    if (state is SearchLoading) {
-      return SearchShimmer(isDarkMode: isDarkMode);
-    } else if (state is SearchLoaded) {
-      return ListView.builder(
-        controller: scrollController,
-        padding: EdgeInsets.symmetric(horizontal: AppSizes.paddingS),
-        itemCount: state.salons.length,
-        itemBuilder: (context, index) {
-          final salon = state.salons[index];
-          return Padding(
-            padding: EdgeInsets.only(bottom: AppSizes.paddingM),
-            child: SalonCard(
-              storeId: int.tryParse(salon.id) ?? 0,
-              salonName: salon.salonName,
-              salonImage: salon.salonImage,
-              images: salon.images,
-              rating: salon.rating,
-              reviewCount: salon.reviewCount,
-              distance: salon.distance,
-              isPremium: salon.isPremium,
-              isFavorite: salon.isFavorite,
-              serviceName: salon.serviceName,
-              servicePrice: salon.servicePrice,
-              dynamicServices: salon.dynamicServices,
-              address: salon.displayAddress,
-              categories: salon.categories,
-              languageCodes: salon.languageCodes,
-              isFullWidth: true,
-              onTap: () {
-                GoRouter.of(context).push(
-                  RouteNames.salonDetails,
-                  extra: {
-                    'salonId': salon.id,
-                    'salonName': salon.salonName,
-                  },
-                );
-                // Navigate to salon details
-              },
-              onFavoriteToggle: () {
-                // Handle favorite toggle
-                debugPrint('Toggled favorite for ${salon.salonName}');
-              },
-            ),
-          );
-        },
-      );
-    } else if (state is SearchEmpty) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.all(AppSizes.paddingL),
-          child: Text(
-            state.message,
-            style: context.textTheme.bodyLarge?.copyWith(
-              color: isDarkMode
-                  ? AppColors.textSecondaryDark
-                  : AppColors.textSecondary,
-            ),
-            textAlign: TextAlign.center,
-          ),
+  Widget _buildStickyCartBar() {
+    final first = _cartServices.values.first;
+    final total = _cartServices.values
+        .fold<double>(0, (sum, item) => sum + item.effectivePrice);
+    final count = _cartServices.length;
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 12.h),
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+        decoration: BoxDecoration(
+          color: HomeDesignTokens.textPrimary,
+          borderRadius: BorderRadius.circular(14.r),
         ),
-      );
-    } else if (state is SearchFailure) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.all(AppSizes.paddingL),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.error_outline,
-                size: 48,
-                color: isDarkMode
-                    ? AppColors.textSecondaryDark
-                    : AppColors.textSecondary,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$count ${count == 1 ? 'service' : 'services'} · ${first.storeName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 12.sp,
+                      color: Colors.white70,
+                    ),
+                  ),
+                  SizedBox(height: 2.h),
+                  Text(
+                    '₹${total.toInt()}',
+                    style: GoogleFonts.inter(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
               ),
-              SizedBox(height: AppSizes.spaceM),
-              Text(
-                state.message,
-                style: context.textTheme.bodyLarge?.copyWith(
-                  color: isDarkMode
-                      ? AppColors.textSecondaryDark
-                      : AppColors.textSecondary,
+            ),
+            GestureDetector(
+              onTap: () => GoRouter.of(context).push(
+                RouteNames.salonDetails,
+                extra: {'salonId': first.storeId.toString()},
+              ),
+              child: Row(
+                children: [
+                  Text(
+                    'Select slot',
+                    style: GoogleFonts.inter(
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                  SizedBox(width: 4.w),
+                  Icon(Icons.chevron_right_rounded,
+                      size: 18.w, color: Colors.white),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 07d Search — no results
+  Widget _buildNoResults() {
+    return ColoredBox(
+      color: HomeDesignTokens.surface,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(20.w, 40.h, 20.w, 24.h),
+        children: [
+          Center(
+            child: Container(
+              width: 72.w,
+              height: 72.w,
+              decoration: const BoxDecoration(
+                color: HomeDesignTokens.pageBackground,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.search_rounded,
+                size: 32.w,
+                color: HomeDesignTokens.textHint,
+              ),
+            ),
+          ),
+          SizedBox(height: 16.h),
+          Text(
+            'No matches for "$_query"',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 16.sp,
+              fontWeight: FontWeight.w700,
+              color: HomeDesignTokens.textPrimary,
+            ),
+          ),
+          SizedBox(height: 6.h),
+          Text(
+            'Check the spelling or try a broader word.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 13.sp,
+              color: HomeDesignTokens.textSecondary,
+            ),
+          ),
+          SizedBox(height: 28.h),
+          Text(
+            'TRY SEARCHING FOR',
+            style: GoogleFonts.inter(
+              fontSize: 11.sp,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.7,
+              color: HomeDesignTokens.textHint,
+            ),
+          ),
+          SizedBox(height: 10.h),
+          Wrap(
+            spacing: 8.w,
+            runSpacing: 8.h,
+            children: _fallbackSuggestions
+                .map(
+                  (term) => GestureDetector(
+                    onTap: () => _pickTerm(term),
+                    child: Container(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+                      decoration: BoxDecoration(
+                        color: HomeDesignTokens.surface,
+                        borderRadius: BorderRadius.circular(10.r),
+                        border: Border.all(color: HomeDesignTokens.border),
+                      ),
+                      child: Text(
+                        term,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.sp,
+                          color: HomeDesignTokens.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          SizedBox(height: 28.h),
+          BlocBuilder<CategoryBloc, CategoryState>(
+            builder: (context, catState) {
+              final cats = catState.categories.take(4).toList();
+              if (cats.isEmpty) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'POPULAR CATEGORIES',
+                    style: GoogleFonts.inter(
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.7,
+                      color: HomeDesignTokens.textHint,
+                    ),
+                  ),
+                  SizedBox(height: 12.h),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: cats
+                        .map((c) => _CategoryAvatarItem(
+                              category: c,
+                              onTap: () => GoRouter.of(context).push(
+                                RouteNames.category,
+                                extra: {
+                                  'categoryName': c.label,
+                                  'categoryId': c.id,
+                                },
+                              ),
+                            ))
+                        .toList(),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 07e Search — network failure
+  Widget _buildNetworkFailure(String message) {
+    final offlineSalons = _cachedNearbySalons.take(3).toList();
+    return ColoredBox(
+      color: HomeDesignTokens.surface,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
+        children: [
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(10.r),
+              border: Border.all(color: const Color(0xFFFECACA)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    message.isNotEmpty
+                        ? message
+                        : "You're offline · results may be out of date",
+                    style: GoogleFonts.inter(
+                      fontSize: 12.sp,
+                      color: const Color(0xFFB91C1C),
+                    ),
+                  ),
                 ),
-                textAlign: TextAlign.center,
+                GestureDetector(
+                  onTap: () => _runSearch(_query, saveRecent: false),
+                  child: Text(
+                    'Retry',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFFB91C1C),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: 44.h),
+          Center(
+            child: Icon(
+              Icons.wifi_off_rounded,
+              size: 48.w,
+              color: const Color(0xFFDC2626),
+            ),
+          ),
+          SizedBox(height: 16.h),
+          Text(
+            'Search needs a connection',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 16.sp,
+              fontWeight: FontWeight.w700,
+              color: HomeDesignTokens.textPrimary,
+            ),
+          ),
+          SizedBox(height: 6.h),
+          Text(
+            _query.isNotEmpty
+                ? 'We\'ll run "$_query" as soon as you\'re back online.'
+                : 'Check your connection and try again.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 13.sp,
+              color: HomeDesignTokens.textSecondary,
+            ),
+          ),
+          SizedBox(height: 20.h),
+          SizedBox(
+            height: 46.h,
+            child: ElevatedButton(
+              key: const Key('search_retry'),
+              onPressed: () => _runSearch(_query, saveRecent: false),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: HomeDesignTokens.textPrimary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+              ),
+              child: Text(
+                'Try again',
+                style: GoogleFonts.inter(
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          if (offlineSalons.isNotEmpty) ...[
+            SizedBox(height: 28.h),
+            Text(
+              'AVAILABLE OFFLINE',
+              style: GoogleFonts.inter(
+                fontSize: 11.sp,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.7,
+                color: HomeDesignTokens.textHint,
+              ),
+            ),
+            SizedBox(height: 8.h),
+            for (final s in offlineSalons) ...[
+              _TrendingSalonRow(salon: s, onTap: () => _openSalon(s)),
+              const Divider(height: 1, color: HomeDesignTokens.border),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TrendingSalonRow extends StatelessWidget {
+  final SalonEntity salon;
+  final VoidCallback onTap;
+
+  const _TrendingSalonRow({required this.salon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final image =
+        salon.images.isNotEmpty ? salon.images.first : salon.salonImage;
+    final meta = [
+      if (salon.categories.isNotEmpty) salon.categories.first,
+      if (salon.distance > 0) '${salon.distance.toStringAsFixed(1)} km',
+      if (salon.rating > 0) '${salon.rating.toStringAsFixed(1)} ★',
+    ].join(' · ');
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10.r),
+              child: SalonNetworkImage(
+                imageUrl: image,
+                width: 44.w,
+                height: 44.w,
+                showErrorLabel: false,
+                logTag: 'SearchTrending',
+              ),
+            ),
+            SizedBox(width: 12.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    salon.salonName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w700,
+                      color: HomeDesignTokens.textPrimary,
+                    ),
+                  ),
+                  if (meta.isNotEmpty) ...[
+                    SizedBox(height: 2.h),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.sp,
+                        color: HomeDesignTokens.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20.w,
+              color: HomeDesignTokens.textSecondary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PromotedSearchCard extends StatelessWidget {
+  final SalonEntity salon;
+  final VoidCallback onTap;
+
+  const _PromotedSearchCard({required this.salon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final services =
+        (salon.dynamicServices ?? const <Map<String, dynamic>>[]).take(3);
+    final subtitle = [
+      if (salon.displayAddress.trim().isNotEmpty) salon.displayAddress.trim(),
+      if (salon.distance > 0) '${salon.distance.toStringAsFixed(1)} km',
+      if (salon.categories.isNotEmpty) salon.categories.take(3).join(', '),
+    ].join(' · ');
+
+    return Container(
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: HomeDesignTokens.surface,
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(
+          color: HomeDesignTokens.accentBlueBorder,
+          width: 1.5,
+        ),
+        boxShadow: HomeDesignTokens.salonCardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (salon.offerBadge != null) ...[
+                Text(
+                  salon.offerBadge!.label.toUpperCase(),
+                  style: GoogleFonts.inter(
+                    fontSize: 11.sp,
+                    fontWeight: FontWeight.w700,
+                    color: HomeDesignTokens.offerGreen,
+                  ),
+                ),
+                SizedBox(width: 8.w),
+              ],
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4.r),
+                  border: Border.all(color: HomeDesignTokens.border),
+                ),
+                child: Text(
+                  'Promoted',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.sp,
+                    color: HomeDesignTokens.textSecondary,
+                  ),
+                ),
               ),
             ],
           ),
-        ),
-      );
-    }
-
-    return const SizedBox.shrink();
-  }
-
-  Widget _buildSearchInput(BuildContext context) {
-    final isDarkMode = context.theme.brightness == Brightness.dark;
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppSizes.paddingM,
-        vertical: AppSizes.paddingM,
-      ),
-      decoration: BoxDecoration(
-        color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
-        borderRadius: BorderRadius.circular(AppSizes.radiusCircular),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.black.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          SvgPicture.asset(
-            AppIcons.icSearch,
-            width: AppSizes.iconS,
-            height: AppSizes.iconS,
-            colorFilter: ColorFilter.mode(
-              isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimary,
-              BlendMode.srcIn,
-            ),
-          ),
-          SizedBox(width: AppSizes.spaceM),
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Search for salons, parlors, or massages...',
-                hintStyle: context.textTheme.bodyMedium?.copyWith(
-                  color: isDarkMode
-                      ? AppColors.textPrimaryDark
-                      : AppColors.textPrimary,
+          SizedBox(height: 6.h),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  salon.salonName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w700,
+                    color: HomeDesignTokens.textPrimary,
+                  ),
                 ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-                filled: false,
               ),
-              style: context.textTheme.bodyLarge,
-              onChanged: (value) {
-                if (value.trim().isEmpty) {
-                  // Clear search and reload nearby salons
-                  context.read<SearchBloc>().add(const ClearSearchEvent());
-                } else {
-                  // Trigger search
-                  final locationProvider = context.read<LocationProvider>();
-                  context.read<SearchBloc>().add(
-                        SearchSalonsEvent(
-                          latitude: locationProvider.latitude,
-                          longitude: locationProvider.longitude,
-                          query: value.trim(),
-                          gender:
-                              _selectedGender == 'all' ? null : _selectedGender,
+              if (salon.rating > 0)
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 3.h),
+                  decoration: BoxDecoration(
+                    color: HomeDesignTokens.ratingPillBg,
+                    borderRadius: BorderRadius.circular(6.r),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        salon.rating.toStringAsFixed(1),
+                        style: GoogleFonts.inter(
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
                         ),
-                      );
-                }
-              },
+                      ),
+                      SizedBox(width: 2.w),
+                      Icon(Icons.star_rounded, size: 11.w, color: Colors.white),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          if (subtitle.isNotEmpty) ...[
+            SizedBox(height: 4.h),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 12.sp,
+                color: HomeDesignTokens.textSecondary,
+              ),
+            ),
+          ],
+          if (services.isNotEmpty) ...[
+            SizedBox(height: 10.h),
+            Row(
+              children: services
+                  .map(
+                    (s) => Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: 6.w),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s['name']?.toString() ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 12.sp,
+                                fontWeight: FontWeight.w600,
+                                color: HomeDesignTokens.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              '₹${s['discountedPrice'] ?? s['price'] ?? ''}',
+                              style: GoogleFonts.inter(
+                                fontSize: 12.sp,
+                                fontWeight: FontWeight.w700,
+                                color: HomeDesignTokens.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+          SizedBox(height: 12.h),
+          SizedBox(
+            width: double.infinity,
+            height: 40.h,
+            child: ElevatedButton(
+              onPressed: onTap,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: HomeDesignTokens.accentBlueBg,
+                foregroundColor: HomeDesignTokens.accentBlue,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+              ),
+              child: Text(
+                'View salon',
+                style: GoogleFonts.inter(
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
-          if (_searchController.text.isNotEmpty)
-            GestureDetector(
-              onTap: () {
-                _searchController.clear();
-                context.read<SearchBloc>().add(const ClearSearchEvent());
-              },
-              child: Icon(
-                Icons.clear,
-                size: AppSizes.iconS,
-                color: isDarkMode
-                    ? AppColors.textSecondaryDark
-                    : AppColors.textSecondary,
+        ],
+      ),
+    );
+  }
+}
+
+class _StandardSearchCard extends StatelessWidget {
+  final SalonEntity salon;
+  final VoidCallback onTap;
+
+  const _StandardSearchCard({required this.salon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final image =
+        salon.images.isNotEmpty ? salon.images.first : salon.salonImage;
+    final services = HomeSalonCard.servicesLine(salon);
+    final meta = [
+      if (salon.distance > 0) '${salon.distance.toStringAsFixed(1)} km',
+      if (salon.displayAddress.trim().isNotEmpty) salon.displayAddress.trim(),
+    ].join(' · ');
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: EdgeInsets.all(12.w),
+        decoration: BoxDecoration(
+          color: HomeDesignTokens.surface,
+          borderRadius: BorderRadius.circular(14.r),
+          border: Border.all(color: HomeDesignTokens.border),
+          boxShadow: HomeDesignTokens.cardShadow,
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10.r),
+              child: SalonNetworkImage(
+                imageUrl: image,
+                width: 72.w,
+                height: 72.w,
+                showErrorLabel: false,
+                logTag: 'SearchResultCard',
               ),
             ),
-        ],
+            SizedBox(width: 12.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    salon.salonName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w700,
+                      color: HomeDesignTokens.textPrimary,
+                    ),
+                  ),
+                  SizedBox(height: 4.h),
+                  Row(
+                    children: [
+                      if (salon.rating > 0) ...[
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                              horizontal: 6.w, vertical: 2.h),
+                          decoration: BoxDecoration(
+                            color: HomeDesignTokens.ratingPillBg,
+                            borderRadius: BorderRadius.circular(6.r),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                salon.rating.toStringAsFixed(1),
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              SizedBox(width: 2.w),
+                              Icon(Icons.star_rounded,
+                                  size: 11.w, color: Colors.white),
+                            ],
+                          ),
+                        ),
+                        SizedBox(width: 6.w),
+                      ],
+                      if (meta.isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 12.sp,
+                              color: HomeDesignTokens.textSecondary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (services.isNotEmpty || salon.servicePrice != null) ...[
+                    SizedBox(height: 4.h),
+                    Text(
+                      salon.servicePrice != null
+                          ? '${salon.serviceName ?? services} from ₹${salon.servicePrice!.toInt()}'
+                          : services,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w500,
+                        color: HomeDesignTokens.textPrimary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryAvatarItem extends StatelessWidget {
+  final CategoryEntity category;
+  final VoidCallback onTap;
+
+  const _CategoryAvatarItem({required this.category, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 72.w,
+        child: Column(
+          children: [
+            ClipOval(
+              child: SalonNetworkImage(
+                imageUrl: category.imageUrl,
+                width: 56.w,
+                height: 56.w,
+                showErrorLabel: false,
+                logTag: 'SearchEmptyCategory',
+              ),
+            ),
+            SizedBox(height: 6.h),
+            Text(
+              category.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w600,
+                color: HomeDesignTokens.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SuggestionRow extends StatelessWidget {
+  final Widget leading;
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+  final VoidCallback onTap;
+  final VoidCallback? onPopulate;
+
+  const _SuggestionRow({
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    required this.onTap,
+    this.onPopulate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 8.h),
+        child: Row(
+          children: [
+            leading,
+            SizedBox(width: 12.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w600,
+                      color: HomeDesignTokens.textPrimary,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty) ...[
+                    SizedBox(height: 2.h),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.sp,
+                        color: HomeDesignTokens.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              SizedBox(width: 8.w),
+              trailing!,
+            ],
+            if (onPopulate != null)
+              IconButton(
+                onPressed: onPopulate,
+                icon: Icon(
+                  Icons.north_west_rounded,
+                  size: 16.w,
+                  color: HomeDesignTokens.textSecondary,
+                ),
+                constraints: const BoxConstraints(),
+                padding: EdgeInsets.all(6.w),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ServiceSearchResultCard extends StatelessWidget {
+  final _SearchServiceItem item;
+  final bool isAdded;
+  final VoidCallback onToggle;
+  final VoidCallback onOpenSalon;
+
+  const _ServiceSearchResultCard({
+    required this.item,
+    required this.isAdded,
+    required this.onToggle,
+    required this.onOpenSalon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lowerGender = item.serviceFor.toLowerCase();
+    final isFemale = lowerGender.contains('female');
+    final isMale = lowerGender.contains('male') && !isFemale;
+    final genderLabel = isFemale ? 'Female' : (isMale ? 'Male' : 'Unisex');
+    final genderColor = isFemale
+        ? const Color(0xFFDB2777)
+        : (isMale ? HomeDesignTokens.accentBlue : HomeDesignTokens.textSecondary);
+
+    final meta = [
+      '${item.duration} min',
+      item.storeName,
+      if (item.distanceKm > 0) '${item.distanceKm.toStringAsFixed(1)} km',
+    ].join(' · ');
+
+    final hasStrike = item.discountedAmount > 0 && item.amount > item.discountedAmount;
+    final pct = item.discountPercent;
+
+    return GestureDetector(
+      onTap: onOpenSalon,
+      child: Container(
+        padding: EdgeInsets.all(14.w),
+        decoration: BoxDecoration(
+          color: HomeDesignTokens.surface,
+          borderRadius: BorderRadius.circular(14.r),
+          border: Border.all(
+            color: isAdded
+                ? HomeDesignTokens.textPrimary
+                : HomeDesignTokens.border,
+          ),
+          boxShadow: HomeDesignTokens.cardShadow,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        isFemale
+                            ? Icons.female_rounded
+                            : (isMale ? Icons.male_rounded : Icons.people_outline_rounded),
+                        size: 13.w,
+                        color: genderColor,
+                      ),
+                      SizedBox(width: 4.w),
+                      Text(
+                        genderLabel,
+                        style: GoogleFonts.inter(
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w600,
+                          color: genderColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 4.h),
+                  Text(
+                    item.serviceName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w700,
+                      color: HomeDesignTokens.textPrimary,
+                    ),
+                  ),
+                  SizedBox(height: 3.h),
+                  Text(
+                    meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 12.sp,
+                      color: HomeDesignTokens.textSecondary,
+                    ),
+                  ),
+                  SizedBox(height: 8.h),
+                  Row(
+                    children: [
+                      Text(
+                        '₹${item.effectivePrice.toInt()}',
+                        style: GoogleFonts.inter(
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w700,
+                          color: HomeDesignTokens.textPrimary,
+                        ),
+                      ),
+                      if (hasStrike) ...[
+                        SizedBox(width: 6.w),
+                        Text(
+                          '₹${item.amount.toInt()}',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.sp,
+                            color: HomeDesignTokens.textHint,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+                      ],
+                      if (pct > 0) ...[
+                        SizedBox(width: 6.w),
+                        Text(
+                          '$pct% off',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.sp,
+                            fontWeight: FontWeight.w600,
+                            color: HomeDesignTokens.offerGreen,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: 12.w),
+            Column(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10.r),
+                  child: SalonNetworkImage(
+                    imageUrl: item.storeImage,
+                    width: 68.w,
+                    height: 54.h,
+                    showErrorLabel: false,
+                    logTag: 'SearchServiceItem',
+                  ),
+                ),
+                SizedBox(height: 8.h),
+                GestureDetector(
+                  onTap: onToggle,
+                  child: Container(
+                    width: 68.w,
+                    height: 30.h,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isAdded
+                          ? HomeDesignTokens.textPrimary
+                          : HomeDesignTokens.surface,
+                      borderRadius: BorderRadius.circular(8.r),
+                      border: Border.all(
+                        color: isAdded
+                            ? HomeDesignTokens.textPrimary
+                            : HomeDesignTokens.border,
+                      ),
+                    ),
+                    child: Text(
+                      isAdded ? 'ADDED' : 'ADD +',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.sp,
+                        fontWeight: FontWeight.w700,
+                        color: isAdded
+                            ? Colors.white
+                            : HomeDesignTokens.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

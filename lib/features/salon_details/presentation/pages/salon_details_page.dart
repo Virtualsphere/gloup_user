@@ -1,16 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/constants/salon_detail_design_tokens.dart';
 import 'package:tressy/core/di/injection_container.dart';
+import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/services/app_analytics_service.dart';
+import 'package:tressy/features/favorites/presentation/bloc/favorites_bloc.dart';
+import 'package:tressy/features/favorites/presentation/bloc/favorites_event.dart'
+    as fav_event;
+import 'package:tressy/features/favorites/presentation/bloc/favorites_state.dart';
+import 'package:tressy/shared/domain/entities/salon_entity.dart';
+import 'package:tressy/shared/domain/usecases/get_salons_usecase.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_bloc.dart';
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_event.dart';
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_state.dart';
 import 'package:tressy/features/salon_details/presentation/cubit/salon_details_page_cubit.dart';
 import 'package:tressy/features/salon_details/presentation/cubit/salon_details_page_state.dart';
+import 'package:tressy/features/salon_details/presentation/widgets/gloup_flash_card.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_details_action_bar.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_details_bottom_bar.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_details_sections.dart';
@@ -65,6 +76,279 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
   final ScrollController _scrollController = ScrollController();
   late AnimationController _bottomNavController;
   late Animation<Offset> _bottomNavAnimation;
+  List<SalonEntity> _nearbyUnisexSalons = const [];
+  bool _isFavoriteLocal = false;
+  late final DateTime _flashEndTime =
+      DateTime.now().add(const Duration(hours: 2, minutes: 14));
+
+  bool _resolveIsFavorite(BuildContext context) {
+    try {
+      final favState = context.read<FavoritesBloc?>()?.state;
+      final storeIdInt = int.tryParse(widget.salonId ?? '');
+      if (favState is FavoritesState) {
+        if (storeIdInt != null &&
+            favState.optimisticUpdates.containsKey(storeIdInt)) {
+          return favState.optimisticUpdates[storeIdInt]!;
+        }
+        return favState.favoritesList.any((s) => s.id == widget.salonId) ||
+            _isFavoriteLocal;
+      }
+    } catch (_) {}
+    return _isFavoriteLocal;
+  }
+
+  void _toggleFavorite(BuildContext context) {
+    final current = _resolveIsFavorite(context);
+    setState(() => _isFavoriteLocal = !current);
+    final storeIdInt = int.tryParse(widget.salonId ?? '');
+    if (storeIdInt == null) return;
+    try {
+      context
+          .read<FavoritesBloc?>()
+          ?.add(fav_event.ToggleFavoriteEvent(storeIdInt, current));
+    } catch (_) {}
+  }
+
+  ServiceEntity? _pickFlashService(SalonDetailEntity salon) {
+    final discounted = salon.services
+        .where((s) => s.originalPrice != null && s.originalPrice! > s.price)
+        .toList();
+    if (discounted.isEmpty) return null;
+    discounted.sort((a, b) {
+      final discA = (a.originalPrice! - a.price) / a.originalPrice!;
+      final discB = (b.originalPrice! - b.price) / b.originalPrice!;
+      return discB.compareTo(discA);
+    });
+    return discounted.first;
+  }
+
+  Widget _buildOffersAndFlashSection(
+    BuildContext context,
+    bool isDarkMode,
+    SalonDetailEntity salon,
+    Map<int, ServiceEntity> selectedServices,
+  ) {
+    final discountedCount = salon.services
+        .where((s) => s.originalPrice != null && s.originalPrice! > s.price)
+        .length;
+    final offers = [
+      (
+        true,
+        Icons.percent_rounded,
+        discountedCount > 0
+            ? 'Save on $discountedCount services'
+            : '50% off up to ₹100',
+        'Use GLOWNEW · first booking',
+      ),
+      (
+        false,
+        Icons.account_balance_wallet_outlined,
+        '₹50 cashback',
+        'Pay via GloUp Wallet or UPI',
+      ),
+    ];
+    final flashService = _pickFlashService(salon);
+
+    return ColoredBox(
+      color: isDarkMode
+          ? AppColors.surfaceDark
+          : HomeDesignTokens.pageBackground,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16.w, 6.h, 16.w, 12.h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Offers for you',
+                  style: GoogleFonts.inter(
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w700,
+                    color: isDarkMode
+                        ? Colors.white
+                        : HomeDesignTokens.textPrimary,
+                  ),
+                ),
+                Text(
+                  '${offers.length} offers',
+                  style: GoogleFonts.inter(
+                    fontSize: 12.sp,
+                    color: HomeDesignTokens.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 10.h),
+            SizedBox(
+              height: 66.h,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: offers.length,
+                separatorBuilder: (_, __) => SizedBox(width: 10.w),
+                itemBuilder: (_, index) {
+                  final (highlighted, icon, title, subtitle) = offers[index];
+                  return Container(
+                    width: 230.w,
+                    padding:
+                        EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+                    decoration: BoxDecoration(
+                      color: highlighted
+                          ? const Color(0xFFEFF6FF)
+                          : (isDarkMode
+                              ? AppColors.surfaceDark
+                              : Colors.white),
+                      borderRadius: BorderRadius.circular(12.r),
+                      border: Border.all(
+                        color: highlighted
+                            ? const Color(0xFF93C5FD)
+                            : (isDarkMode
+                                ? AppColors.borderDark
+                                : HomeDesignTokens.border),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34.w,
+                          height: 34.w,
+                          decoration: BoxDecoration(
+                            color: highlighted
+                                ? const Color(0xFFDBEAFE)
+                                : HomeDesignTokens.pageBackground,
+                            borderRadius: BorderRadius.circular(8.r),
+                          ),
+                          child: Icon(
+                            icon,
+                            size: 18.w,
+                            color: highlighted
+                                ? const Color(0xFF2563EB)
+                                : HomeDesignTokens.textSecondary,
+                          ),
+                        ),
+                        SizedBox(width: 10.w),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 13.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDarkMode
+                                      ? Colors.white
+                                      : HomeDesignTokens.textPrimary,
+                                ),
+                              ),
+                              SizedBox(height: 2.h),
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.sp,
+                                  color: HomeDesignTokens.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (flashService != null) ...[
+              SizedBox(height: 14.h),
+              GloUpFlashCard(
+                salonDetail: salon,
+                flashService: flashService,
+                flashEndTime: _flashEndTime,
+                isAdded: selectedServices.containsKey(flashService.id),
+                onBookFlash: _toggleService,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openMenuSheet(BuildContext context, SalonDetailEntity salon) {
+    final categories = SalonDetailsPageCubit.getUniqueCategories(salon.services);
+    final allCats = ['Featured', ...categories];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Service menu',
+              style: GoogleFonts.inter(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: HomeDesignTokens.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: allCats.length,
+                separatorBuilder: (_, __) =>
+                    const Divider(height: 1, color: HomeDesignTokens.border),
+                itemBuilder: (_, idx) {
+                  final cat = allCats[idx];
+                  final count = cat == 'Featured'
+                      ? salon.services.length
+                      : salon.services.where((s) => s.category == cat).length;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      cat,
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: HomeDesignTokens.textPrimary,
+                      ),
+                    ),
+                    trailing: Text(
+                      '$count',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: HomeDesignTokens.textSecondary,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(sheetCtx).pop();
+                      final cubit = context.read<SalonDetailsPageCubit>();
+                      cubit.setActiveTab(0);
+                      cubit.setServiceCategoryIndex(idx);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -81,6 +365,31 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
       parent: _bottomNavController,
       curve: Curves.easeOutCubic,
     ));
+    _loadNearbyUnisexSalons();
+  }
+
+  Future<void> _loadNearbyUnisexSalons() async {
+    try {
+      final loc = context.read<LocationProvider>();
+      final res = await sl<GetSalonsUseCase>().callPage(
+        GetSalonsParams(
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+          gender: 'unisex',
+          limit: 6,
+          page: 1,
+        ),
+      );
+      res.fold((_) {}, (page) {
+        if (mounted) {
+          setState(() {
+            _nearbyUnisexSalons = page.salons
+                .where((s) => s.id != widget.salonId)
+                .toList();
+          });
+        }
+      });
+    } catch (_) {}
   }
 
   @override
@@ -153,6 +462,24 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
               backgroundColor: isDarkMode
                   ? AppColors.surfaceDark
                   : SalonDetailDesignTokens.pageBackground,
+              floatingActionButton: detailState.salonDetail != null &&
+                      detailState.salonDetail!.services.isNotEmpty
+                  ? FloatingActionButton.extended(
+                      onPressed: () =>
+                          _openMenuSheet(context, detailState.salonDetail!),
+                      backgroundColor: const Color(0xFF1F2937),
+                      foregroundColor: Colors.white,
+                      elevation: 4,
+                      icon: const Icon(Icons.list_rounded, size: 18),
+                      label: Text(
+                        'Menu',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    )
+                  : null,
               bottomNavigationBar: SalonDetailsBottomBar(
                 isDarkMode: isDarkMode,
                 bottomNavAnimation: _bottomNavAnimation,
@@ -168,53 +495,66 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                     controller: _scrollController,
                     clipBehavior: Clip.none,
                     slivers: [
-                      SliverAppBar(
-                        pinned: true,
-                        expandedHeight: carouselHeight,
-                        collapsedHeight: collapsedHeight,
-                        backgroundColor: isDarkMode
-                            ? AppColors.surfaceDark
-                            : SalonDetailDesignTokens.pageBackground,
-                        surfaceTintColor: Colors.transparent,
-                        clipBehavior: Clip.none,
-                        elevation: 0,
-                        shape: pageState.isCollapsed
-                            ? Border(
-                                bottom: BorderSide(
-                                  color: isDarkMode
-                                      ? AppColors.borderDark
-                                      : AppColors.border,
-                                  width: AppSizes.borderWidthThin,
+                      SliverToBoxAdapter(
+                        child: Builder(
+                          builder: (context) {
+                            final headerWidget = SalonHeaderSection(
+                              isDarkMode: isDarkMode,
+                              state: detailState,
+                              activeTabIndex: pageState.activeTabIndex,
+                              tabs: pageCubit.tabs,
+                              onTabChanged: (index) {
+                                context
+                                    .read<SalonDetailsPageCubit>()
+                                    .setActiveTab(index);
+                              },
+                            );
+                            final heroHeight = carouselHeight +
+                                MediaQuery.of(context).padding.top;
+                            return Stack(
+                              children: [
+                                SizedBox(
+                                  height: heroHeight,
+                                  child: detailState.isLoading
+                                      ? SalonDetailsShimmers
+                                          .buildCarouselShimmer(
+                                              context, isDarkMode)
+                                      : detailState.salonDetail != null
+                                          ? SalonGallerySection(
+                                              carouselHeight: heroHeight,
+                                              isDarkMode: isDarkMode,
+                                              isFullyExpanded: true,
+                                              salonDetail:
+                                                  detailState.salonDetail!,
+                                              currentImageIndex:
+                                                  pageState.currentImageIndex,
+                                              onImageChanged: (index) {
+                                                context
+                                                    .read<
+                                                        SalonDetailsPageCubit>()
+                                                    .setImageIndex(index);
+                                              },
+                                            )
+                                          : const SizedBox.shrink(),
                                 ),
-                              )
-                            : null,
-                        automaticallyImplyLeading: false,
-                        flexibleSpace: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final isFullyExpanded =
-                                constraints.maxHeight > collapsedHeight + 50;
-                            return FlexibleSpaceBar(
-                              background: detailState.isLoading
-                                  ? SalonDetailsShimmers.buildCarouselShimmer(
-                                      context, isDarkMode)
-                                  : detailState.salonDetail != null
-                                      ? SalonGallerySection(
-                                          carouselHeight: carouselHeight,
-                                          isDarkMode: isDarkMode,
-                                          isFullyExpanded: isFullyExpanded,
-                                          salonDetail: detailState.salonDetail!,
-                                          currentImageIndex:
-                                              pageState.currentImageIndex,
-                                          onImageChanged: (index) {
-                                            context
-                                                .read<SalonDetailsPageCubit>()
-                                                .setImageIndex(index);
-                                          },
-                                        )
-                                      : const SizedBox.shrink(),
-                              collapseMode: CollapseMode.pin,
-                              centerTitle: false,
-                              titlePadding: EdgeInsets.zero,
+                                Padding(
+                                  padding:
+                                      EdgeInsets.only(top: heroHeight - 24),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      headerWidget.buildFloatingCard(context),
+                                      if (detailState.salonDetail != null)
+                                        _buildOffersAndFlashSection(
+                                          context,
+                                          isDarkMode,
+                                          detailState.salonDetail!,
+                                          pageState.selectedServices,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             );
                           },
                         ),
@@ -222,17 +562,26 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                       SliverPersistentHeader(
                         pinned: true,
                         delegate: SalonStickyHeaderDelegate(
-                          extent: SalonDetailDesignTokens.stickyHeaderExtent,
-                          child: SalonHeaderSection(
-                            isDarkMode: isDarkMode,
-                            state: detailState,
-                            activeTabIndex: pageState.activeTabIndex,
-                            tabs: pageCubit.tabs,
-                            onTabChanged: (index) {
-                              context
-                                  .read<SalonDetailsPageCubit>()
-                                  .setActiveTab(index);
-                            },
+                          extent: 48 +
+                              (pageState.isCollapsed
+                                  ? collapsedHeight
+                                  : 0),
+                          child: Container(
+                            color: isDarkMode
+                                ? AppColors.surfaceDark
+                                : SalonDetailDesignTokens.pageBackground,
+                            alignment: Alignment.bottomCenter,
+                            child: SalonHeaderSection(
+                              isDarkMode: isDarkMode,
+                              state: detailState,
+                              activeTabIndex: pageState.activeTabIndex,
+                              tabs: pageCubit.tabs,
+                              onTabChanged: (index) {
+                                context
+                                    .read<SalonDetailsPageCubit>()
+                                    .setActiveTab(index);
+                              },
+                            ).buildPinnedTabBar(context),
                           ),
                         ),
                       ),
@@ -250,6 +599,10 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                   SalonDetailsActionBar(
                     isCollapsed: pageState.isCollapsed,
                     isDarkMode: isDarkMode,
+                    isFavorite: _resolveIsFavorite(context),
+                    onToggleFavorite: detailState.salonDetail != null
+                        ? () => _toggleFavorite(context)
+                        : null,
                     onShare: detailState.salonDetail != null
                         ? () => SalonShare.shareSalon(detailState.salonDetail!)
                         : null,
@@ -333,6 +686,7 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                   .setServiceCategoryIndex(index);
             },
             onToggleService: _toggleService,
+            nearbyUnisexSalons: _nearbyUnisexSalons,
           ),
           teamSection: SalonTeamSection(
             isDarkMode: isDarkMode,

@@ -33,6 +33,7 @@ class SearchSalonsEvent extends SearchEvent {
   final String? categoryId;
   final String? gender;
   final int? limit;
+  final Map<String, dynamic>? filters;
 
   const SearchSalonsEvent({
     required this.latitude,
@@ -41,11 +42,12 @@ class SearchSalonsEvent extends SearchEvent {
     this.categoryId,
     this.gender,
     this.limit,
+    this.filters,
   });
 
   @override
   List<Object?> get props =>
-      [latitude, longitude, query, categoryId, gender, limit];
+      [latitude, longitude, query, categoryId, gender, limit, filters];
 }
 
 /// Apply filters without search query

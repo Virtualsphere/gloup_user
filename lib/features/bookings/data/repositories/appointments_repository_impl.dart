@@ -41,4 +41,58 @@ class AppointmentsRepositoryImpl implements AppointmentsRepository {
       return Left(ServerFailure('An unexpected error occurred'));
     }
   }
+
+  @override
+  Future<Either<Failure, void>> rescheduleAppointment({
+    required int bookingId,
+    required String bookingDate,
+    required int slotId,
+  }) async {
+    final disconnected = await leftIfDisconnected<void>(networkInfo);
+    if (disconnected != null) return disconnected;
+
+    try {
+      await remoteDataSource.rescheduleAppointment(
+        bookingId: bookingId,
+        bookingDate: bookingDate,
+        slotId: slotId,
+      );
+      return const Right(null);
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on TimeoutException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on ApiException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure('Could not reschedule booking'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, String>> cancelAppointment({
+    required int bookingId,
+    required String reason,
+    required String refundTo,
+  }) async {
+    final disconnected = await leftIfDisconnected<String>(networkInfo);
+    if (disconnected != null) return disconnected;
+
+    try {
+      final msg = await remoteDataSource.cancelAppointment(
+        bookingId: bookingId,
+        reason: reason,
+        refundTo: refundTo,
+      );
+      return Right(msg);
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on TimeoutException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on ApiException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure('Could not cancel booking'));
+    }
+  }
 }

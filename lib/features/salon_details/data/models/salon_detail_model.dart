@@ -22,6 +22,7 @@ class SalonDetailModel {
   final List<ReviewModel> reviews;
   final Map<String, String> openingHours; // day: hours
   final LocationModel location;
+  final String? phone;
 
   SalonDetailModel({
     required this.id,
@@ -44,6 +45,7 @@ class SalonDetailModel {
     required this.reviews,
     required this.openingHours,
     required this.location,
+    this.phone,
   });
 
   factory SalonDetailModel.fromJson(
@@ -115,6 +117,7 @@ class SalonDetailModel {
       location: data['location'] != null
           ? LocationModel.fromJson(data['location'])
           : LocationModel(latitude: 0, longitude: 0, address: ''),
+      phone: data['phone']?.toString(),
     );
   }
 
@@ -140,6 +143,7 @@ class SalonDetailModel {
       'reviews': reviews.map((e) => e.toJson()).toList(),
       'openingHours': openingHours,
       'location': location.toJson(),
+      'phone': phone,
     };
   }
 }

@@ -1,278 +1,140 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/features/booking_confirmation/domain/utils/booking_price_calculator.dart';
-import 'package:tressy/shared/extensions/context_extensions.dart';
-import 'package:tressy/shared/extensions/string_extensions.dart';
 
 class SelectedServicesCard extends StatelessWidget {
   final List<Map<String, dynamic>> services;
+  final VoidCallback? onAddMore;
 
   const SelectedServicesCard({
     super.key,
     required this.services,
+    this.onAddMore,
   });
+
+  static final NumberFormat _inrFormat = NumberFormat('#,##,##0', 'en_IN');
+
+  static String _formatRupees(num value) => '₹${_inrFormat.format(value.round())}';
 
   @override
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
+    final borderColor = isDarkMode ? AppColors.borderDark : const Color(0xFFEAEEF4);
+    final headerColor = isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
+    final titleColor = isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF111827);
+    final strikeColor = isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF9CA3AF);
 
     return Container(
-      margin: EdgeInsets.symmetric(
-        horizontal: AppSizes.marginM,
-      ),
-      padding: EdgeInsets.all(AppSizes.paddingL),
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
-        borderRadius: BorderRadius.circular(AppSizes.radiusM),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: isDarkMode
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0A0F172A),
+                  blurRadius: 12,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Service items
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: services.length,
-            separatorBuilder: (context, index) => Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSizes.paddingM),
-              child: Divider(
-                color: (isDarkMode ? AppColors.borderDark : AppColors.border)
-                    .withValues(alpha: 0.3),
-                height: 1,
-              ),
-            ),
-            itemBuilder: (context, index) {
-              final service = services[index];
-              return _buildServiceItem(context, service, isDarkMode);
-            },
-          ),
-          // Divider before "Add more service"
-          Padding(
-            padding: EdgeInsets.only(
-                top: AppSizes.paddingM, bottom: AppSizes.paddingM),
-            child: Divider(
-              color: (isDarkMode ? AppColors.borderDark : AppColors.border)
-                  .withValues(alpha: 0.3),
-              height: 1,
-            ),
-          ),
-          // "Forget Something? Add more service" option
-          _buildAddMoreService(context, isDarkMode),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildServiceItem(
-    BuildContext context,
-    Map<String, dynamic> service,
-    bool isDarkMode,
-  ) {
-    final name = service['name'] as String? ?? 'N/A';
-    final duration = service['duration'] as String? ?? 'N/A';
-    final price = BookingPriceCalculator.sellingPriceOf(service);
-    final originalPrice = BookingPriceCalculator.listPriceOf(service);
-    final discountPercentage = service['discountPercentage'] as String? ?? '';
-    final isPopular = service['isPopular'] as bool? ?? false;
-
-    final hasDiscount = originalPrice > price;
-
-    // double? discountedPrice;
-    // if (hasDiscount) {
-    //   final discountValue = int.tryParse(
-    //     discountPercentage.replaceAll('%', '').trim(),
-    //   ) ?? 0;
-    //   discountedPrice = price - (price * discountValue / 100);
-    // }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Left side - Service info
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
             children: [
-              // Service name with popular badge
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      name,
-                      style: context.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontSize: AppSizes.fontM,
-                        color: isDarkMode
-                            ? AppColors.textPrimaryDark
-                            : AppColors.textPrimary,
-                      ),
+              Text(
+                'SERVICES (${services.length})',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.7,
+                  color: headerColor,
+                ),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: onAddMore ?? () => Navigator.of(context).pop(),
+                behavior: HitTestBehavior.opaque,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                  child: Text(
+                    '+ Add more',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1D63B8),
                     ),
                   ),
-                  if (isPopular) ...[
-                    SizedBox(width: AppSizes.spaceS),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: (isDarkMode
-                                ? AppColors.primaryDarkTheme
-                                : AppColors.primary)
-                            .withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(AppSizes.radiusS),
-                      ),
+                ),
+              ),
+            ],
+          ),
+          if (services.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ...List.generate(services.length, (index) {
+              final service = services[index];
+              final name = service['name'] as String? ?? 'Service';
+              final price = BookingPriceCalculator.sellingPriceOf(service);
+              final originalPrice = BookingPriceCalculator.listPriceOf(service);
+              final hasDiscount = originalPrice > price;
+              final serviceFor = (service['serviceFor'] as String? ?? '').toLowerCase();
+              final iconData = serviceFor.contains('male') && !serviceFor.contains('female')
+                  ? Icons.male_rounded
+                  : Icons.female_rounded;
+
+              return Padding(
+                padding: EdgeInsets.only(bottom: index == services.length - 1 ? 0 : 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      iconData,
+                      size: 16,
+                      color: const Color(0xFF3B82F6),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
                       child: Text(
-                        'Popular',
-                        style: context.textTheme.bodySmall?.copyWith(
-                          fontSize: 10,
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: isDarkMode
-                              ? AppColors.primaryDarkTheme
-                              : AppColors.primary,
+                          color: titleColor,
                         ),
                       ),
                     ),
-                  ],
-                ],
-              ),
-              SizedBox(height: AppSizes.spaceS),
-              // Duration with clock icon
-              Row(
-                children: [
-                  Icon(
-                    Icons.access_time,
-                    size: 14,
-                    color: isDarkMode
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondary,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    duration.formattedDuration,
-                    style: context.textTheme.bodySmall?.copyWith(
-                      fontSize: AppSizes.fontS,
-                      color: isDarkMode
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        SizedBox(width: AppSizes.spaceM),
-        // Right side - Price info
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            // Price (original and discounted in same line if discounted)
-            if (hasDiscount)
-              Row(
-                children: [
-                  Text(
-                    '₹${originalPrice.toStringAsFixed(0)}',
-                    style: context.textTheme.bodySmall?.copyWith(
-                      fontSize: AppSizes.fontS,
-                      decoration: TextDecoration.lineThrough,
-                      color: isDarkMode
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '₹${price.toStringAsFixed(0)}',
-                    style: context.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontSize: AppSizes.fontM,
-                      color: isDarkMode
-                          ? AppColors.textPrimaryDark
-                          : AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              )
-            else
-              Text(
-                '₹${price.toStringAsFixed(0)}',
-                style: context.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: AppSizes.fontM,
-                  color: isDarkMode
-                      ? AppColors.textPrimaryDark
-                      : AppColors.textPrimary,
-                ),
-              ),
-            if (hasDiscount) ...[
-              SizedBox(height: AppSizes.spaceS),
-              // Discount badge
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusS),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.local_offer,
-                      size: 10,
-                      color: AppColors.success,
-                    ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 10),
+                    if (hasDiscount) ...[
+                      Text(
+                        _formatRupees(originalPrice),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: strikeColor,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     Text(
-                      '${discountPercentage.isNotEmpty ? discountPercentage : '${(((originalPrice - price) / originalPrice) * 100).round()}%'} Off',
-                      style: context.textTheme.bodySmall?.copyWith(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.success,
+                      _formatRupees(price),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: titleColor,
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
+              );
+            }),
           ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAddMoreService(BuildContext context, bool isDarkMode) {
-    return Center(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Forget Something? ',
-            style: context.textTheme.bodyMedium?.copyWith(
-              fontSize: AppSizes.fontM,
-              color: isDarkMode
-                  ? AppColors.textSecondaryDark
-                  : AppColors.textSecondary,
-            ),
-          ),
-          GestureDetector(
-            onTap: () {
-              // Navigate back to salon details to add more services
-              Navigator.of(context).pop();
-            },
-            child: Text(
-              'Add more service',
-              style: context.textTheme.bodyMedium?.copyWith(
-                fontSize: AppSizes.fontM,
-                color: context.onSurfaceEmphasis,
-                decoration: TextDecoration.underline,
-                decorationColor: context.onSurfaceEmphasis,
-              ),
-            ),
-          ),
         ],
       ),
     );

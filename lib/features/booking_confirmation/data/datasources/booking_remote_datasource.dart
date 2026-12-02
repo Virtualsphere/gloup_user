@@ -3,11 +3,12 @@ import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/network/api_exception.dart';
 import 'package:tressy/core/network/dio_client.dart';
 import 'package:tressy/features/booking_confirmation/data/models/order_model.dart';
+import 'package:tressy/features/booking_confirmation/domain/entities/order_entity.dart';
 
 abstract class BookingRemoteDataSource {
   Future<OrderModel> createOrder(CreateOrderRequest request);
 
-  Future<void> verifyPayment({
+  Future<PaymentConfirmationData?> verifyPayment({
     required String razorpayOrderId,
     required String razorpayPaymentId,
     required String razorpaySignature,
@@ -46,7 +47,7 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   }
 
   @override
-  Future<void> verifyPayment({
+  Future<PaymentConfirmationData?> verifyPayment({
     required String razorpayOrderId,
     required String razorpayPaymentId,
     required String razorpaySignature,
@@ -67,6 +68,16 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
           statusCode: response.statusCode,
         );
       }
+      final rawData = response.data['data'];
+      if (rawData is Map<String, dynamic>) {
+        return PaymentConfirmationData.fromJson(rawData);
+      }
+      if (rawData is Map) {
+        return PaymentConfirmationData.fromJson(
+          Map<String, dynamic>.from(rawData),
+        );
+      }
+      return null;
     } on DioException catch (e) {
       throw _handleDioException(e);
     } catch (e) {

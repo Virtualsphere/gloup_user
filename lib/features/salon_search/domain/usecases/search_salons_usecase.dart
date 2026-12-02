@@ -11,6 +11,7 @@ class SearchSalonsParams {
   final String? gender;
   final int? limit;
   final int? page;
+  final Map<String, dynamic>? filters;
 
   SearchSalonsParams({
     required this.latitude,
@@ -20,6 +21,7 @@ class SearchSalonsParams {
     this.gender,
     this.limit,
     this.page,
+    this.filters,
   });
 }
 
@@ -39,6 +41,7 @@ class SearchSalonsUseCase {
       gender: params.gender,
       limit: params.limit,
       page: params.page,
+      filters: params.filters,
     );
   }
 }

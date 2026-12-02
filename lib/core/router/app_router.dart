@@ -148,7 +148,7 @@ class AppRouter {
       },
     ),
 
-    // Main app with bottom navigation
+    // Main app with bottom navigation (Figma: Home, Bookings, Favorites, Profile)
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
         return MainScaffold(navigationShell: navigationShell);
@@ -164,13 +164,13 @@ class AppRouter {
             ),
           ],
         ),
-        // Explore branch
+        // Bookings branch
         StatefulShellBranch(
           routes: [
             GoRoute(
-              path: RouteNames.explore,
-              name: RouteNames.explore,
-              builder: (context, state) => const ExplorePage(),
+              path: RouteNames.bookings,
+              name: RouteNames.bookings,
+              builder: (context, state) => const BookingsPage(),
             ),
           ],
         ),
@@ -184,17 +184,24 @@ class AppRouter {
             ),
           ],
         ),
-        // Bookings branch
+        // Profile branch
         StatefulShellBranch(
           routes: [
             GoRoute(
-              path: RouteNames.bookings,
-              name: RouteNames.bookings,
-              builder: (context, state) => const BookingsPage(),
+              path: '/personal_profile',
+              name: RouteNames.personalProfile,
+              builder: (context, state) => const ProfilePage(),
             ),
           ],
         ),
       ],
+    ),
+
+    // Explore route
+    GoRoute(
+      path: RouteNames.explore,
+      name: RouteNames.explore,
+      builder: (context, state) => const ExplorePage(),
     ),
     // Salon Details route
     GoRoute(
@@ -261,12 +268,6 @@ class AppRouter {
         name: RouteNames.salonSearch,
         builder: (context, state) => SalonSearchPage()),
 
-    //profile
-    GoRoute(
-      path: '/personal_profile',
-      name: RouteNames.personalProfile,
-      builder: (context, state) => ProfilePage(),
-    ),
     //support
     GoRoute(
       path: '/support',

@@ -1,0 +1,595 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
+
+/// Filter & sort state for services inside a salon detail page (101-2).
+class ServiceFilterState {
+  final String sortBy; // recommended | price_low | price_high | duration_short | popular
+  final String? category;
+  final double? maxPrice;
+  final int? maxDurationMinutes;
+  final bool withOffersOnly;
+  final bool popularOnly;
+
+  const ServiceFilterState({
+    this.sortBy = 'recommended',
+    this.category,
+    this.maxPrice,
+    this.maxDurationMinutes,
+    this.withOffersOnly = false,
+    this.popularOnly = false,
+  });
+
+  static const empty = ServiceFilterState();
+
+  int get activeCount {
+    var count = 0;
+    if (sortBy != 'recommended') count++;
+    if (category != null) count++;
+    if (maxPrice != null) count++;
+    if (maxDurationMinutes != null) count++;
+    if (withOffersOnly) count++;
+    if (popularOnly) count++;
+    return count;
+  }
+
+  bool get isEmpty => activeCount == 0;
+
+  ServiceFilterState copyWith({
+    String? sortBy,
+    String? category,
+    bool clearCategory = false,
+    double? maxPrice,
+    bool clearMaxPrice = false,
+    int? maxDurationMinutes,
+    bool clearMaxDuration = false,
+    bool? withOffersOnly,
+    bool? popularOnly,
+  }) {
+    return ServiceFilterState(
+      sortBy: sortBy ?? this.sortBy,
+      category: clearCategory ? null : (category ?? this.category),
+      maxPrice: clearMaxPrice ? null : (maxPrice ?? this.maxPrice),
+      maxDurationMinutes: clearMaxDuration
+          ? null
+          : (maxDurationMinutes ?? this.maxDurationMinutes),
+      withOffersOnly: withOffersOnly ?? this.withOffersOnly,
+      popularOnly: popularOnly ?? this.popularOnly,
+    );
+  }
+}
+
+enum _ServiceFilterPane {
+  sortBy,
+  category,
+  price,
+  duration,
+  offers,
+  popularity,
+}
+
+class ServicesFilterSheet extends StatefulWidget {
+  final ServiceFilterState initial;
+  final List<String> categories;
+  final int Function(ServiceFilterState draft) countFor;
+
+  const ServicesFilterSheet({
+    super.key,
+    required this.initial,
+    required this.categories,
+    required this.countFor,
+  });
+
+  static Future<ServiceFilterState?> show(
+    BuildContext context, {
+    required ServiceFilterState initial,
+    required List<String> categories,
+    required int Function(ServiceFilterState draft) countFor,
+  }) {
+    return showModalBottomSheet<ServiceFilterState>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ServicesFilterSheet(
+        initial: initial,
+        categories: categories,
+        countFor: countFor,
+      ),
+    );
+  }
+
+  @override
+  State<ServicesFilterSheet> createState() => _ServicesFilterSheetState();
+}
+
+class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
+  late ServiceFilterState _draft;
+  _ServiceFilterPane _activePane = _ServiceFilterPane.sortBy;
+
+  @override
+  void initState() {
+    super.initState();
+    _draft = widget.initial;
+  }
+
+  bool _paneHasValue(_ServiceFilterPane pane) {
+    switch (pane) {
+      case _ServiceFilterPane.sortBy:
+        return _draft.sortBy != 'recommended';
+      case _ServiceFilterPane.category:
+        return _draft.category != null;
+      case _ServiceFilterPane.price:
+        return _draft.maxPrice != null;
+      case _ServiceFilterPane.duration:
+        return _draft.maxDurationMinutes != null;
+      case _ServiceFilterPane.offers:
+        return _draft.withOffersOnly;
+      case _ServiceFilterPane.popularity:
+        return _draft.popularOnly;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final matchingCount = widget.countFor(_draft);
+    final panes = const [
+      (_ServiceFilterPane.sortBy, 'Sort by'),
+      (_ServiceFilterPane.category, 'Category'),
+      (_ServiceFilterPane.price, 'Price'),
+      (_ServiceFilterPane.duration, 'Duration'),
+      (_ServiceFilterPane.offers, 'Offers'),
+      (_ServiceFilterPane.popularity, 'Popularity'),
+    ];
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.78,
+      decoration: BoxDecoration(
+        color: HomeDesignTokens.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+      ),
+      child: Column(
+        children: [
+          SizedBox(height: 8.h),
+          Center(
+            child: Container(
+              width: 36.w,
+              height: 4.h,
+              decoration: BoxDecoration(
+                color: HomeDesignTokens.border,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20.w, 10.h, 12.w, 10.h),
+            child: Row(
+              children: [
+                Text(
+                  'Sort & filter',
+                  style: GoogleFonts.inter(
+                    fontSize: 17.sp,
+                    fontWeight: FontWeight.w700,
+                    color: HomeDesignTokens.textPrimary,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 22.w,
+                    color: HomeDesignTokens.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: HomeDesignTokens.border),
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  width: 122.w,
+                  color: HomeDesignTokens.pageBackground,
+                  child: ListView(
+                    children: [
+                      for (final (pane, label) in panes)
+                        InkWell(
+                          onTap: () => setState(() => _activePane = pane),
+                          child: Container(
+                            color: _activePane == pane
+                                ? HomeDesignTokens.surface
+                                : Colors.transparent,
+                            padding: EdgeInsets.symmetric(
+                                horizontal: 14.w, vertical: 16.h),
+                            decoration: BoxDecoration(
+                              color: _activePane == pane
+                                  ? HomeDesignTokens.surface
+                                  : Colors.transparent,
+                              border: _activePane == pane
+                                  ? Border(
+                                      left: BorderSide(
+                                        color: HomeDesignTokens.textPrimary,
+                                        width: 3.w,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    label,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13.sp,
+                                      fontWeight: _activePane == pane
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: _activePane == pane
+                                          ? HomeDesignTokens.textPrimary
+                                          : HomeDesignTokens.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                if (_paneHasValue(pane))
+                                  Container(
+                                    width: 6.w,
+                                    height: 6.w,
+                                    decoration: const BoxDecoration(
+                                      color: HomeDesignTokens.accentBlue,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const VerticalDivider(width: 1, color: HomeDesignTokens.border),
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.all(16.w),
+                    children: [
+                      ..._buildRightPane(),
+                      SizedBox(height: 22.h),
+                      Text(
+                        'QUICK PICKS',
+                        style: GoogleFonts.inter(
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.7,
+                          color: HomeDesignTokens.textHint,
+                        ),
+                      ),
+                      SizedBox(height: 10.h),
+                      Wrap(
+                        spacing: 8.w,
+                        runSpacing: 8.h,
+                        children: [
+                          _quickPickChip(
+                            'With offers',
+                            _draft.withOffersOnly,
+                            () => setState(() => _draft = _draft.copyWith(
+                                withOffersOnly: !_draft.withOffersOnly)),
+                          ),
+                          _quickPickChip(
+                            'Under 30 min',
+                            _draft.maxDurationMinutes == 30,
+                            () => setState(() => _draft = _draft.copyWith(
+                                  maxDurationMinutes:
+                                      _draft.maxDurationMinutes == 30 ? null : 30,
+                                  clearMaxDuration:
+                                      _draft.maxDurationMinutes == 30,
+                                )),
+                          ),
+                          _quickPickChip(
+                            'Under ₹500',
+                            _draft.maxPrice == 500,
+                            () => setState(() => _draft = _draft.copyWith(
+                                  maxPrice: _draft.maxPrice == 500 ? null : 500,
+                                  clearMaxPrice: _draft.maxPrice == 500,
+                                )),
+                          ),
+                          _quickPickChip(
+                            'Most booked',
+                            _draft.popularOnly,
+                            () => setState(() => _draft = _draft.copyWith(
+                                popularOnly: !_draft.popularOnly)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: HomeDesignTokens.border),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20.w, 12.h, 16.w, 12.h),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () =>
+                        setState(() => _draft = ServiceFilterState.empty),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Clear all',
+                          style: GoogleFonts.inter(
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w600,
+                            color: HomeDesignTokens.textPrimary,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                        if (_draft.activeCount > 0) ...[
+                          SizedBox(height: 2.h),
+                          Text(
+                            '${_draft.activeCount} ${_draft.activeCount == 1 ? 'filter' : 'filters'} applied',
+                            style: GoogleFonts.inter(
+                              fontSize: 11.sp,
+                              color: HomeDesignTokens.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  ElevatedButton(
+                    onPressed: () => Navigator.of(context).pop(_draft),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1F2937),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: EdgeInsets.symmetric(
+                          horizontal: 22.w, vertical: 13.h),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                    ),
+                    child: Text(
+                      'Show $matchingCount ${matchingCount == 1 ? 'service' : 'services'}',
+                      style: GoogleFonts.inter(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildRightPane() {
+    switch (_activePane) {
+      case _ServiceFilterPane.sortBy:
+        const options = [
+          ('popular', 'Popularity'),
+          ('price_low', 'Price: low to high'),
+          ('price_high', 'Price: high to low'),
+          ('duration_short', 'Duration: shortest first'),
+          ('biggest_discount', 'Biggest discount'),
+          ('recommended', 'Rating: high to low'),
+        ];
+        return [
+          _sectionHeader('SORT BY'),
+          for (var i = 0; i < options.length; i++) ...[
+            _radioRow(
+              label: options[i].$2,
+              selected: _draft.sortBy == options[i].$1,
+              onTap: () =>
+                  setState(() => _draft = _draft.copyWith(sortBy: options[i].$1)),
+            ),
+            if (i < options.length - 1)
+              const Divider(height: 1, color: HomeDesignTokens.border),
+          ],
+        ];
+
+      case _ServiceFilterPane.category:
+        return [
+          _sectionHeader('CATEGORY'),
+          _radioRow(
+            label: 'All categories',
+            selected: _draft.category == null,
+            onTap: () => setState(
+                () => _draft = _draft.copyWith(clearCategory: true)),
+          ),
+          for (final cat in widget.categories)
+            _radioRow(
+              label: cat,
+              selected: _draft.category == cat,
+              onTap: () =>
+                  setState(() => _draft = _draft.copyWith(category: cat)),
+            ),
+        ];
+
+      case _ServiceFilterPane.price:
+        const prices = [
+          (null, 'Any price'),
+          (300.0, 'Under ₹300'),
+          (500.0, 'Under ₹500'),
+          (1000.0, 'Under ₹1,000'),
+          (2000.0, 'Under ₹2,000'),
+        ];
+        return [
+          _sectionHeader('MAX PRICE'),
+          for (final (val, label) in prices)
+            _radioRow(
+              label: label,
+              selected: _draft.maxPrice == val,
+              onTap: () => setState(() => _draft = _draft.copyWith(
+                    maxPrice: val,
+                    clearMaxPrice: val == null,
+                  )),
+            ),
+        ];
+
+      case _ServiceFilterPane.duration:
+        const durations = [
+          (null, 'Any duration'),
+          (30, 'Under 30 min'),
+          (45, 'Under 45 min'),
+          (60, 'Under 60 min'),
+        ];
+        return [
+          _sectionHeader('DURATION'),
+          for (final (val, label) in durations)
+            _radioRow(
+              label: label,
+              selected: _draft.maxDurationMinutes == val,
+              onTap: () => setState(() => _draft = _draft.copyWith(
+                    maxDurationMinutes: val,
+                    clearMaxDuration: val == null,
+                  )),
+            ),
+        ];
+
+      case _ServiceFilterPane.offers:
+        return [
+          _sectionHeader('OFFERS'),
+          _radioRow(
+            label: 'All services',
+            selected: !_draft.withOffersOnly,
+            onTap: () => setState(
+                () => _draft = _draft.copyWith(withOffersOnly: false)),
+          ),
+          _radioRow(
+            label: 'Discounted / Flash deals only',
+            selected: _draft.withOffersOnly,
+            onTap: () =>
+                setState(() => _draft = _draft.copyWith(withOffersOnly: true)),
+          ),
+        ];
+
+      case _ServiceFilterPane.popularity:
+        return [
+          _sectionHeader('POPULARITY'),
+          _radioRow(
+            label: 'All services',
+            selected: !_draft.popularOnly,
+            onTap: () =>
+                setState(() => _draft = _draft.copyWith(popularOnly: false)),
+          ),
+          _radioRow(
+            label: 'Most booked / Popular only',
+            selected: _draft.popularOnly,
+            onTap: () =>
+                setState(() => _draft = _draft.copyWith(popularOnly: true)),
+          ),
+        ];
+    }
+  }
+
+  Widget _sectionHeader(String title) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 10.h),
+      child: Text(
+        title,
+        style: GoogleFonts.inter(
+          fontSize: 11.sp,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.7,
+          color: HomeDesignTokens.textHint,
+        ),
+      ),
+    );
+  }
+
+  Widget _radioRow({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 11.h),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 13.sp,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected
+                      ? HomeDesignTokens.textPrimary
+                      : HomeDesignTokens.textSecondary,
+                ),
+              ),
+            ),
+            SizedBox(width: 10.w),
+            Container(
+              width: 19.w,
+              height: 19.w,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected
+                    ? HomeDesignTokens.textPrimary
+                    : Colors.transparent,
+                border: Border.all(
+                  color: selected
+                      ? HomeDesignTokens.textPrimary
+                      : HomeDesignTokens.border,
+                  width: 1.5,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: selected
+                  ? Container(
+                      width: 6.w,
+                      height: 6.w,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _quickPickChip(String label, bool active, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 7.h),
+        decoration: BoxDecoration(
+          color: active ? HomeDesignTokens.accentBlueBg : HomeDesignTokens.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: active
+                ? HomeDesignTokens.accentBlueBorder
+                : HomeDesignTokens.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 12.sp,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+            color: active
+                ? HomeDesignTokens.accentBlue
+                : HomeDesignTokens.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}

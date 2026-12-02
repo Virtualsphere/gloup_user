@@ -36,21 +36,22 @@ class OrderRepositoryImpl implements OrderRepository {
   }
 
   @override
-  Future<Either<Failure, void>> verifyPayment({
+  Future<Either<Failure, PaymentConfirmationData?>> verifyPayment({
     required String razorpayOrderId,
     required String razorpayPaymentId,
     required String razorpaySignature,
   }) async {
-    final disconnected = await leftIfDisconnected<void>(networkInfo);
+    final disconnected =
+        await leftIfDisconnected<PaymentConfirmationData?>(networkInfo);
     if (disconnected != null) return disconnected;
 
     try {
-      await dataSource.verifyPayment(
+      final confirmation = await dataSource.verifyPayment(
         razorpayOrderId: razorpayOrderId,
         razorpayPaymentId: razorpayPaymentId,
         razorpaySignature: razorpaySignature,
       );
-      return const Right(null);
+      return Right(confirmation);
     } on NetworkException catch (e) {
       return Left(NetworkFailure(e.message));
     } on TimeoutException catch (e) {

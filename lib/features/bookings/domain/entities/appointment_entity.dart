@@ -30,8 +30,22 @@ class AppointmentEntity {
   final String latitude;
   final String longitude;
   final double averageRating;
-  final String status; // "upcomming" | "past"
+  final String status; // "upcoming" | "completed" | "cancelled"
   final List<AppointmentItemEntity> items;
+  final int? slotId;
+  final String? storePhone;
+  final String? bookingCode;
+  final String? servicePin;
+  final double gst;
+  final double platformFee;
+  final bool isWallet;
+  final String? paymentId;
+  final double userRating;
+  final double? refundAmount;
+  final String? refundMethod;
+  final String? refundStatus;
+  final String? cancelReason;
+  final bool? refundToWallet;
 
   const AppointmentEntity({
     required this.id,
@@ -53,5 +67,59 @@ class AppointmentEntity {
     required this.averageRating,
     required this.status,
     required this.items,
+    this.slotId,
+    this.storePhone,
+    this.bookingCode,
+    this.servicePin,
+    this.gst = 0,
+    this.platformFee = 3,
+    this.isWallet = false,
+    this.paymentId,
+    this.userRating = 0,
+    this.refundAmount,
+    this.refundMethod,
+    this.refundStatus,
+    this.cancelReason,
+    this.refundToWallet,
   });
+
+  String get effectiveBookingCode =>
+      (bookingCode != null && bookingCode!.isNotEmpty)
+          ? bookingCode!
+          : 'GLU-$id';
+
+  String get effectiveServicePin {
+    if (servicePin != null && servicePin!.trim().length == 4) {
+      return servicePin!.trim();
+    }
+    return (((id * 7919 + storeId * 104729) % 9000) + 1000).toString();
+  }
+
+  double get payableAmount => discountedAmount > 0 ? discountedAmount : totalAmount;
+
+  int get totalDurationMinutes {
+    var total = 0;
+    for (final item in items) {
+      final raw = item.serviceDuration.toLowerCase().trim();
+      if (raw.isEmpty) continue;
+      final hrMatch = RegExp(r'(\d+)\s*(h|hr|hrs|hour|hours)').firstMatch(raw);
+      final minMatch = RegExp(r'(\d+)\s*(m|min|mins|minute|minutes)').firstMatch(raw);
+      if (hrMatch != null || minMatch != null) {
+        total += (int.tryParse(hrMatch?.group(1) ?? '0') ?? 0) * 60;
+        total += int.tryParse(minMatch?.group(1) ?? '0') ?? 0;
+      } else {
+        total += int.tryParse(RegExp(r'\d+').firstMatch(raw)?.group(0) ?? '0') ?? 0;
+      }
+    }
+    return total;
+  }
+
+  String get shortAddress {
+    final parts = [addressLine1, district, city]
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .toList();
+    return parts.join(', ');
+  }
 }

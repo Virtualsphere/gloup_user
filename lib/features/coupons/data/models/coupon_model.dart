@@ -6,14 +6,19 @@ class CouponModel extends CouponEntity {
     required super.code,
     required super.discountAmount,
     super.discountType,
+    super.description,
+    super.expiryDate,
   });
 
   factory CouponModel.fromJson(Map<String, dynamic> json) {
+    final rawExpiry = json['expiryDate'] as String?;
     return CouponModel(
       id: json['id'] as int? ?? 0,
       code: json['code'] as String? ?? '',
-      discountAmount: json['discountValue'] as int? ?? 0,
+      discountAmount: (json['discountValue'] as num?)?.toInt() ?? 0,
       discountType: json['discountType'] as String? ?? 'flat',
+      description: json['description'] as String?,
+      expiryDate: rawExpiry != null ? DateTime.tryParse(rawExpiry) : null,
     );
   }
 

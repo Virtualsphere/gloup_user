@@ -27,6 +27,7 @@ abstract class SearchRemoteDataSource {
     String? gender,
     int? limit,
     int? page,
+    Map<String, dynamic>? filters,
   });
 
   /// Get clustered map markers based on map bounds and zoom level
@@ -74,6 +75,7 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
     String? gender,
     int? limit,
     int? page,
+    Map<String, dynamic>? filters,
   }) async {
     // Delegate to shared salon data source
     return await salonDataSource.getSalons(
@@ -84,6 +86,7 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
       gender: gender,
       limit: limit,
       page: page,
+      filters: filters,
     );
   }
 

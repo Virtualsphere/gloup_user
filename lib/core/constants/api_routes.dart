@@ -55,6 +55,9 @@ class ApiRoutes {
       '$baseUrl/user/app/v2/services/top-categories';
   static const String getStoresByCategory =
       '$baseUrl/user/app/v2/stores/by-category';
+  static const String searchServices = '$baseUrl/user/app/v2/services/search';
+  static const String getWelcomeOffer =
+      '$baseUrl/user/app/v2/home/welcome-offer';
 
   // Favorites Endpoints
   static const String toggleFavorite = '$baseUrl/user/app/v2/favourites';
@@ -66,6 +69,7 @@ class ApiRoutes {
   // Slot Booking Endpoints
   static const String getSlotStatus = '$baseUrl/user/app/v2/getslotstatus';
   static const String storeHolidays = '$baseUrl/user/app/v2/store/holidays';
+  static const String getSlotSummary = '$baseUrl/user/app/v2/store/slot-summary';
 
   // Guest Endpoints
   static const String getAllGuests = '$baseUrl/user/app/v2/guest/all';
@@ -78,6 +82,8 @@ class ApiRoutes {
   // Appointments
   static const String getAllAppointments =
       '$baseUrl/user/app/getallapointments';
+  static const String updateBooking = '$baseUrl/user/app/updatebooking';
+  static const String initiateRefund = '$baseUrl/user/app/initiaterefund';
 
   // Order
   static const String createOrder = '$baseUrl/user/app/v2/createorder';
@@ -127,6 +133,7 @@ class ApiRoutes {
     'getTopSalons': getTopSalons,
     'getTopCategories': getTopCategories,
     'getStoresByCategory': getStoresByCategory,
+    'getWelcomeOffer': getWelcomeOffer,
     // Favorites
     'toggleFavorite': toggleFavorite,
     'getFavorites': getFavorites,
@@ -147,6 +154,8 @@ class ApiRoutes {
     'deleteProfile': deleteProfile,
     // Appointments & coupons
     'getAllAppointments': getAllAppointments,
+    'updateBooking': updateBooking,
+    'initiateRefund': initiateRefund,
     'getActiveCoupons': getActiveCoupons,
     'validateCoupon': validateCoupon,
     'addReview': addReview,
@@ -191,9 +200,11 @@ class ApiRoutes {
     '/user/app/v2/salons/top',
     '/user/app/v2/services/top-categories',
     '/user/app/v2/stores/by-category',
+    '/user/app/v2/services/search',
     '/user/app/v2/store/details',
     '/user/app/v2/getslotstatus',
     '/user/app/v2/store/holidays',
+    '/user/app/v2/store/slot-summary',
     '/user/app/v2/salons/map-markers-clustered',
     '/user/app/v2/get/activecoupons',
     '/user/app/validatecoupon',

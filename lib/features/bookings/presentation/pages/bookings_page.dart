@@ -1,24 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:tressy/core/constants/api_routes.dart';
-import 'package:tressy/core/utils/image_url_resolver.dart';
-import 'package:tressy/shared/widgets/salon_network_image.dart';
+import 'package:go_router/go_router.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/di/injection_container.dart';
+import 'package:tressy/core/providers/location_provider.dart';
+import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/services/review_service.dart';
 import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:tressy/features/bookings/domain/entities/appointment_entity.dart';
 import 'package:tressy/features/bookings/presentation/bloc/appointments_bloc.dart';
 import 'package:tressy/features/bookings/presentation/bloc/appointments_event.dart';
 import 'package:tressy/features/bookings/presentation/bloc/appointments_state.dart';
+import 'package:tressy/features/bookings/presentation/pages/booking_details_page.dart';
+import 'package:tressy/features/bookings/presentation/pages/reschedule_booking_page.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
+import 'package:tressy/features/bookings/presentation/widgets/bookings_shimmer.dart';
+import 'package:tressy/features/bookings/presentation/widgets/cancelled_booking_card.dart';
+import 'package:tressy/features/bookings/presentation/widgets/past_booking_card.dart';
+import 'package:tressy/features/bookings/presentation/widgets/upcoming_booking_card.dart';
 import 'package:tressy/features/profile/presentation/model/review_data.dart';
 import 'package:tressy/features/widgets/add_rating_dialogue.dart';
-import 'package:tressy/shared/extensions/context_extensions.dart';
-import 'package:tressy/features/bookings/presentation/widgets/bookings_shimmer.dart';
+import 'package:tressy/shared/widgets/custom_toast.dart';
 import 'package:tressy/shared/widgets/login_required_widget.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// "22 My bookings — Upcoming", "22b My bookings — Past", and
+/// "22c My bookings — Cancelled" matching Figma section 08 (`node-id=152-2`).
 class BookingsPage extends StatefulWidget {
   const BookingsPage({super.key});
 
@@ -31,18 +38,21 @@ class _BookingsPageState extends State<BookingsPage>
   late TabController _tabController;
   late AppointmentsBloc _appointmentsBloc;
 
-  /// Store IDs that still need a review (from pending-reviews API).
   final Set<int> _pendingReviewStoreIds = {};
-
-  /// Store IDs reviewed in this session (hides the button immediately).
   final Set<int> _reviewedStoreIds = {};
-
+  final Map<int, double> _localRatings = {};
   bool _pendingReviewsLoaded = false;
+
+  PageController? _upcomingPageController;
+  int _upcomingPageIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
     _appointmentsBloc = sl<AppointmentsBloc>();
     final isAuthenticated = LocalStorageService.accessToken != null &&
         LocalStorageService.accessToken!.isNotEmpty;
@@ -63,28 +73,33 @@ class _BookingsPageState extends State<BookingsPage>
     });
   }
 
-  bool _canRateBooking(AppointmentEntity appointment, String tabStatus) {
-    if (tabStatus != 'completed') return false;
-    if (_reviewedStoreIds.contains(appointment.storeId)) return false;
+  bool _canRateBooking(AppointmentEntity appointment) {
+    if (_reviewedStoreIds.contains(appointment.storeId) ||
+        (_localRatings[appointment.storeId] ?? appointment.userRating) > 0) {
+      return false;
+    }
     if (_pendingReviewsLoaded) {
       return _pendingReviewStoreIds.contains(appointment.storeId);
     }
-    // While pending list loads, show for completed bookings.
-    return appointment.appointmentStatus.toLowerCase() == 'completed' ||
-        tabStatus == 'completed';
+    return true;
   }
 
-  Future<void> _openRateReviewDialog(AppointmentEntity appointment) async {
+  Future<void> _openRateReviewDialog(
+    AppointmentEntity appointment, {
+    int initialRating = 0,
+  }) async {
+    int submittedRating = initialRating;
     final submitted = await AddRatingDialogue().showAddReviewDialogue(
       context: context,
       reviewData: ReviewData(
         storeId: appointment.storeId,
         storeName: appointment.salonName,
-        rating: 0,
+        rating: initialRating,
         reviewDescription: '',
       ),
       isEditReview: false,
       onSubmit: (rating, description) async {
+        submittedRating = rating.round();
         return ReviewService.submitReview(
           storeId: appointment.storeId,
           rating: rating,
@@ -98,60 +113,87 @@ class _BookingsPageState extends State<BookingsPage>
       setState(() {
         _reviewedStoreIds.add(appointment.storeId);
         _pendingReviewStoreIds.remove(appointment.storeId);
+        _localRatings[appointment.storeId] =
+            submittedRating > 0 ? submittedRating.toDouble() : 5.0;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Thanks for your review!')),
-      );
+      CustomToast.showSuccess(context, 'Thanks for your review!');
     } else if (submitted == false) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not submit review. Please try again.'),
-        ),
+      CustomToast.showError(
+        context,
+        'Could not submit review. Please try again.',
       );
     }
+  }
+
+  Future<void> _openMapsDirections(AppointmentEntity appointment) async {
+    final lat = double.tryParse(appointment.latitude);
+    final lng = double.tryParse(appointment.longitude);
+    final hasCoords = lat != null && lng != null && lat != 0 && lng != 0;
+    final uri = hasCoords
+        ? Uri.parse(
+            'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
+          )
+        : Uri.parse(
+            'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('${appointment.salonName} ${appointment.shortAddress}'.trim())}',
+          );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _callSalon(AppointmentEntity appointment) async {
+    final phone = appointment.storePhone?.trim() ?? '';
+    if (phone.isEmpty) {
+      CustomToast.showInfo(context, 'Salon phone number is not available');
+      return;
+    }
+    await launchUrl(Uri(scheme: 'tel', path: phone));
+  }
+
+  void _openDetails(AppointmentEntity appointment) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BookingDetailsPage(
+          appointment: appointment,
+          onChanged: () =>
+              _appointmentsBloc.add(const LoadAppointmentsEvent()),
+        ),
+      ),
+    );
+  }
+
+  void _openReschedule(AppointmentEntity appointment) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RescheduleBookingPage(appointment: appointment),
+      ),
+    );
+  }
+
+  void _bookAgain(AppointmentEntity appointment) {
+    GoRouter.of(context).push(
+      RouteNames.salonDetails,
+      extra: {
+        'salonId': appointment.storeId.toString(),
+        'salonName': appointment.salonName,
+      },
+    );
+  }
+
+  PageController _ensureUpcomingController(int itemCount) {
+    final targetFraction = itemCount > 1 ? 0.90 : 1.0;
+    if (_upcomingPageController == null ||
+        _upcomingPageController!.viewportFraction != targetFraction) {
+      _upcomingPageController?.dispose();
+      _upcomingPageController = PageController(viewportFraction: targetFraction);
+      _upcomingPageIndex = 0;
+    }
+    return _upcomingPageController!;
   }
 
   @override
   void dispose() {
+    _upcomingPageController?.dispose();
     _tabController.dispose();
     super.dispose();
-  }
-
-  String _formatDate(String date) {
-    // "2026-03-07T00:00:00.000Z" or "2026-03-07" → "07-03-2026"
-    try {
-      final datePart = date.split('T').first;
-      final parts = datePart.split('-');
-      if (parts.length == 3) {
-        return '${parts[2]}-${parts[1]}-${parts[0]}';
-      }
-    } catch (_) {}
-    return date;
-  }
-
-  String _formatTime(String time) {
-    // "15:30:00" → "3:30 PM"
-    try {
-      final parts = time.split(':');
-      int hour = int.parse(parts[0]);
-      final int minute = int.parse(parts[1]);
-      final String period = hour >= 12 ? 'PM' : 'AM';
-      hour = hour % 12;
-      if (hour == 0) hour = 12;
-      return '$hour:${minute.toString().padLeft(2, '0')} $period';
-    } catch (_) {
-      return time;
-    }
-  }
-
-  Future<void> _openMapsDirections(
-      String lat, String lng, String salonName) async {
-    final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&destination_place_id=$salonName&travelmode=driving',
-    );
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
   }
 
   @override
@@ -172,125 +214,238 @@ class _BookingsPageState extends State<BookingsPage>
   }
 
   Widget _buildContent(BuildContext context) {
-    final isDarkMode = context.theme.brightness == Brightness.dark;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final bgColor =
+        isDarkMode ? AppColors.backgroundDark : const Color(0xFFF4F5F7);
+    final headerBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
+    final borderColor =
+        isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB);
+    final titleColor =
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+    final mutedColor =
+        isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
     return Scaffold(
-      backgroundColor:
-          isDarkMode ? AppColors.backgroundDark : AppColors.background,
-      appBar: AppBar(
-        backgroundColor:
-            isDarkMode ? AppColors.backgroundDark : AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        toolbarHeight: AppSizes.appBarHeight,
-        shape: Border(
-          bottom: BorderSide(
-            color: isDarkMode ? AppColors.borderDark : AppColors.border,
-            width: AppSizes.borderWidthThin,
-          ),
-        ),
-        title: Text(
-          'My Bookings',
-          style: context.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+      backgroundColor: bgColor,
+      body: BlocBuilder<AppointmentsBloc, AppointmentsState>(
+        builder: (context, state) {
+          final upcomingCount = state.upcoming.length;
+          return Column(
+            children: [
+              // Sticky white header + underline TabBar
+              Container(
+                color: headerBg,
+                child: SafeArea(
+                  bottom: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                        child: Text(
+                          'My bookings',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: titleColor,
+                          ),
+                        ),
+                      ),
+                      TabBar(
+                        controller: _tabController,
+                        isScrollable: false,
+                        indicatorColor: titleColor,
+                        indicatorWeight: 2.2,
+                        indicatorSize: TabBarIndicatorSize.label,
+                        dividerColor: borderColor,
+                        labelColor: titleColor,
+                        unselectedLabelColor: mutedColor,
+                        labelStyle: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        unselectedLabelStyle: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        tabs: [
+                          Tab(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text('Upcoming'),
+                                if (upcomingCount > 0 &&
+                                    _tabController.index == 0) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: titleColor,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '$upcomingCount',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDarkMode
+                                            ? Colors.black
+                                            : Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const Tab(text: 'Past'),
+                          const Tab(text: 'Cancelled'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              Expanded(
+                child: state.isLoading
+                    ? BookingsShimmer.bookingListShimmer(context)
+                    : state.errorMessage != null
+                        ? _ErrorRetryView(
+                            message: state.errorMessage!,
+                            mutedColor: mutedColor,
+                            onRetry: () {
+                              _appointmentsBloc
+                                  .add(const LoadAppointmentsEvent());
+                              _loadPendingReviews();
+                            },
+                          )
+                        : TabBarView(
+                            controller: _tabController,
+                            children: [
+                              _buildUpcomingTab(
+                                state.upcoming,
+                                isDarkMode,
+                                titleColor,
+                                mutedColor,
+                              ),
+                              _buildPastTab(
+                                state.completed,
+                                titleColor,
+                                mutedColor,
+                              ),
+                              _buildCancelledTab(
+                                state.cancelled,
+                                isDarkMode,
+                                borderColor,
+                                mutedColor,
+                              ),
+                            ],
+                          ),
+              ),
+            ],
+          );
+        },
       ),
-      body: Column(
+    );
+  }
+
+  Widget _buildUpcomingTab(
+    List<AppointmentEntity> upcoming,
+    bool isDarkMode,
+    Color titleColor,
+    Color mutedColor,
+  ) {
+    if (upcoming.isEmpty) {
+      return _EmptyBookingsView(
+        label: 'No upcoming bookings',
+        subtitle: 'Book a salon visit and track it live here.',
+        mutedColor: mutedColor,
+        onExplore: () => GoRouter.of(context).go(RouteNames.home),
+      );
+    }
+
+    final locationProvider = context.read<LocationProvider>();
+    final controller = _ensureUpcomingController(upcoming.length);
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        _appointmentsBloc.add(const LoadAppointmentsEvent());
+      },
+      child: ListView(
+        padding: const EdgeInsets.only(top: 14, bottom: 24),
         children: [
-          // Tab Bar
-          Container(
-            margin: EdgeInsets.symmetric(
-              horizontal: AppSizes.paddingL,
-              vertical: AppSizes.paddingM,
-            ),
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: isDarkMode
-                  ? AppColors.surfaceDark.withValues(alpha: 0.5)
-                  : AppColors.surface.withValues(alpha: 0.8),
-              borderRadius: BorderRadius.circular(AppSizes.radiusM),
-              border: Border.all(
-                color: AppColors.border,
-                width: 1,
-              ),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              labelColor: context.onPrimaryFill,
-              unselectedLabelColor: context.mutedOnSurface,
-              indicator: BoxDecoration(
-                color: context.primaryFill,
-                borderRadius: BorderRadius.circular(AppSizes.radiusS),
-              ),
-              indicatorSize: TabBarIndicatorSize.tab,
-              dividerColor: Colors.transparent,
-              labelStyle: context.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-              ),
-              unselectedLabelStyle: context.textTheme.bodyMedium?.copyWith(
-                fontSize: 14,
-              ),
-              tabs: const [
-                Tab(text: 'Upcoming'),
-                Tab(text: 'Completed'),
-                Tab(text: 'Cancelled'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Text(
+                  '${upcoming.length} upcoming',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: mutedColor,
+                  ),
+                ),
+                const Spacer(),
+                if (upcoming.length > 1)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(
+                      upcoming.length,
+                      (index) {
+                        final active = index == _upcomingPageIndex;
+                        return Container(
+                          width: active ? 16 : 6,
+                          height: 6,
+                          margin: const EdgeInsets.only(left: 4),
+                          decoration: BoxDecoration(
+                            color: active
+                                ? titleColor
+                                : (isDarkMode
+                                    ? AppColors.borderDark
+                                    : const Color(0xFFD1D5DB)),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
               ],
             ),
           ),
-
-          // Bookings List
-          Expanded(
-            child: BlocBuilder<AppointmentsBloc, AppointmentsState>(
-              builder: (context, state) {
-                if (state.isLoading) {
-                  return BookingsShimmer.bookingListShimmer(context);
-                }
-                if (state.errorMessage != null) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.error_outline,
-                          size: 64,
-                          color: isDarkMode
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondary,
-                        ),
-                        SizedBox(height: AppSizes.spaceM),
-                        Text(
-                          state.errorMessage!,
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: isDarkMode
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        SizedBox(height: AppSizes.spaceL),
-                        ElevatedButton(
-                          onPressed: () {
-                            _appointmentsBloc
-                                .add(const LoadAppointmentsEvent());
-                            _loadPendingReviews();
-                          },
-                          child: const Text('Retry'),
-                        ),
-                      ],
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 510,
+            child: PageView.builder(
+              controller: controller,
+              padEnds: upcoming.length == 1,
+              itemCount: upcoming.length,
+              onPageChanged: (idx) {
+                setState(() => _upcomingPageIndex = idx);
+              },
+              itemBuilder: (context, index) {
+                final appointment = upcoming[index];
+                final rightMargin =
+                    index == upcoming.length - 1 ? 16.0 : 10.0;
+                final leftMargin = index == 0 ? 16.0 : 2.0;
+                return Padding(
+                  padding: EdgeInsets.only(left: leftMargin, right: rightMargin),
+                  child: SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    child: UpcomingBookingCard(
+                      appointment: appointment,
+                      userLat: locationProvider.latitude,
+                      userLng: locationProvider.longitude,
+                      onGetDirections: () => _openMapsDirections(appointment),
+                      onCallSalon: () => _callSalon(appointment),
+                      onReschedule: () => _openReschedule(appointment),
+                      onViewDetails: () => _openDetails(appointment),
                     ),
-                  );
-                }
-
-                return TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildList(state.upcoming, 'upcoming', isDarkMode),
-                    _buildList(state.completed, 'completed', isDarkMode),
-                    _buildList(state.cancelled, 'cancelled', isDarkMode),
-                  ],
+                  ),
                 );
               },
             ),
@@ -300,511 +455,211 @@ class _BookingsPageState extends State<BookingsPage>
     );
   }
 
-  Widget _buildList(
-      List<AppointmentEntity> appointments, String tabStatus, bool isDarkMode) {
-    final label = tabStatus;
-    if (appointments.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.calendar_today_outlined,
-              size: 80,
-              color: isDarkMode
-                  ? AppColors.textSecondaryDark.withValues(alpha: 0.3)
-                  : AppColors.textSecondary.withValues(alpha: 0.3),
-            ),
-            SizedBox(height: AppSizes.spaceL),
-            Text(
-              'No $label bookings',
-              style: context.textTheme.titleMedium?.copyWith(
-                color: isDarkMode
-                    ? AppColors.textSecondaryDark
-                    : AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
+  Widget _buildPastTab(
+    List<AppointmentEntity> completed,
+    Color titleColor,
+    Color mutedColor,
+  ) {
+    if (completed.isEmpty) {
+      return _EmptyBookingsView(
+        label: 'No past bookings yet',
+        subtitle: 'Your completed salon visits will appear here.',
+        mutedColor: mutedColor,
       );
     }
 
-    return ListView.builder(
-      padding: EdgeInsets.all(AppSizes.paddingL),
-      itemCount: appointments.length,
-      itemBuilder: (context, index) =>
-          _buildBookingCard(appointments[index], tabStatus, isDarkMode),
+    // Group chronologically by month-year header cleanly
+    final grouped = <String, List<AppointmentEntity>>{};
+    for (final a in completed) {
+      final header = BookingFormatters.monthYearUpper(a.bookingDate);
+      grouped.putIfAbsent(header, () => []).add(a);
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        _appointmentsBloc.add(const LoadAppointmentsEvent());
+        await _loadPendingReviews();
+      },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: grouped.entries.expand((entry) {
+          return [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10, top: 4),
+              child: Text(
+                entry.key,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.7,
+                  color: mutedColor,
+                ),
+              ),
+            ),
+            ...entry.value.map(
+              (appointment) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: PastBookingCard(
+                  appointment: appointment,
+                  overrideUserRating: _localRatings[appointment.storeId],
+                  canRate: _canRateBooking(appointment),
+                  onRate: (stars) => _openRateReviewDialog(
+                    appointment,
+                    initialRating: stars,
+                  ),
+                  onBookAgain: () => _bookAgain(appointment),
+                  onTapCard: () => _openDetails(appointment),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ];
+        }).toList(),
+      ),
     );
   }
 
-  Widget _buildBookingCard(
-      AppointmentEntity appointment, String tabStatus, bool isDarkMode) {
-    final Color statusColor;
-    final Color statusBgColor;
-    final String statusText;
-
-    switch (tabStatus) {
-      case 'upcoming':
-        statusColor = AppColors.white;
-        statusBgColor = AppColors.warning;
-        statusText = 'Upcoming';
-        break;
-      case 'completed':
-        statusColor = AppColors.white;
-        statusBgColor = AppColors.success;
-        statusText = 'Completed';
-        break;
-      case 'cancelled':
-        statusColor = AppColors.white;
-        statusBgColor = AppColors.error;
-        statusText = 'Cancelled';
-        break;
-      default:
-        statusColor = AppColors.white;
-        statusBgColor = AppColors.textSecondary;
-        statusText = 'Past';
+  Widget _buildCancelledTab(
+    List<AppointmentEntity> cancelled,
+    bool isDarkMode,
+    Color borderColor,
+    Color mutedColor,
+  ) {
+    if (cancelled.isEmpty) {
+      return _EmptyBookingsView(
+        label: 'No cancelled bookings',
+        subtitle: 'Cancelled bookings and refund updates appear here.',
+        mutedColor: mutedColor,
+      );
     }
 
-    final imageUrl = appointment.images.isNotEmpty
-        ? ImageUrlResolver.resolveStoreImage(
-            path: appointment.images.first,
-            storeId: appointment.storeId.toString(),
-            imageBaseUrl: ApiRoutes.imageBaseUrl,
-          )
-        : null;
-    final hasImage = imageUrl != null &&
-        imageUrl.isNotEmpty &&
-        ImageUrlResolver.isAbsoluteUrl(imageUrl);
+    final policyBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
 
-    final address = [appointment.addressLine1, appointment.city]
-        .where((s) => s.isNotEmpty)
-        .join(', ');
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: isDarkMode ? AppColors.surfaceDark : AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDarkMode
-              ? AppColors.borderDark.withValues(alpha: 0.6)
-              : AppColors.borderColor,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.black.withValues(alpha: isDarkMode ? 0.18 : 0.07),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+    return RefreshIndicator(
+      onRefresh: () async {
+        _appointmentsBloc.add(const LoadAppointmentsEvent());
+      },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          ...cancelled.map(
+            (appointment) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: CancelledBookingCard(
+                appointment: appointment,
+                onViewDetails: () => _openDetails(appointment),
+                onBookAgain: () => _bookAgain(appointment),
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: policyBg,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: borderColor),
+            ),
+            child: Text(
+              'Salon cancelled on you? You get a full refund and ₹100 GloUp credit as an apology.',
+              style: TextStyle(fontSize: 12, height: 1.4, color: mutedColor),
+            ),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+    );
+  }
+}
+
+class _EmptyBookingsView extends StatelessWidget {
+  final String label;
+  final String subtitle;
+  final Color mutedColor;
+  final VoidCallback? onExplore;
+
+  const _EmptyBookingsView({
+    required this.label,
+    required this.subtitle,
+    required this.mutedColor,
+    this.onExplore,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // ── Banner image with gradient overlay ──
-            Stack(
-              children: [
-                SizedBox(
-                  height: 130,
-                  width: double.infinity,
-                  child: hasImage
-                      ? SalonNetworkImage(
-                          imageUrl: imageUrl,
-                          height: 130,
-                          logTag: 'BookingsPage',
-                        )
-                      : _bannerPlaceholder(isDarkMode),
-                ),
-                // Gradient overlay
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.65),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                // Salon name + address on image
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  bottom: 12,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        appointment.salonName,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          shadows: [
-                            Shadow(
-                              color: Colors.black54,
-                              blurRadius: 4,
-                            ),
-                          ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (address.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            const Icon(Icons.location_on,
-                                size: 12, color: Colors.white70),
-                            const SizedBox(width: 3),
-                            Expanded(
-                              child: Text(
-                                address,
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 11,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                // Status badge top-right
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: statusBgColor,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: statusColor,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          statusText,
-                          style: TextStyle(
-                            color: statusColor,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                // Rating badge top-left
-                Positioned(
-                  top: 10,
-                  left: 10,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.star_rounded,
-                            size: 13, color: Color(0xFFFFD600)),
-                        const SizedBox(width: 3),
-                        Text(
-                          appointment.averageRating.toStringAsFixed(1),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            Icon(
+              Icons.calendar_today_outlined,
+              size: 56,
+              color: mutedColor.withValues(alpha: 0.45),
             ),
-
-            // ── Booking info ──
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Booking ID row
-                  Row(
-                    children: [
-                      Icon(Icons.receipt_long_outlined,
-                          size: 14,
-                          color: isDarkMode
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondary),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Booking #${appointment.id}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: isDarkMode
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondary,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                    ],
+            const SizedBox(height: 14),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: mutedColor),
+            ),
+            if (onExplore != null) ...[
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: onExplore,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1B1E23),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(height: 10),
-
-                  // Date & Time pills
-                  Row(
-                    children: [
-                      _infoPill(
-                        icon: Icons.calendar_today_outlined,
-                        label: _formatDate(appointment.bookingDate),
-                        isDarkMode: isDarkMode,
-                      ),
-                      const SizedBox(width: 8),
-                      _infoPill(
-                        icon: Icons.access_time_rounded,
-                        label:
-                            '${_formatTime(appointment.slotFrom)} – ${_formatTime(appointment.slotTo)}',
-                        isDarkMode: isDarkMode,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Services header
-                  Text(
-                    'Services',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: isDarkMode
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondary,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Service rows
-                  ...appointment.items.map((item) => Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 5,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                color: isDarkMode
-                                    ? AppColors.primaryDark
-                                    : AppColors.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                item.serviceName,
-                                style: context.textTheme.bodySmall?.copyWith(
-                                  color: isDarkMode
-                                      ? AppColors.textPrimaryDark
-                                      : AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '₹${item.amount.toInt()}',
-                              style: context.textTheme.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: isDarkMode
-                                    ? AppColors.textPrimaryDark
-                                    : AppColors.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )),
-
-                  const SizedBox(height: 10),
-
-                  // Divider + Total
-                  Divider(
-                      color: isDarkMode
-                          ? AppColors.dividerDark
-                          : AppColors.divider,
-                      height: 1),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Total Paid',
-                        style: context.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: isDarkMode
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                      Text(
-                        '₹${appointment.discountedAmount.toInt()}',
-                        style: context.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isDarkMode
-                              ? AppColors.primaryDark
-                              : AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                ],
+                ),
+                child: const Text('Explore salons'),
               ),
-            ),
-
-            // ── Actions ──
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-              child: Column(
-                children: [
-                  if (_canRateBooking(appointment, tabStatus)) ...[
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _openRateReviewDialog(appointment),
-                        icon: const Icon(Icons.star_outline_rounded, size: 18),
-                        label: const Text('Rate & Review'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isDarkMode
-                              ? AppColors.primaryDark
-                              : AppColors.primary,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          textStyle: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _openMapsDirections(
-                        appointment.latitude,
-                        appointment.longitude,
-                        appointment.salonName,
-                      ),
-                      icon: const Icon(Icons.directions_outlined, size: 18),
-                      label: const Text('Get Directions'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: context.primaryFill,
-                        foregroundColor: context.onPrimaryFill,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        textStyle: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ],
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _infoPill({
-    required IconData icon,
-    required String label,
-    required bool isDarkMode,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: isDarkMode
-            ? AppColors.primaryDark.withValues(alpha: 0.08)
-            : AppColors.primary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isDarkMode
-              ? AppColors.borderDark.withValues(alpha: 0.5)
-              : AppColors.borderColor,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 13,
-            color: context.onSurfaceEmphasis,
-          ),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: isDarkMode
-                  ? AppColors.textPrimaryDark
-                  : AppColors.textPrimary,
+class _ErrorRetryView extends StatelessWidget {
+  final String message;
+  final Color mutedColor;
+  final VoidCallback onRetry;
+
+  const _ErrorRetryView({
+    required this.message,
+    required this.mutedColor,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, size: 52, color: mutedColor),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13.5, color: mutedColor),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _bannerPlaceholder(bool isDarkMode) {
-    return Container(
-      color: isDarkMode
-          ? AppColors.primaryDark.withValues(alpha: 0.08)
-          : AppColors.primary.withValues(alpha: 0.06),
-      child: Center(
-        child: Icon(
-          Icons.storefront_outlined,
-          size: 48,
-          color: isDarkMode
-              ? AppColors.primaryDark.withValues(alpha: 0.3)
-              : AppColors.primary.withValues(alpha: 0.25),
+            const SizedBox(height: 14),
+            ElevatedButton(
+              onPressed: onRetry,
+              child: const Text('Retry'),
+            ),
+          ],
         ),
       ),
     );

@@ -1,0 +1,237 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
+import 'package:tressy/features/home/domain/entities/filter_state.dart';
+
+/// "N salons around you" plus the Filters / Sort / quick-pick chips.
+class SalonListHeader extends StatelessWidget {
+  /// Total matches from `pagination.totalRecords`; null hides the count.
+  final int? totalRecords;
+  final FilterState filters;
+  final ValueChanged<FilterState> onChanged;
+
+  /// Opens the full Filters sheet. The chip is hidden until this is provided.
+  final VoidCallback? onFiltersTap;
+  final VoidCallback onSortTap;
+
+  /// Hide the "N salons" heading when the page shows the count elsewhere.
+  final bool showHeading;
+
+  /// Offers quick pick; Figma's Home shows only Filters, Sort, Nearest and
+  /// Rating, so it is off by default.
+  final bool showOffersChip;
+
+  const SalonListHeader({
+    super.key,
+    required this.totalRecords,
+    required this.filters,
+    required this.onChanged,
+    required this.onSortTap,
+    this.onFiltersTap,
+    this.showHeading = true,
+    this.showOffersChip = false,
+  });
+
+  static const double ratingQuickPick = 4.0;
+
+  static String countLabel(int total) =>
+      total == 1 ? '1 salon around you' : '$total salons around you';
+
+  /// Relevance already orders by distance, so Nearest reads as selected by
+  /// default (Figma) and only a different sort deselects it.
+  bool get _nearest =>
+      filters.sort == SalonSort.relevance || filters.sort == SalonSort.distance;
+  bool get _topRated => filters.minRating == ratingQuickPick;
+
+  String get _sortLabel {
+    switch (filters.sort) {
+      case SalonSort.relevance:
+        return 'Sort';
+      case SalonSort.distance:
+        return 'Sort: Nearest';
+      case SalonSort.rating:
+        return 'Sort: Rating';
+      case SalonSort.priceLowToHigh:
+        return 'Sort: Price ↑';
+      case SalonSort.priceHighToLow:
+        return 'Sort: Price ↓';
+      case SalonSort.earliestSlot:
+        return 'Sort: Earliest';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showHeading) ...[
+          SizedBox(height: 28.h),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: HomeDesignTokens.screenGutter.w,
+            ),
+            child: Text(
+              totalRecords == null
+                  ? 'Salons around you'
+                  : countLabel(totalRecords!),
+              key: const Key('salon_count'),
+              style: GoogleFonts.inter(
+                fontSize: 18.sp,
+                height: 24 / 18,
+                letterSpacing: -0.2,
+                fontWeight: FontWeight.w700,
+                color: HomeDesignTokens.textPrimary,
+              ),
+            ),
+          ),
+          SizedBox(height: 12.h),
+        ],
+        SizedBox(
+          height: 34.h,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(
+              horizontal: HomeDesignTokens.screenGutter.w,
+            ),
+            child: Row(children: [
+              if (onFiltersTap != null)
+                _Chip(
+                  key: const Key('chip_filters'),
+                  label: 'Filters',
+                  badgeCount: filters.activeCount > 0 ? filters.activeCount : null,
+                  icon: Icons.tune_rounded,
+                  selected: false,
+                  onTap: onFiltersTap!,
+                ),
+              _Chip(
+                key: const Key('chip_sort'),
+                label: _sortLabel,
+                trailingIcon: Icons.keyboard_arrow_down_rounded,
+                selected: !_nearest,
+                onTap: onSortTap,
+              ),
+              _Chip(
+                key: const Key('chip_nearest'),
+                label: 'Nearest',
+                selected: _nearest,
+                onTap: () => onChanged(filters.copyWith(
+                  sort: SalonSort.distance,
+                )),
+              ),
+              _Chip(
+                key: const Key('chip_rating'),
+                label: 'Rating 4.0+',
+                selected: _topRated,
+                onTap: () => onChanged(
+                  _topRated
+                      ? filters.copyWith(clearMinRating: true)
+                      : filters.copyWith(minRating: ratingQuickPick),
+                ),
+              ),
+              if (showOffersChip)
+                _Chip(
+                  key: const Key('chip_offers'),
+                  label: 'Offers',
+                  selected: filters.hasOffers,
+                  onTap: () => onChanged(
+                    filters.copyWith(hasOffers: !filters.hasOffers),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String label;
+  final int? badgeCount;
+  final IconData? icon;
+  final IconData? trailingIcon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _Chip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.badgeCount,
+    this.icon,
+    this.trailingIcon,
+  });
+
+  // Figma 3-2 / 5-2 chips: 34 high, radius 10, 1px border, Inter 13 / 600.
+  static const _selectedFill = Color(0xFFE8F3FC);
+  static const _selectedBorder = Color(0xFFA9D2F3);
+  static const _selectedText = Color(0xFF2E6FA6);
+  static const _border = Color(0xFFE4E7EB);
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? _selectedText : HomeDesignTokens.textPrimary;
+    return Padding(
+      padding: EdgeInsets.only(right: 8.w),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 34.h,
+          padding: EdgeInsets.symmetric(horizontal: 12.w),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? _selectedFill : HomeDesignTokens.surface,
+            borderRadius: BorderRadius.circular(10.r),
+            border: Border.all(color: selected ? _selectedBorder : _border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 15.w, color: fg),
+                SizedBox(width: 6.w),
+              ],
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 13.sp,
+                  height: 1,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+              if (badgeCount != null) ...[
+                SizedBox(width: 6.w),
+                Container(
+                  width: 18.w,
+                  height: 18.w,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: HomeDesignTokens.textPrimary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '$badgeCount',
+                    style: GoogleFonts.inter(
+                      fontSize: 11.sp,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+              if (trailingIcon != null) ...[
+                SizedBox(width: 6.w),
+                Icon(trailingIcon, size: 15.w, color: fg),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

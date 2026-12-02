@@ -23,6 +23,7 @@ abstract class SearchRepository {
     String? gender,
     int? limit,
     int? page,
+    Map<String, dynamic>? filters,
   });
 
   /// Get clustered map markers

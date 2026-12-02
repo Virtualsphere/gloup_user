@@ -83,6 +83,7 @@ class SalonDetailRepositoryImpl implements SalonDetailRepository {
           longitude: model.location.longitude,
           address: model.location.address,
         ),
+        phone: model.phone,
       );
 
       return Right(entity);
