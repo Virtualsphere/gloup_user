@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tressy/core/constants/app_colors.dart';
+import 'package:tressy/core/constants/cancellation_policy.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/features/bookings/domain/entities/appointment_entity.dart';
 import 'package:tressy/features/bookings/domain/repositories/appointments_repository.dart';
@@ -73,7 +74,12 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
 
     final a = widget.appointment;
     final paid = a.payableAmount;
+    final isRefundEligible = CancellationPolicy.isEligibleForRefund(
+      BookingFormatters.appointmentStart(a),
+    );
+    final refundAmount = isRefundEligible ? paid : 0.0;
     final amountStr = BookingFormatters.rupees(paid);
+    final refundStr = BookingFormatters.rupees(refundAmount);
     final timeAndServices =
         '${BookingFormatters.formatTime(a.slotFrom)} · ${BookingFormatters.servicesSummary(a)}';
 
@@ -264,12 +270,16 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
                     children: [
                       Text('Cancellation policy',
                           style: TextStyle(fontSize: 13, color: mutedColor)),
-                      const Text(
-                        'Eligible refund per policy',
+                      Text(
+                        isRefundEligible
+                            ? 'Full refund (${CancellationPolicy.hoursLabel}+ before slot)'
+                            : 'No refund (within ${CancellationPolicy.hoursLabel} of slot)',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF15803D),
+                          color: isRefundEligible
+                              ? const Color(0xFF15803D)
+                              : const Color(0xFFC94B38),
                         ),
                       ),
                     ],
@@ -287,7 +297,7 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
                         ),
                       ),
                       Text(
-                        amountStr,
+                        refundStr,
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
@@ -296,28 +306,30 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  _RefundMethodOption(
-                    title: 'GloUp wallet',
-                    subtitle: 'Instant · use on your next booking',
-                    selected: _refundTo == 'wallet',
-                    isDarkMode: isDarkMode,
-                    borderColor: borderColor,
-                    titleColor: titleColor,
-                    mutedColor: mutedColor,
-                    onTap: () => setState(() => _refundTo = 'wallet'),
-                  ),
-                  const SizedBox(height: 8),
-                  _RefundMethodOption(
-                    title: 'Original payment method',
-                    subtitle: '3–5 working days',
-                    selected: _refundTo == 'original',
-                    isDarkMode: isDarkMode,
-                    borderColor: borderColor,
-                    titleColor: titleColor,
-                    mutedColor: mutedColor,
-                    onTap: () => setState(() => _refundTo = 'original'),
-                  ),
+                  if (isRefundEligible && paid > 0) ...[
+                    const SizedBox(height: 12),
+                    _RefundMethodOption(
+                      title: 'GloUp wallet',
+                      subtitle: 'Instant · use on your next booking',
+                      selected: _refundTo == 'wallet',
+                      isDarkMode: isDarkMode,
+                      borderColor: borderColor,
+                      titleColor: titleColor,
+                      mutedColor: mutedColor,
+                      onTap: () => setState(() => _refundTo = 'wallet'),
+                    ),
+                    const SizedBox(height: 8),
+                    _RefundMethodOption(
+                      title: 'Original payment method',
+                      subtitle: '3–5 working days',
+                      selected: _refundTo == 'original',
+                      isDarkMode: isDarkMode,
+                      borderColor: borderColor,
+                      titleColor: titleColor,
+                      mutedColor: mutedColor,
+                      onTap: () => setState(() => _refundTo = 'original'),
+                    ),
+                  ],
                 ],
               ),
             ),

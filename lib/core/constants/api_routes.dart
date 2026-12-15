@@ -79,6 +79,15 @@ class ApiRoutes {
   static const String getUserProfile = '$baseUrl/user/app/v2/profile';
   static const String deleteProfile = '$baseUrl/user/app/v2/profile';
 
+  // Wallet & Notifications
+  static const String getWalletAmount = '$baseUrl/user/app/getwalletamout';
+  static const String getWalletTransactions =
+      '$baseUrl/user/app/gettrasactions';
+  static const String createWalletOrder =
+      '$baseUrl/user/app/create_order_wallet';
+  static const String addWallet = '$baseUrl/user/app/addwallet';
+  static const String getNotificationsV2 = '$baseUrl/user/app/v2/notifications';
+
   // Appointments
   static const String getAllAppointments =
       '$baseUrl/user/app/getallapointments';
@@ -98,6 +107,10 @@ class ApiRoutes {
   static const String getActiveCoupons =
       '$baseUrl/user/app/v2/get/activecoupons';
   static const String validateCoupon = '$baseUrl/user/app/validatecoupon';
+
+  // Referral / Invite
+  static const String getInvitedCode = '$baseUrl/user/app/getinvitedcode';
+  static const String verifyInviteCode = '$baseUrl/user/app/verifyinvitecode';
 
   // Reviews
   static const String addReview = '$baseUrl/user/app/addreview';
@@ -152,6 +165,11 @@ class ApiRoutes {
     // Profile
     'getUserProfile': getUserProfile,
     'deleteProfile': deleteProfile,
+    'getWalletAmount': getWalletAmount,
+    'getWalletTransactions': getWalletTransactions,
+    'createWalletOrder': createWalletOrder,
+    'addWallet': addWallet,
+    'getNotificationsV2': getNotificationsV2,
     // Appointments & coupons
     'getAllAppointments': getAllAppointments,
     'updateBooking': updateBooking,

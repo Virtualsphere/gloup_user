@@ -13,6 +13,7 @@ import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/network/dio_client.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/router/route_names.dart';
+import 'package:tressy/core/utils/duration_utils.dart';
 import 'package:tressy/features/category/domain/entities/category_entity.dart';
 import 'package:tressy/features/category/presentation/bloc/category_bloc.dart';
 import 'package:tressy/features/category/presentation/bloc/category_event.dart';
@@ -85,7 +86,9 @@ class _SearchServiceItem {
       serviceName: json['service_name']?.toString() ?? '',
       amount: (json['amount'] as num?)?.toDouble() ?? 0,
       discountedAmount: (json['discounted_amount'] as num?)?.toDouble() ?? 0,
-      duration: (json['duration'] as num?)?.toInt() ?? 30,
+      duration: json['duration'] is num
+          ? (json['duration'] as num).toInt()
+          : DurationUtils.parseMinutes(json['duration']?.toString() ?? '30'),
       serviceFor: json['service_for']?.toString() ?? 'unisex',
       storeId: (json['store_id'] as num?)?.toInt() ?? 0,
       storeName: json['store_name']?.toString() ?? '',

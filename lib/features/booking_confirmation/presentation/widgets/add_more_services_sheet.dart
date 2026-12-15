@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
+import 'package:tressy/shared/extensions/string_extensions.dart';
 import 'package:tressy/features/booking_confirmation/domain/utils/booking_price_calculator.dart';
 
 /// Bottom sheet allowing the user to add or remove additional services from the salon
@@ -214,7 +215,7 @@ class _AddMoreServicesContentState extends State<_AddMoreServicesContent> {
                                     ],
                                     if (duration.isNotEmpty) ...[
                                       Text(
-                                        ' · $duration',
+                                        ' · ${duration.formattedDuration}',
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: mutedText,

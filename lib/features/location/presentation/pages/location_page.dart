@@ -57,6 +57,7 @@ class _LocationPageState extends State<LocationPage>
 
   // Autocomplete predictions
   List<Map<String, dynamic>> _predictions = [];
+  bool _isSearchingPlaces = false;
   Timer? _debounceTimer;
 
   // Google Places API Key
@@ -329,14 +330,16 @@ class _LocationPageState extends State<LocationPage>
 
   void _onSearchChanged(String query) {
     _debounceTimer?.cancel();
-    if (query.isEmpty) {
+    if (query.trim().isEmpty) {
       setState(() {
         _predictions = [];
+        _isSearchingPlaces = false;
       });
       return;
     }
+    setState(() => _isSearchingPlaces = true);
     _debounceTimer = Timer(const Duration(milliseconds: 400), () {
-      _searchPlaces(query);
+      _searchPlaces(query.trim());
     });
   }
 
@@ -371,15 +374,27 @@ class _LocationPageState extends State<LocationPage>
         if (data['status'] == 'OK' && data['predictions'] != null) {
           setState(() {
             _predictions = List<Map<String, dynamic>>.from(data['predictions']);
+            _isSearchingPlaces = false;
           });
         } else {
           setState(() {
             _predictions = [];
+            _isSearchingPlaces = false;
           });
         }
+      } else if (mounted) {
+        setState(() {
+          _predictions = [];
+          _isSearchingPlaces = false;
+        });
       }
     } catch (e) {
       AppLogger.error('googlePlacesAutocomplete failed', error: e, tag: 'API');
+      if (mounted) {
+        setState(() {
+          _isSearchingPlaces = false;
+        });
+      }
     }
   }
 
@@ -446,6 +461,7 @@ class _LocationPageState extends State<LocationPage>
       'area': _currentArea,
       'latitude': _currentLatitude,
       'longitude': _currentLongitude,
+      'isManual': false,
     });
   }
 
@@ -689,6 +705,7 @@ class _LocationPageState extends State<LocationPage>
   }
 
   List<Widget> _buildSearchResults(bool isDark) {
+    final query = _searchController.text.trim();
     return [
       _Card(
         isDark: isDark,
@@ -696,12 +713,72 @@ class _LocationPageState extends State<LocationPage>
           children: [
             if (_issue == _LocationIssue.none) ...[
               _buildCurrentLocationRow(isDark),
-              if (_predictions.isNotEmpty) _divider(isDark),
+              if (_predictions.isNotEmpty || query.isNotEmpty) _divider(isDark),
             ],
-            for (var i = 0; i < _predictions.length; i++) ...[
-              if (i > 0) _divider(isDark),
-              _buildPredictionRow(_predictions[i], isDark),
-            ],
+            if (_isSearchingPlaces && _predictions.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Searching locations...',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: isDark
+                                ? AppColors.textSecondaryDark
+                                : AppColors.textSecondary,
+                          ),
+                    ),
+                  ],
+                ),
+              )
+            else if (_predictions.isEmpty && query.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.location_off_outlined,
+                      size: 28,
+                      color: isDark
+                          ? AppColors.textSecondaryDark
+                          : AppColors.textSecondary,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'No results found for "$query"',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? AppColors.textPrimaryDark
+                                : AppColors.textPrimary,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Try a different area, landmark, or city name.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: isDark
+                                ? AppColors.textSecondaryDark
+                                : AppColors.textSecondary,
+                          ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              for (var i = 0; i < _predictions.length; i++) ...[
+                if (i > 0) _divider(isDark),
+                _buildPredictionRow(_predictions[i], isDark),
+              ],
           ],
         ),
       ),

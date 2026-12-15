@@ -8,9 +8,21 @@ abstract class CouponEvent extends Equatable {
 }
 
 class GetActiveCouponsEvent extends CouponEvent {
-  const GetActiveCouponsEvent();
+  final int? storeId;
+  final String? city;
+
+  const GetActiveCouponsEvent({this.storeId, this.city});
+
+  @override
+  List<Object?> get props => [storeId, city];
 }
 
 class RefreshCouponsEvent extends CouponEvent {
-  const RefreshCouponsEvent();
+  final int? storeId;
+  final String? city;
+
+  const RefreshCouponsEvent({this.storeId, this.city});
+
+  @override
+  List<Object?> get props => [storeId, city];
 }

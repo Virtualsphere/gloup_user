@@ -38,3 +38,7 @@ class DeleteProfileEvent extends ProfileEvent {
   @override
   List<Object?> get props => [reason, note];
 }
+
+class ResetProfileEvent extends ProfileEvent {
+  const ResetProfileEvent();
+}

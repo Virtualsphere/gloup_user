@@ -124,15 +124,26 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     return true;
   }
 
+  int? _resolveStoreId() {
+    final rawId = widget.bookingData?['salonId'];
+    if (rawId is int) return rawId;
+    if (rawId is String) return int.tryParse(rawId);
+    return null;
+  }
+
   Future<bool> _validateCouponWithBackend(String code) async {
     try {
+      final storeId = _resolveStoreId();
       final response = await sl<DioClient>().post(
         ApiRoutes.validateCoupon,
-        data: {'code': code},
+        data: {
+          'code': code,
+          if (storeId != null) 'store_id': storeId,
+        },
       );
       if (response.statusCode == 200) {
         final data = response.data;
-        if (data is Map && data['success'] == true) {
+        if (data is Map && (data['success'] == true || data['status'] == 200)) {
           AppAnalyticsService.instance.trackCheckoutStep('apply_coupon');
           return true;
         }
@@ -631,8 +642,8 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     return MultiBlocProvider(
       providers: [
         BlocProvider(
-          create: (context) =>
-              sl<CouponBloc>()..add(const GetActiveCouponsEvent()),
+          create: (context) => sl<CouponBloc>()
+            ..add(GetActiveCouponsEvent(storeId: _resolveStoreId())),
         ),
         BlocProvider<OrderBloc>.value(value: _orderBloc),
       ],

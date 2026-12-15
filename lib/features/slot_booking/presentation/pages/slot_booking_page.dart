@@ -11,6 +11,7 @@ import 'package:tressy/core/network/dio_client.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/services/app_analytics_service.dart';
 import 'package:tressy/core/utils/booking_location_validator.dart';
+import 'package:tressy/core/utils/duration_utils.dart';
 import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/core/utils/validators.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/booking_details_bottom_sheet.dart';
@@ -230,29 +231,7 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
     } catch (_) {}
   }
 
-  int _parseDurationMinutes(String raw) {
-    final lower = raw.toLowerCase().trim();
-    final colonMatch = RegExp(r'(\d+)\s*:\s*(\d+)').firstMatch(lower);
-    if (colonMatch != null) {
-      final h = int.tryParse(colonMatch.group(1) ?? '') ?? 0;
-      final m = int.tryParse(colonMatch.group(2) ?? '') ?? 0;
-      return h * 60 + m;
-    }
-    var mins = 0;
-    final hrMatch = RegExp(r'(\d+)\s*(?:hr|hour|h)').firstMatch(lower);
-    if (hrMatch != null) {
-      mins += (int.tryParse(hrMatch.group(1) ?? '') ?? 0) * 60;
-    }
-    final minMatch = RegExp(r'(\d+)\s*(?:min|m\b)').firstMatch(lower);
-    if (minMatch != null) {
-      mins += int.tryParse(minMatch.group(1) ?? '') ?? 0;
-    }
-    if (mins == 0) {
-      final anyNum = RegExp(r'\d+').firstMatch(lower);
-      mins = int.tryParse(anyNum?.group(0) ?? '') ?? 30;
-    }
-    return mins > 0 ? mins : 30;
-  }
+  int _parseDurationMinutes(String raw) => DurationUtils.parseMinutes(raw);
 
   int get _totalDurationMinutes {
     final list = widget.bookingData?['selectedServices'] as List?;
@@ -737,12 +716,61 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
     );
   }
 
+  bool _exceedsClosingTime(String time24) {
+    final closingMins = DurationUtils.parseTimeOfDayMinutes(
+      widget.bookingData?['closingTime']?.toString(),
+    );
+    if (closingMins == null) return false;
+    final startMins = DurationUtils.parseTimeOfDayMinutes(time24);
+    if (startMins == null) return false;
+    return startMins + _totalDurationMinutes > closingMins;
+  }
+
+  String _formatHourShort(int hour24) {
+    final h = hour24.clamp(0, 23);
+    final period = h >= 12 ? 'PM' : 'AM';
+    final h12 = h > 12 ? h - 12 : (h == 0 ? 12 : h);
+    return '$h12 $period';
+  }
+
+  String _periodRangeLabel(
+    List<SlotEntity> slots, {
+    required int defaultStartHour,
+    required int defaultEndHour,
+  }) {
+    if (slots.isEmpty) {
+      return '${_formatHourShort(defaultStartHour)} – ${_formatHourShort(defaultEndHour)}';
+    }
+    var minH = 23;
+    var maxH = 0;
+    for (final s in slots) {
+      final h = _slotHour(s.time);
+      if (h < minH) minH = h;
+      if (h > maxH) maxH = h;
+    }
+    final startH = minH < defaultStartHour ? minH : defaultStartHour;
+    final endH = (maxH + 1) > defaultEndHour ? (maxH + 1).clamp(1, 23) : defaultEndHour;
+    final startPeriod = startH >= 12 ? 'PM' : 'AM';
+    final endPeriod = endH >= 12 ? 'PM' : 'AM';
+    if (startPeriod == endPeriod) {
+      final s12 = startH > 12 ? startH - 12 : (startH == 0 ? 12 : startH);
+      return '$s12 – ${_formatHourShort(endH)}';
+    }
+    return '${_formatHourShort(startH)} – ${_formatHourShort(endH)}';
+  }
+
   Widget _buildSlotsBody(SlotState state, bool isDarkMode) {
+    final visibleSlots =
+        state.slots.where((s) => !_exceedsClosingTime(s.time)).toList();
+    if (visibleSlots.isEmpty) {
+      return _buildEmptyNoSlotsState(state);
+    }
+
     final morning = <SlotEntity>[];
     final afternoon = <SlotEntity>[];
     final evening = <SlotEntity>[];
 
-    for (final s in state.slots) {
+    for (final s in visibleSlots) {
       final h = _slotHour(s.time);
       if (h < 12) {
         morning.add(s);
@@ -755,7 +783,7 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
 
     // Highlight one recommended "Suitable" slot if available and not fillingFast.
     String? suitableTime;
-    final candidates = state.slots
+    final candidates = visibleSlots
         .where((s) => s.isAvailable && !_isSlotPast(s.time) && !s.fillingFast)
         .toList();
     if (candidates.isNotEmpty) {
@@ -768,7 +796,11 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
         if (morning.isNotEmpty) ...[
           _buildPeriodSection(
             title: 'Morning',
-            range: '10 AM – 12 PM',
+            range: _periodRangeLabel(
+              morning,
+              defaultStartHour: 10,
+              defaultEndHour: 12,
+            ),
             slots: morning,
             state: state,
             suitableTime: suitableTime,
@@ -778,7 +810,11 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
         if (afternoon.isNotEmpty) ...[
           _buildPeriodSection(
             title: 'Afternoon',
-            range: '12 – 5 PM',
+            range: _periodRangeLabel(
+              afternoon,
+              defaultStartHour: 12,
+              defaultEndHour: 17,
+            ),
             slots: afternoon,
             state: state,
             suitableTime: suitableTime,
@@ -788,7 +824,11 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
         if (evening.isNotEmpty) ...[
           _buildPeriodSection(
             title: 'Evening',
-            range: '5 – 9 PM',
+            range: _periodRangeLabel(
+              evening,
+              defaultStartHour: 17,
+              defaultEndHour: 21,
+            ),
             slots: evening,
             state: state,
             suitableTime: suitableTime,

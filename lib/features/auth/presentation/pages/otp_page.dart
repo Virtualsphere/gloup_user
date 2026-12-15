@@ -8,11 +8,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:pinput/pinput.dart';
 import 'package:tressy/core/constants/keys.dart';
 import 'package:tressy/core/di/injection_container.dart';
+import 'package:tressy/core/lifecycle/session_lifecycle_manager.dart';
 import 'package:tressy/core/router/route_names.dart';
-import 'package:tressy/core/services/app_analytics_service.dart';
-import 'package:tressy/core/services/attribution_service.dart';
-import 'package:tressy/core/services/presence_heartbeat_service.dart';
-import 'package:tressy/core/services/user_location_sync_service.dart';
 import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:tressy/features/auth/domain/entities/auth_entity.dart';
 import 'package:tressy/features/auth/presentation/bloc/auth_bloc.dart';
@@ -161,25 +158,25 @@ class _OtpPageContentState extends State<_OtpPageContent> {
 
           final authEntity = state.authEntity;
           if (authEntity is VerifyOtpEntity) {
-            LocalStorageService.setAccessToken(authEntity.token);
-            LocalStorageService.setLoggedIn(true);
-            if (authEntity.name != null && authEntity.name!.isNotEmpty) {
-              LocalStorageService.setString(Keys.userName, authEntity.name!);
-            }
-            if (authEntity.gender != null && authEntity.gender!.isNotEmpty) {
-              LocalStorageService.setString('selected_gender', authEntity.gender!);
-            }
-            PresenceHeartbeatService.onUserLogin();
-            UserLocationSyncService.onUserLogin();
-            AttributionService.onUserLogin();
-            AppAnalyticsService.instance.flush();
-
-            CustomToast.showSuccess(context, "OTP verified successfully!");
-            if (!authEntity.isDetailsFound) {
-              context.go(RouteNames.aboutYou);
-            } else {
-              context.go(RouteNames.home);
-            }
+            LocalStorageService.setAccessToken(authEntity.token).then((_) async {
+              await LocalStorageService.setLoggedIn(true);
+              if (authEntity.name != null && authEntity.name!.isNotEmpty) {
+                await LocalStorageService.setString(
+                    Keys.userName, authEntity.name!);
+              }
+              if (authEntity.gender != null && authEntity.gender!.isNotEmpty) {
+                await LocalStorageService.setString(
+                    'selected_gender', authEntity.gender!);
+              }
+              await SessionLifecycleManager.instance.onUserLoggedIn();
+              if (!context.mounted) return;
+              CustomToast.showSuccess(context, "OTP verified successfully!");
+              if (!authEntity.isDetailsFound) {
+                context.go(RouteNames.aboutYou);
+              } else {
+                context.go(RouteNames.home);
+              }
+            });
           } else {
             CustomToast.showSuccess(context, "OTP verified successfully!");
             context.go(RouteNames.home);

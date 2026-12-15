@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:tressy/features/favorites/presentation/bloc/favorites_bloc.dart';
@@ -68,6 +69,7 @@ class HomeSalonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final storeId = int.tryParse(salon.id) ?? 0;
     final image =
         salon.images.isNotEmpty ? salon.images.first : salon.salonImage;
@@ -80,9 +82,9 @@ class HomeSalonCard extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Container(
         decoration: BoxDecoration(
-          color: HomeDesignTokens.surface,
+          color: isDark ? AppColors.surfaceDark : HomeDesignTokens.surface,
           borderRadius: radius,
-          boxShadow: HomeDesignTokens.salonCardShadow,
+          boxShadow: isDark ? null : HomeDesignTokens.salonCardShadow,
         ),
         child: ClipRRect(
           borderRadius: radius,
@@ -175,7 +177,9 @@ class HomeSalonCard extends StatelessWidget {
                               fontSize: 16.sp,
                               height: 22 / 16,
                               fontWeight: FontWeight.w600,
-                              color: HomeDesignTokens.textPrimary,
+                              color: isDark
+                                  ? AppColors.textPrimaryDark
+                                  : HomeDesignTokens.textPrimary,
                             ),
                           ),
                         ),
@@ -196,15 +200,17 @@ class HomeSalonCard extends StatelessWidget {
                                 key: const Key('services_line'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: _meta,
+                                style: _meta(isDark),
                               ),
                             ),
                             if (salon.reviewCount > 0) ...[
                               SizedBox(width: 8.w),
                               Text(
-                                '${compactCount(salon.reviewCount)} ratings',
+                                salon.reviewCount == 1
+                                    ? '1 rating'
+                                    : '${compactCount(salon.reviewCount)} ratings',
                                 key: const Key('rating_count'),
-                                style: _meta,
+                                style: _meta(isDark),
                               ),
                             ],
                           ],
@@ -217,7 +223,9 @@ class HomeSalonCard extends StatelessWidget {
                           children: [
                             Icon(Icons.location_on_outlined,
                                 size: 15.w,
-                                color: HomeDesignTokens.textSecondary),
+                                color: isDark
+                                    ? AppColors.textSecondaryDark
+                                    : HomeDesignTokens.textSecondary),
                             SizedBox(width: 4.w),
                             Expanded(
                               child: Text(
@@ -225,7 +233,7 @@ class HomeSalonCard extends StatelessWidget {
                                 key: const Key('distance_line'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: _meta,
+                                style: _meta(isDark),
                               ),
                             ),
                           ],
@@ -242,10 +250,12 @@ class HomeSalonCard extends StatelessWidget {
   }
 
   /// 13 / 400, line height 18, secondary grey: services, ratings, distance.
-  static TextStyle get _meta => GoogleFonts.inter(
+  static TextStyle _meta(bool isDark) => GoogleFonts.inter(
         fontSize: 13.sp,
         height: 18 / 13,
-        color: HomeDesignTokens.textSecondary,
+        color: isDark
+            ? AppColors.textSecondaryDark
+            : HomeDesignTokens.textSecondary,
       );
 }
 

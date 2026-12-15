@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/features/home/domain/entities/home_entity.dart';
 import 'package:tressy/shared/widgets/hd_cached_network_image.dart';
@@ -78,7 +79,8 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final height = 168.h;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final height = 184.h;
     final gutter = HomeDesignTokens.screenGutter.w;
 
     if (widget.isLoading && widget.banners.isEmpty) {
@@ -88,7 +90,7 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
           key: const Key('hero_banner_skeleton'),
           height: height,
           decoration: BoxDecoration(
-            color: HomeDesignTokens.border,
+            color: isDark ? AppColors.borderDark : HomeDesignTokens.border,
             borderRadius:
                 BorderRadius.circular(HomeDesignTokens.bannerRadius.r),
           ),
@@ -126,10 +128,12 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
                       borderRadius: BorderRadius.circular(
                           HomeDesignTokens.bannerRadius.r),
                       child: ColoredBox(
-                        color: HomeDesignTokens.heroBannerBg,
+                        color: isDark
+                            ? AppColors.surfaceDark
+                            : HomeDesignTokens.heroBannerBg,
                         child: HdCachedNetworkImage(
                           imageUrl: banner.imageUrl,
-                          fit: BoxFit.cover,
+                          fit: BoxFit.contain,
                           width: double.infinity,
                           height: double.infinity,
                           errorWidget: (_, __, ___) => const SizedBox.shrink(),
@@ -160,8 +164,12 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
                           margin: EdgeInsets.symmetric(horizontal: 2.5.w),
                           decoration: BoxDecoration(
                             color: i == _index
-                                ? HomeDesignTokens.textPrimary
-                                : HomeDesignTokens.dotInactive,
+                                ? (isDark
+                                    ? AppColors.textPrimaryDark
+                                    : HomeDesignTokens.textPrimary)
+                                : (isDark
+                                    ? AppColors.borderDark
+                                    : HomeDesignTokens.dotInactive),
                             borderRadius: BorderRadius.circular(3.r),
                           ),
                         ),

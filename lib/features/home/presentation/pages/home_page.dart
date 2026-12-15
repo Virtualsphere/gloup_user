@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
+import 'package:tressy/core/lifecycle/session_lifecycle_manager.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/services/user_location_sync_service.dart';
 import 'package:tressy/core/router/route_names.dart';
@@ -100,8 +101,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await _maybeShowWelcomeOffer();
     });
     _checkPendingReviews();
+    SessionLifecycleManager.instance.sessionEpoch.addListener(_onSessionEpochChanged);
     PostBookingStore.pending.addListener(_onPostBookingPending);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onPostBookingPending());
+  }
+
+  void _onSessionEpochChanged() {
+    if (!mounted) return;
+    _profileRequested = false;
+    _pendingReviewChecked = false;
+    if (!LocalStorageService.isLoggedIn) {
+      if (_pendingRateVisit != null) {
+        setState(() => _pendingRateVisit = null);
+      }
+      return;
+    }
+    _requestProfileIfNeeded();
+    _checkPendingReviews();
   }
 
   void _onPostBookingPending() {
@@ -390,6 +406,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         longitude: pickedLng,
         city: result['city']?.toString(),
         area: result['area']?.toString(),
+        isManual: result['isManual'] != false,
       );
       unawaited(
         UserLocationSyncService.instance.reportManual(
@@ -465,8 +482,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _getCurrentLocation() async {
+  Future<void> _getCurrentLocation({bool forceGps = false}) async {
     final locationProvider = context.read<LocationProvider>();
+    if (!forceGps &&
+        locationProvider.isManualSelection &&
+        LocalStorageService.getDouble('user_latitude') != null) {
+      if (mounted) {
+        setState(() {
+          _isLoadingLocation = false;
+        });
+      }
+      return;
+    }
 
     try {
       // Check if location services are enabled
@@ -740,6 +767,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    SessionLifecycleManager.instance.sessionEpoch
+        .removeListener(_onSessionEpochChanged);
     PostBookingStore.pending.removeListener(_onPostBookingPending);
     _locationProvider?.removeListener(_onLocationToastChanged);
     _scrollController.removeListener(_onScroll);
@@ -789,8 +818,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           backgroundColor: isDarkMode
               ? AppColors.backgroundDark
               : HomeDesignTokens.pageBackground,
-          body: Stack(
+          body: Column(
             children: [
+              Container(
+                height: MediaQuery.of(context).padding.top,
+                color: isDarkMode
+                    ? AppColors.surfaceDark
+                    : HomeDesignTokens.surface,
+              ),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: Stack(
+                    children: [
               BlocBuilder<HomeBloc, HomeState>(
                 builder: (context, state) {
                   return RefreshIndicator(
@@ -868,7 +909,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           onRetry: () => context
                               .read<CategoryBloc>()
                               .add(const LoadCategoriesEvent()),
-                          onSeeAll: () => context.go(RouteNames.explore),
+                          onSeeAll: () =>
+                              GoRouter.of(context).push(RouteNames.explore),
                           onCategoryTap: (category, index) {
                             GoRouter.of(context).push(
                               RouteNames.category,
@@ -1010,7 +1052,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
             ),
         ],
-      ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

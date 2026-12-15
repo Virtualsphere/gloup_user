@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
+import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 
-/// Filter & sort state for services inside a salon detail page (101-2).
+/// Filter & sort state for services inside Salon Details & GloUp Flash (101-2).
 class ServiceFilterState {
-  final String sortBy; // recommended | price_low | price_high | duration_short | popular
+  final String sortBy; // recommended | price_low | price_high | duration_short | popular | biggest_discount
   final String? category;
   final double? maxPrice;
   final int? maxDurationMinutes;
@@ -35,6 +36,123 @@ class ServiceFilterState {
   }
 
   bool get isEmpty => activeCount == 0;
+
+  static int parseDurationMinutes(String raw) {
+    final lower = raw.toLowerCase();
+    final numMatch = RegExp(r'\d+').firstMatch(lower);
+    final val = int.tryParse(numMatch?.group(0) ?? '') ?? 30;
+    if (lower.contains('hr') || lower.contains('hour')) return val * 60;
+    return val;
+  }
+
+  static int discountPercent(ServiceEntity service) {
+    if (service.originalPrice != null && service.originalPrice! > service.price) {
+      return (((service.originalPrice! - service.price) /
+                  service.originalPrice!) *
+              100)
+          .round();
+    }
+    final rawPct = service.discountPercentage;
+    if (rawPct == null || rawPct.isEmpty) return 0;
+    final match = RegExp(r'\d+').firstMatch(rawPct);
+    return int.tryParse(match?.group(0) ?? '') ?? 0;
+  }
+
+  static bool hasOffer(ServiceEntity service) {
+    if (service.originalPrice != null && service.originalPrice! > service.price) {
+      return true;
+    }
+    return discountPercent(service) > 0;
+  }
+
+  static String resolveServiceGender(ServiceEntity s, String salonGender) {
+    final raw = (s.serviceFor ?? '').trim().toLowerCase();
+    if (raw == 'male' || raw == 'men' || raw == 'm') return 'male';
+    if (raw == 'female' || raw == 'women' || raw == 'f') return 'female';
+    if (raw == 'unisex' || raw == 'all' || raw == 'both') return 'unisex';
+    final sg = salonGender.toLowerCase();
+    if (sg == 'men' || sg == 'male') return 'male';
+    if (sg == 'women' || sg == 'female') return 'female';
+    return 'unisex';
+  }
+
+  /// Applies service search, gender, category tab, and [ServiceFilterState].
+  static List<ServiceEntity> apply(
+    List<ServiceEntity> source, {
+    required ServiceFilterState filter,
+    required String salonGender,
+    String genderFilter = 'all',
+    String currentCategory = 'Featured',
+    String searchQuery = '',
+  }) {
+    final q = searchQuery.trim().toLowerCase();
+    var list = source.where((s) {
+      if (q.isNotEmpty) {
+        if (!s.name.toLowerCase().contains(q) &&
+            !s.category.toLowerCase().contains(q)) {
+          return false;
+        }
+      }
+      if (genderFilter != 'all') {
+        final g = resolveServiceGender(s, salonGender);
+        if (g != 'unisex' && g != genderFilter) return false;
+      }
+      if (filter.category != null && s.category != filter.category) return false;
+      if (filter.category == null &&
+          currentCategory != 'Featured' &&
+          s.category != currentCategory) {
+        return false;
+      }
+      if (filter.maxPrice != null && s.price > filter.maxPrice!) return false;
+      if (filter.maxDurationMinutes != null &&
+          parseDurationMinutes(s.duration) > filter.maxDurationMinutes!) {
+        return false;
+      }
+      if (filter.withOffersOnly && !hasOffer(s)) return false;
+      if (filter.popularOnly && !s.isPopular) return false;
+      return true;
+    }).toList();
+
+    switch (filter.sortBy) {
+      case 'price_low':
+        list.sort((a, b) => a.price.compareTo(b.price));
+        break;
+      case 'price_high':
+        list.sort((a, b) => b.price.compareTo(a.price));
+        break;
+      case 'duration_short':
+        list.sort((a, b) => parseDurationMinutes(a.duration)
+            .compareTo(parseDurationMinutes(b.duration)));
+        break;
+      case 'popular':
+        list.sort((a, b) => (b.isPopular ? 1 : 0).compareTo(a.isPopular ? 1 : 0));
+        break;
+      case 'biggest_discount':
+        list.sort((a, b) => _compareDiscountDesc(a, b));
+        break;
+      default:
+        if (filter.withOffersOnly) {
+          list.sort((a, b) => _compareDiscountDesc(a, b));
+        } else if (currentCategory == 'Featured') {
+          final popular = list.where((s) => s.isPopular).toList();
+          final others = list.where((s) => !s.isPopular).toList();
+          list = [...popular, ...others];
+        }
+    }
+    return list;
+  }
+
+  static int _compareDiscountDesc(ServiceEntity a, ServiceEntity b) {
+    final pctCmp = discountPercent(b).compareTo(discountPercent(a));
+    if (pctCmp != 0) return pctCmp;
+    final saveA = (a.originalPrice != null && a.originalPrice! > a.price)
+        ? a.originalPrice! - a.price
+        : 0.0;
+    final saveB = (b.originalPrice != null && b.originalPrice! > b.price)
+        ? b.originalPrice! - b.price
+        : 0.0;
+    return saveB.compareTo(saveA);
+  }
 
   ServiceFilterState copyWith({
     String? sortBy,
@@ -198,9 +316,6 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
                         InkWell(
                           onTap: () => setState(() => _activePane = pane),
                           child: Container(
-                            color: _activePane == pane
-                                ? HomeDesignTokens.surface
-                                : Colors.transparent,
                             padding: EdgeInsets.symmetric(
                                 horizontal: 14.w, vertical: 16.h),
                             decoration: BoxDecoration(
@@ -270,10 +385,32 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
                         runSpacing: 8.h,
                         children: [
                           _quickPickChip(
-                            'With offers',
+                            'Highly booked',
+                            _draft.popularOnly,
+                            () => setState(() => _draft = _draft.copyWith(
+                                popularOnly: !_draft.popularOnly)),
+                          ),
+                          _quickPickChip(
+                            'Top offers',
                             _draft.withOffersOnly,
                             () => setState(() => _draft = _draft.copyWith(
                                 withOffersOnly: !_draft.withOffersOnly)),
+                          ),
+                          _quickPickChip(
+                            'Under ₹49',
+                            _draft.maxPrice == 49,
+                            () => setState(() => _draft = _draft.copyWith(
+                                  maxPrice: _draft.maxPrice == 49 ? null : 49,
+                                  clearMaxPrice: _draft.maxPrice == 49,
+                                )),
+                          ),
+                          _quickPickChip(
+                            'Under ₹99',
+                            _draft.maxPrice == 99,
+                            () => setState(() => _draft = _draft.copyWith(
+                                  maxPrice: _draft.maxPrice == 99 ? null : 99,
+                                  clearMaxPrice: _draft.maxPrice == 99,
+                                )),
                           ),
                           _quickPickChip(
                             'Under 30 min',
@@ -284,20 +421,6 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
                                   clearMaxDuration:
                                       _draft.maxDurationMinutes == 30,
                                 )),
-                          ),
-                          _quickPickChip(
-                            'Under ₹500',
-                            _draft.maxPrice == 500,
-                            () => setState(() => _draft = _draft.copyWith(
-                                  maxPrice: _draft.maxPrice == 500 ? null : 500,
-                                  clearMaxPrice: _draft.maxPrice == 500,
-                                )),
-                          ),
-                          _quickPickChip(
-                            'Most booked',
-                            _draft.popularOnly,
-                            () => setState(() => _draft = _draft.copyWith(
-                                popularOnly: !_draft.popularOnly)),
                           ),
                         ],
                       ),
@@ -344,23 +467,30 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
                     ),
                   ),
                   const Spacer(),
-                  ElevatedButton(
-                    onPressed: () => Navigator.of(context).pop(_draft),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1F2937),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: EdgeInsets.symmetric(
-                          horizontal: 22.w, vertical: 13.h),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12.r),
+                  Flexible(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(_draft),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1F2937),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 20.w, vertical: 13.h),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      'Show $matchingCount ${matchingCount == 1 ? 'service' : 'services'}',
-                      style: GoogleFonts.inter(
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w600,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Show $matchingCount ${matchingCount == 1 ? 'service' : 'services'}',
+                          style: GoogleFonts.inter(
+                            fontSize: 14.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -419,6 +549,8 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
       case _ServiceFilterPane.price:
         const prices = [
           (null, 'Any price'),
+          (49.0, 'Under ₹49'),
+          (99.0, 'Under ₹99'),
           (300.0, 'Under ₹300'),
           (500.0, 'Under ₹500'),
           (1000.0, 'Under ₹1,000'),
@@ -467,7 +599,7 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
                 () => _draft = _draft.copyWith(withOffersOnly: false)),
           ),
           _radioRow(
-            label: 'Discounted / Flash deals only',
+            label: 'Top offers / Flash deals only',
             selected: _draft.withOffersOnly,
             onTap: () =>
                 setState(() => _draft = _draft.copyWith(withOffersOnly: true)),
@@ -484,7 +616,7 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
                 setState(() => _draft = _draft.copyWith(popularOnly: false)),
           ),
           _radioRow(
-            label: 'Most booked / Popular only',
+            label: 'Highly booked only',
             selected: _draft.popularOnly,
             onTap: () =>
                 setState(() => _draft = _draft.copyWith(popularOnly: true)),

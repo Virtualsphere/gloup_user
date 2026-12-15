@@ -105,8 +105,8 @@ class SalonHeaderSection extends StatelessWidget {
   }
 
   /// Pinned tab bar widget.
-  Widget buildPinnedTabBar(BuildContext context) =>
-      _buildTabBar(context, isDarkMode);
+  Widget buildPinnedTabBar(BuildContext context, {Widget? trailing}) =>
+      _buildTabBar(context, isDarkMode, trailing: trailing);
 
   Widget _buildInfoSheet({
     required BuildContext context,
@@ -372,7 +372,7 @@ class SalonHeaderSection extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'ratings',
+                  salonDetail.reviewCount == 1 ? 'rating' : 'ratings',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w400,
                     fontSize: 9,
@@ -689,7 +689,7 @@ class SalonHeaderSection extends StatelessWidget {
     );
   }
 
-  Widget _buildTabBar(BuildContext context, bool isDarkMode) {
+  Widget _buildTabBar(BuildContext context, bool isDarkMode, {Widget? trailing}) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -703,52 +703,64 @@ class SalonHeaderSection extends StatelessWidget {
           ),
         ),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: AppSizes.paddingM),
-        child: Row(
-          children: tabs.asMap().entries.map((entry) {
-            final index = entry.key;
-            final tab = entry.value;
-            final isActive = activeTabIndex == index;
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: AppSizes.paddingM),
+              child: Row(
+                children: tabs.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final tab = entry.value;
+                  final isActive = activeTabIndex == index;
 
-            return GestureDetector(
-              onTap: () => onTabChanged(index),
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSizes.paddingL,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: isActive
-                          ? (isDarkMode
-                              ? AppColors.primaryDark
-                              : AppColors.primary)
-                          : Colors.transparent,
-                      width: 3,
+                  return GestureDetector(
+                    onTap: () => onTabChanged(index),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppSizes.paddingL,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: isActive
+                                ? (isDarkMode
+                                    ? AppColors.primaryDark
+                                    : AppColors.primary)
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        tab,
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          color: isActive
+                              ? (isDarkMode
+                                  ? AppColors.primaryDark
+                                  : AppColors.primary)
+                              : (isDarkMode
+                                  ? AppColors.textSecondaryDark
+                                  : AppColors.textSecondary),
+                          fontWeight:
+                              isActive ? FontWeight.bold : FontWeight.normal,
+                          fontSize: 14,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                child: Text(
-                  tab,
-                  style: context.textTheme.bodyMedium?.copyWith(
-                    color: isActive
-                        ? (isDarkMode
-                            ? AppColors.primaryDark
-                            : AppColors.primary)
-                        : (isDarkMode
-                            ? AppColors.textSecondaryDark
-                            : AppColors.textSecondary),
-                    fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                    fontSize: 14,
-                  ),
-                ),
+                  );
+                }).toList(),
               ),
-            );
-          }).toList(),
-        ),
+            ),
+          ),
+          if (trailing != null)
+            Padding(
+              padding: EdgeInsets.only(right: AppSizes.paddingM, left: 6),
+              child: trailing,
+            ),
+        ],
       ),
     );
   }

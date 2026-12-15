@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/constants/app_colors.dart';
+import 'package:tressy/core/constants/cancellation_policy.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/utils/image_url_resolver.dart';
@@ -615,7 +616,7 @@ class BookingDetailsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Cancellations closer to the slot time or no-shows may incur a fee.',
+                      CancellationPolicy.bookingDetailsLateNote,
                       style: TextStyle(fontSize: 12, color: mutedColor),
                     ),
                   ],

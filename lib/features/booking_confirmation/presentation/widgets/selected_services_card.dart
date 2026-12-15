@@ -83,10 +83,20 @@ class SelectedServicesCard extends StatelessWidget {
               final price = BookingPriceCalculator.sellingPriceOf(service);
               final originalPrice = BookingPriceCalculator.listPriceOf(service);
               final hasDiscount = originalPrice > price;
-              final serviceFor = (service['serviceFor'] as String? ?? '').toLowerCase();
-              final iconData = serviceFor.contains('male') && !serviceFor.contains('female')
-                  ? Icons.male_rounded
-                  : Icons.female_rounded;
+              final serviceFor =
+                  (service['serviceFor'] as String? ?? '').toLowerCase().trim();
+              final isFemale = serviceFor.contains('female') ||
+                  serviceFor.contains('women') ||
+                  serviceFor == 'f';
+              final isMale = !isFemale &&
+                  (serviceFor.contains('male') ||
+                      serviceFor == 'men' ||
+                      serviceFor == 'm');
+              final iconData = isFemale
+                  ? Icons.female_rounded
+                  : (isMale
+                      ? Icons.male_rounded
+                      : Icons.people_outline_rounded);
 
               return Padding(
                 padding: EdgeInsets.only(bottom: index == services.length - 1 ? 0 : 12),

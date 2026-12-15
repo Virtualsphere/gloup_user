@@ -11,11 +11,40 @@ import 'package:tressy/core/constants/themes.dart';
 import 'package:tressy/features/widgets/custom_button.dart';
 
 class CustomDialogues {
+  static String formatConfirmQuestion(String title) {
+    final trimmed = title.trim();
+    final lower = trimmed.toLowerCase();
+    if (lower == 'logout' || lower == 'log out') {
+      return 'Are you sure you want to log out?';
+    }
+    if (lower == 'delete account') {
+      return 'Are you sure you want to delete your account?';
+    }
+    final normalized = trimmed.isEmpty
+        ? 'continue'
+        : '${trimmed[0].toLowerCase()}${trimmed.substring(1)}';
+    final withQuestionMark =
+        normalized.endsWith('?') ? normalized : '$normalized?';
+    return 'Are you sure you want to $withQuestionMark';
+  }
+
+  static String formatConfirmButtonLabel(String title, [String? explicit]) {
+    if (explicit != null && explicit.trim().isNotEmpty) return explicit.trim();
+    final lower = title.trim().toLowerCase();
+    if (lower == 'logout' || lower == 'log out') return 'Log out';
+    if (lower == 'delete account') return 'Delete account';
+    if (lower.startsWith('delete')) return 'Delete';
+    return 'Confirm';
+  }
+
   static Future<dynamic> showCancelDialogue(
     BuildContext context, {
     required String title,
     required VoidCallback submitOnTap,
+    String? confirmText,
   }) async {
+    final question = formatConfirmQuestion(title);
+    final confirmLabel = formatConfirmButtonLabel(title, confirmText);
     return showDialog(
       context: context,
       useRootNavigator: false,
@@ -25,7 +54,7 @@ class CustomDialogues {
         if (Platform.isIOS) {
           return CupertinoAlertDialog(
             title: HeaderTextBlack(
-              title: 'Are You Sure want to $title',
+              title: question,
               fontSize: 16,
               fontWeight: FontWeight.w400,
             ),
@@ -41,12 +70,12 @@ class CustomDialogues {
               CupertinoButton(
                 onPressed: submitOnTap,
                 child: BodyTextColors(
-                  title: 'Submit',
+                  title: confirmLabel,
                   fontSize: 16,
                   color: isDarkMode
                       ? AppColors.primaryDarkTheme
                       : AppColors.primary,
-                  fontWeight: FontWeight.w400,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
@@ -69,7 +98,7 @@ class CustomDialogues {
                 child: Column(
                   children: [
                     HeaderTextBlack(
-                      title: 'Are You Sure want to $title',
+                      title: question,
                       fontSize: 16,
                       fontWeight: FontWeight.w400,
                     ),
@@ -105,7 +134,7 @@ class CustomDialogues {
                         SizedBox(width: 15),
                         Expanded(
                           child: CustomFullButton(
-                            title: 'Submit',
+                            title: confirmLabel,
                             onTap: submitOnTap,
                           ),
                         ),

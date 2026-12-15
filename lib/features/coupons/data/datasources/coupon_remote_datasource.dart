@@ -4,7 +4,7 @@ import 'package:tressy/core/network/api_exception.dart';
 import 'package:tressy/features/coupons/data/models/coupon_model.dart';
 
 abstract class CouponRemoteDataSource {
-  Future<List<CouponModel>> getActiveCoupons();
+  Future<List<CouponModel>> getActiveCoupons({int? storeId, String? city});
 }
 
 class CouponRemoteDataSourceImpl implements CouponRemoteDataSource {
@@ -13,9 +13,16 @@ class CouponRemoteDataSourceImpl implements CouponRemoteDataSource {
   CouponRemoteDataSourceImpl(this.dioClient);
 
   @override
-  Future<List<CouponModel>> getActiveCoupons() async {
+  Future<List<CouponModel>> getActiveCoupons({int? storeId, String? city}) async {
     try {
-      final response = await dioClient.get(ApiRoutes.getActiveCoupons);
+      final queryParams = <String, dynamic>{
+        if (storeId != null) 'store_id': storeId,
+        if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+      };
+      final response = await dioClient.get(
+        ApiRoutes.getActiveCoupons,
+        queryParameters: queryParams.isEmpty ? null : queryParams,
+      );
 
       if (response.statusCode == 200) {
         final data = response.data;

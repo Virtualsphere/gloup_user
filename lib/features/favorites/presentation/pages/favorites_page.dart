@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -27,11 +29,37 @@ class _FavoritesPageState extends State<FavoritesPage> {
   /// Salons whose heart was tapped; hidden locally until the list reloads,
   /// so the card can animate out and be restored by Undo.
   final Set<String> _removedIds = {};
+  Timer? _undoSnackTimer;
+  ScaffoldMessengerState? _messenger;
 
   @override
   void initState() {
     super.initState();
     _loadFavoritesIfAuthenticated();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
+
+  @override
+  void deactivate() {
+    _dismissUndoBanner();
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _undoSnackTimer?.cancel();
+    super.dispose();
+  }
+
+  void _dismissUndoBanner() {
+    _undoSnackTimer?.cancel();
+    _undoSnackTimer = null;
+    _messenger?.hideCurrentSnackBar();
   }
 
   void _loadFavoritesIfAuthenticated() {
@@ -48,17 +76,25 @@ class _FavoritesPageState extends State<FavoritesPage> {
     setState(() => _removedIds.add(id));
     context.read<FavoritesBloc>().add(ToggleFavoriteEvent(storeId, true));
 
-    final messenger = ScaffoldMessenger.of(context);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('Removed $name'),
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () => _undo(id),
-        ),
-      ));
+    final messenger = _messenger ?? ScaffoldMessenger.of(context);
+    _undoSnackTimer?.cancel();
+    messenger.hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(SnackBar(
+      content: Text('Removed $name'),
+      duration: const Duration(seconds: 4),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () {
+          _undoSnackTimer?.cancel();
+          _undo(id);
+        },
+      ),
+    ));
+    _undoSnackTimer = Timer(const Duration(seconds: 4), () {
+      try {
+        controller.close();
+      } catch (_) {}
+    });
   }
 
   void _undo(String id) {

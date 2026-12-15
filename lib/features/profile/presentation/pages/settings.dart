@@ -1,10 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_icons.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/di/injection_container.dart';
+import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/features/auth/presentation/pages/login_page.dart';
 import 'package:tressy/features/booking_confirmation/presentation/bloc/guest_bloc.dart';
 import 'package:tressy/features/booking_confirmation/presentation/bloc/guest_event.dart';
@@ -74,14 +76,18 @@ class _SettingsViewState extends State<SettingsView> {
             SnackBar(content: Text(state.message)),
           );
 
-          /// Navigate to login and remove all previous screens
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const LoginPage(),
-            ),
-            (route) => false,
-          );
+          final router = GoRouter.maybeOf(context);
+          if (router != null) {
+            router.go(RouteNames.login);
+          } else {
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const LoginPage(),
+              ),
+              (route) => false,
+            );
+          }
         }
 
         /// ERROR
@@ -142,7 +148,7 @@ class _SettingsViewState extends State<SettingsView> {
                       ReasonOption(code: 'other', label: 'Other reason'),
                     ];
 
-                    final reason = await ReasonPromptSheet.show(
+                    final outcome = await ReasonPromptSheet.showWithResult(
                       context,
                       title: 'Delete Account',
                       subtitle: 'Please let us know why you are leaving (optional)',
@@ -150,11 +156,13 @@ class _SettingsViewState extends State<SettingsView> {
                       skipButtonText: 'Skip',
                     );
 
-                    if (!context.mounted) return;
+                    if (outcome == null || !context.mounted) return;
+                    final reason = outcome.reason;
 
                     CustomDialogues.showCancelDialogue(
                       context,
                       title: 'Delete Account',
+                      confirmText: 'Delete account',
                       submitOnTap: () async {
                         Navigator.of(context).pop();
                         context.read<ProfileBloc>().add(

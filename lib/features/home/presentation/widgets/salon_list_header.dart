@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/features/home/domain/entities/filter_state.dart';
 
@@ -63,6 +64,7 @@ class SalonListHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -82,7 +84,9 @@ class SalonListHeader extends StatelessWidget {
                 height: 24 / 18,
                 letterSpacing: -0.2,
                 fontWeight: FontWeight.w700,
-                color: HomeDesignTokens.textPrimary,
+                color: isDark
+                    ? AppColors.textPrimaryDark
+                    : HomeDesignTokens.textPrimary,
               ),
             ),
           ),
@@ -173,7 +177,15 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? _selectedText : HomeDesignTokens.textPrimary;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final chipBg = isDark ? AppColors.surfaceDark : HomeDesignTokens.surface;
+    final chipBorder = isDark ? AppColors.borderDark : _border;
+    final chipText =
+        isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
+    final selectedBg = isDark ? const Color(0xFF1E3A5F) : _selectedFill;
+    final selectedBorder = isDark ? const Color(0xFF60A5FA) : _selectedBorder;
+    final selectedText = isDark ? const Color(0xFF93C5FD) : _selectedText;
+    final fg = selected ? selectedText : chipText;
     return Padding(
       padding: EdgeInsets.only(right: 8.w),
       child: GestureDetector(
@@ -183,9 +195,9 @@ class _Chip extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 12.w),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? _selectedFill : HomeDesignTokens.surface,
+            color: selected ? selectedBg : chipBg,
             borderRadius: BorderRadius.circular(10.r),
-            border: Border.all(color: selected ? _selectedBorder : _border),
+            border: Border.all(color: selected ? selectedBorder : chipBorder),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

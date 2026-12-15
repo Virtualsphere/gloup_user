@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -236,6 +237,11 @@ class FirebaseNotificationService {
 
   static final _messaging = FirebaseMessaging.instance;
   static RemoteMessage? _pendingLaunchMessage;
+  static bool _initialized = false;
+  static bool _fetchingToken = false;
+  static StreamSubscription<RemoteMessage>? _onMessageSub;
+  static StreamSubscription<RemoteMessage>? _onMessageOpenedSub;
+  static StreamSubscription<String>? _onTokenRefreshSub;
 
   /// Notification that opened the app from a terminated state (if any).
   static RemoteMessage? takePendingLaunchMessage() {
@@ -248,7 +254,21 @@ class FirebaseNotificationService {
     _pendingLaunchMessage = null;
   }
 
+  /// Cancels registered Firebase Messaging listeners (useful in tests/teardown).
+  static Future<void> dispose() async {
+    await _onMessageSub?.cancel();
+    await _onMessageOpenedSub?.cancel();
+    await _onTokenRefreshSub?.cancel();
+    _onMessageSub = null;
+    _onMessageOpenedSub = null;
+    _onTokenRefreshSub = null;
+    _initialized = false;
+  }
+
   static Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
+
     // First-time users get the in-app soft prompt on the home screen
     // (NotificationPermissionSheet) before the OS dialog.
     if (LocalStorageService.getBool(_permissionPromptShownKey) ?? false) {
@@ -259,12 +279,12 @@ class FirebaseNotificationService {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
     // Foreground message handler
-    FirebaseMessaging.onMessage.listen((message) {
+    _onMessageSub = FirebaseMessaging.onMessage.listen((message) {
       handleRemoteMessage(message, isBackground: false);
     });
 
     // Notification tap when app is in background (not terminated)
-    FirebaseMessaging.onMessageOpenedApp.listen((message) {
+    _onMessageOpenedSub = FirebaseMessaging.onMessageOpenedApp.listen((message) {
       _scheduleNotificationNavigation(message.data);
     });
 
@@ -275,43 +295,50 @@ class FirebaseNotificationService {
       sound: true,
     );
 
-    // Cold start from notification tap
+    // Cold start from notification tap (fast IPC read)
     final initialMessage = await _messaging.getInitialMessage();
     if (initialMessage != null) {
       _pendingLaunchMessage = initialMessage;
     }
 
     // Listen for token refresh
-    _messaging.onTokenRefresh.listen((token) async {
+    _onTokenRefreshSub = _messaging.onTokenRefresh.listen((token) async {
       await LocalStorageService.setString(Keys.fcmToken, token);
       await _registerDeviceToken();
     });
 
-    // Fetch FCM token with retry logic
-    await _fetchFCMTokenWithRetry();
+    // Non-blocking token fetch + backend registration so offline launches
+    // never stall UI startup during backoff retries.
+    unawaited(_fetchFCMTokenWithRetry());
   }
 
   /// Saves the FCM token and registers device with backend.
   /// Called after login or when token refreshes.
   static Future<void> _fetchFCMTokenWithRetry() async {
+    if (_fetchingToken) return;
+    _fetchingToken = true;
     const maxRetries = 5;
     const retryDelays = [1, 2, 5, 10, 30]; // seconds
 
-    for (int attempt = 0; attempt < maxRetries; attempt++) {
-      try {
-        final token = await _messaging.getToken();
-        if (token != null && token.isNotEmpty) {
-          await LocalStorageService.setString(Keys.fcmToken, token);
-          await _registerDeviceToken();
-          return;
+    try {
+      for (int attempt = 0; attempt < maxRetries; attempt++) {
+        try {
+          final token = await _messaging.getToken();
+          if (token != null && token.isNotEmpty) {
+            await LocalStorageService.setString(Keys.fcmToken, token);
+            await _registerDeviceToken();
+            return;
+          }
+        } catch (_) {
+          // Retry on error
         }
-      } catch (_) {
-        // Retry on error
-      }
 
-      if (attempt < maxRetries - 1) {
-        await Future.delayed(Duration(seconds: retryDelays[attempt]));
+        if (attempt < maxRetries - 1) {
+          await Future.delayed(Duration(seconds: retryDelays[attempt]));
+        }
       }
+    } finally {
+      _fetchingToken = false;
     }
   }
 

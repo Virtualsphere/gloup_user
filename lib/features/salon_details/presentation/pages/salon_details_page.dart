@@ -21,7 +21,6 @@ import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_eve
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_state.dart';
 import 'package:tressy/features/salon_details/presentation/cubit/salon_details_page_cubit.dart';
 import 'package:tressy/features/salon_details/presentation/cubit/salon_details_page_state.dart';
-import 'package:tressy/features/salon_details/presentation/widgets/gloup_flash_card.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_details_action_bar.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_details_bottom_bar.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_details_sections.dart';
@@ -74,12 +73,12 @@ class SalonDetailsPageWrapper extends StatelessWidget {
 class _SalonDetailsPageState extends State<SalonDetailsPage>
     with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey _tabsAnchorKey = GlobalKey();
+  final ValueNotifier<bool> _tabsPinnedNotifier = ValueNotifier<bool>(false);
   late AnimationController _bottomNavController;
   late Animation<Offset> _bottomNavAnimation;
   List<SalonEntity> _nearbyUnisexSalons = const [];
   bool _isFavoriteLocal = false;
-  late final DateTime _flashEndTime =
-      DateTime.now().add(const Duration(hours: 2, minutes: 14));
 
   bool _resolveIsFavorite(BuildContext context) {
     try {
@@ -109,45 +108,30 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
     } catch (_) {}
   }
 
-  ServiceEntity? _pickFlashService(SalonDetailEntity salon) {
-    final discounted = salon.services
-        .where((s) => s.originalPrice != null && s.originalPrice! > s.price)
-        .toList();
-    if (discounted.isEmpty) return null;
-    discounted.sort((a, b) {
-      final discA = (a.originalPrice! - a.price) / a.originalPrice!;
-      final discB = (b.originalPrice! - b.price) / b.originalPrice!;
-      return discB.compareTo(discA);
-    });
-    return discounted.first;
-  }
-
   Widget _buildOffersAndFlashSection(
     BuildContext context,
     bool isDarkMode,
     SalonDetailEntity salon,
     Map<int, ServiceEntity> selectedServices,
   ) {
-    final discountedCount = salon.services
+    final discounted = salon.services
         .where((s) => s.originalPrice != null && s.originalPrice! > s.price)
-        .length;
+        .toList();
+    if (discounted.isEmpty) return const SizedBox.shrink();
+
+    final maxPct = discounted
+        .map((s) => (((s.originalPrice! - s.price) / s.originalPrice!) * 100)
+            .round())
+        .fold<int>(0, (a, b) => a > b ? a : b);
+
     final offers = [
       (
         true,
         Icons.percent_rounded,
-        discountedCount > 0
-            ? 'Save on $discountedCount services'
-            : '50% off up to ₹100',
-        'Use GLOWNEW · first booking',
-      ),
-      (
-        false,
-        Icons.account_balance_wallet_outlined,
-        '₹50 cashback',
-        'Pay via GloUp Wallet or UPI',
+        'Save on ${discounted.length} ${discounted.length == 1 ? 'service' : 'services'}',
+        maxPct > 0 ? 'Up to $maxPct% off menu prices' : 'Special menu pricing',
       ),
     ];
-    final flashService = _pickFlashService(salon);
 
     return ColoredBox(
       color: isDarkMode
@@ -172,7 +156,7 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                   ),
                 ),
                 Text(
-                  '${offers.length} offers',
+                  '${offers.length} ${offers.length == 1 ? 'offer' : 'offers'}',
                   style: GoogleFonts.inter(
                     fontSize: 12.sp,
                     color: HomeDesignTokens.textSecondary,
@@ -190,7 +174,7 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                 itemBuilder: (_, index) {
                   final (highlighted, icon, title, subtitle) = offers[index];
                   return Container(
-                    width: 230.w,
+                    width: 240.w,
                     padding:
                         EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
                     decoration: BoxDecoration(
@@ -264,16 +248,6 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                 },
               ),
             ),
-            if (flashService != null) ...[
-              SizedBox(height: 14.h),
-              GloUpFlashCard(
-                salonDetail: salon,
-                flashService: flashService,
-                flashEndTime: _flashEndTime,
-                isAdded: selectedServices.containsKey(flashService.id),
-                onBookFlash: _toggleService,
-              ),
-            ],
           ],
         ),
       ),
@@ -396,6 +370,7 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
   void dispose() {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _tabsPinnedNotifier.dispose();
     _bottomNavController.dispose();
     super.dispose();
   }
@@ -405,9 +380,71 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
     final screenHeight = context.screenHeight;
     final carouselHeight =
         screenHeight * SalonDetailDesignTokens.carouselHeightFraction;
-    final isCollapsed = _scrollController.hasClients &&
-        _scrollController.offset > (carouselHeight * 0.5);
+    final actionBarH = SalonDetailsActionBar.barHeight(context);
+
+    final ctx = _tabsAnchorKey.currentContext;
+    if (ctx != null) {
+      final ro = ctx.findRenderObject();
+      if (ro is RenderBox && ro.attached) {
+        final dy = ro.localToGlobal(Offset.zero).dy;
+        final pinned = dy <= actionBarH;
+        if (_tabsPinnedNotifier.value != pinned) {
+          _tabsPinnedNotifier.value = pinned;
+        }
+      }
+    }
+
+    final isCollapsed = _tabsPinnedNotifier.value ||
+        (_scrollController.hasClients &&
+            _scrollController.offset > (carouselHeight * 0.5));
     context.read<SalonDetailsPageCubit>().setCollapsed(isCollapsed);
+  }
+
+  Widget _buildTabBarRow(
+    BuildContext context, {
+    required bool isDarkMode,
+    required SalonDetailState detailState,
+    required SalonDetailsPageState pageState,
+    required SalonDetailsPageCubit pageCubit,
+  }) {
+    final salon = detailState.salonDetail;
+    final menuChip = salon != null && salon.services.isNotEmpty
+        ? GestureDetector(
+            onTap: () => _openMenuSheet(context, salon),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1F2937),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.list_rounded, size: 14, color: Colors.white),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Menu',
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : null;
+
+    return SalonHeaderSection(
+      isDarkMode: isDarkMode,
+      state: detailState,
+      activeTabIndex: pageState.activeTabIndex,
+      tabs: pageCubit.tabs,
+      onTabChanged: (index) {
+        context.read<SalonDetailsPageCubit>().setActiveTab(index);
+      },
+    ).buildPinnedTabBar(context, trailing: menuChip);
   }
 
   void _toggleService(ServiceEntity service) {
@@ -440,7 +477,6 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
     final screenHeight = context.screenHeight;
     final carouselHeight =
         screenHeight * SalonDetailDesignTokens.carouselHeightFraction;
-    final collapsedHeight = screenHeight * 0.08;
     final isDarkMode = context.theme.brightness == Brightness.dark;
 
     return BlocConsumer<SalonDetailBloc, SalonDetailState>(
@@ -458,28 +494,17 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
         return BlocBuilder<SalonDetailsPageCubit, SalonDetailsPageState>(
           builder: (context, pageState) {
             final pageCubit = context.read<SalonDetailsPageCubit>();
+            final tabBarWidget = _buildTabBarRow(
+              context,
+              isDarkMode: isDarkMode,
+              detailState: detailState,
+              pageState: pageState,
+              pageCubit: pageCubit,
+            );
             return Scaffold(
               backgroundColor: isDarkMode
                   ? AppColors.surfaceDark
                   : SalonDetailDesignTokens.pageBackground,
-              floatingActionButton: detailState.salonDetail != null &&
-                      detailState.salonDetail!.services.isNotEmpty
-                  ? FloatingActionButton.extended(
-                      onPressed: () =>
-                          _openMenuSheet(context, detailState.salonDetail!),
-                      backgroundColor: const Color(0xFF1F2937),
-                      foregroundColor: Colors.white,
-                      elevation: 4,
-                      icon: const Icon(Icons.list_rounded, size: 18),
-                      label: Text(
-                        'Menu',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    )
-                  : null,
               bottomNavigationBar: SalonDetailsBottomBar(
                 isDarkMode: isDarkMode,
                 bottomNavAnimation: _bottomNavAnimation,
@@ -559,30 +584,10 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                           },
                         ),
                       ),
-                      SliverPersistentHeader(
-                        pinned: true,
-                        delegate: SalonStickyHeaderDelegate(
-                          extent: 48 +
-                              (pageState.isCollapsed
-                                  ? collapsedHeight
-                                  : 0),
-                          child: Container(
-                            color: isDarkMode
-                                ? AppColors.surfaceDark
-                                : SalonDetailDesignTokens.pageBackground,
-                            alignment: Alignment.bottomCenter,
-                            child: SalonHeaderSection(
-                              isDarkMode: isDarkMode,
-                              state: detailState,
-                              activeTabIndex: pageState.activeTabIndex,
-                              tabs: pageCubit.tabs,
-                              onTabChanged: (index) {
-                                context
-                                    .read<SalonDetailsPageCubit>()
-                                    .setActiveTab(index);
-                              },
-                            ).buildPinnedTabBar(context),
-                          ),
+                      SliverToBoxAdapter(
+                        child: KeyedSubtree(
+                          key: _tabsAnchorKey,
+                          child: tabBarWidget,
                         ),
                       ),
                       SliverToBoxAdapter(
@@ -595,6 +600,18 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                         ),
                       ),
                     ],
+                  ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _tabsPinnedNotifier,
+                    builder: (context, pinned, _) {
+                      if (!pinned) return const SizedBox.shrink();
+                      return Positioned(
+                        top: SalonDetailsActionBar.barHeight(context),
+                        left: 0,
+                        right: 0,
+                        child: tabBarWidget,
+                      );
+                    },
                   ),
                   SalonDetailsActionBar(
                     isCollapsed: pageState.isCollapsed,

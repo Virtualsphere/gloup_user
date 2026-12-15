@@ -21,6 +21,9 @@ class SalonDetailsActionBar extends StatelessWidget {
     this.onToggleFavorite,
   });
 
+  static double barHeight(BuildContext context) =>
+      MediaQuery.of(context).padding.top + 56.0;
+
   @override
   Widget build(BuildContext context) {
     final topPad = MediaQuery.of(context).padding.top;
@@ -28,6 +31,7 @@ class SalonDetailsActionBar extends StatelessWidget {
       top: 0,
       left: 0,
       right: 0,
+      height: topPad + 56.0,
       child: Container(
         color: isCollapsed
             ? (isDarkMode ? AppColors.surfaceDark : Colors.white)

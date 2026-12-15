@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/network/dio_client.dart';
@@ -11,7 +11,8 @@ import 'package:tressy/core/utils/local_storage_service.dart';
 /// while the app is in the foreground.
 ///
 /// Backend Redis presence TTL is ~90s; interval stays under that with margin.
-class PresenceHeartbeatService with WidgetsBindingObserver {
+/// Lifecycle transitions are driven centrally by `AppLifecycleCoordinator`.
+class PresenceHeartbeatService {
   PresenceHeartbeatService._();
 
   static final PresenceHeartbeatService instance = PresenceHeartbeatService._();
@@ -20,12 +21,12 @@ class PresenceHeartbeatService with WidgetsBindingObserver {
 
   Timer? _timer;
   bool _started = false;
+  bool _inForeground = true;
 
-  /// Register lifecycle observer and start if already logged in.
+  /// Start heartbeats without blocking cold start when already logged in.
   static Future<void> initialize() async {
-    WidgetsBinding.instance.addObserver(instance);
     if (LocalStorageService.isLoggedIn) {
-      await instance.start();
+      unawaited(instance.start());
     }
   }
 
@@ -38,6 +39,7 @@ class PresenceHeartbeatService with WidgetsBindingObserver {
   Future<void> start() async {
     if (!LocalStorageService.isLoggedIn) return;
     _started = true;
+    _inForeground = true;
     await _setOnline(true);
     _restartTimer();
   }
@@ -51,32 +53,36 @@ class PresenceHeartbeatService with WidgetsBindingObserver {
     }
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_started && !LocalStorageService.isLoggedIn) return;
+  /// Triggered once by `AppLifecycleCoordinator` when returning to foreground.
+  void onAppResumed() {
+    _inForeground = true;
+    if (!LocalStorageService.isLoggedIn) return;
+    _started = true;
+    unawaited(_setOnline(true));
+    _restartTimer();
+  }
 
-    switch (state) {
-      case AppLifecycleState.resumed:
-        if (LocalStorageService.isLoggedIn) {
-          _started = true;
-          unawaited(_setOnline(true));
-          _restartTimer();
-        }
-      case AppLifecycleState.inactive:
-        break;
-      case AppLifecycleState.hidden:
-      case AppLifecycleState.paused:
-      case AppLifecycleState.detached:
-        _timer?.cancel();
-        _timer = null;
-        unawaited(_setOnline(false));
+  /// Triggered once per foreground->background transition by `AppLifecycleCoordinator`.
+  void onAppBackgrounded() {
+    _inForeground = false;
+    _timer?.cancel();
+    _timer = null;
+    if (_started && LocalStorageService.isLoggedIn) {
+      unawaited(_setOnline(false));
+    }
+  }
+
+  /// Re-pings online presence when network connectivity returns in foreground.
+  void onConnectivityRestored() {
+    if (_inForeground && _started && LocalStorageService.isLoggedIn) {
+      unawaited(_setOnline(true));
     }
   }
 
   void _restartTimer() {
     _timer?.cancel();
     _timer = Timer.periodic(_interval, (_) {
-      if (_started && LocalStorageService.isLoggedIn) {
+      if (_inForeground && _started && LocalStorageService.isLoggedIn) {
         unawaited(_setOnline(true));
       }
     });

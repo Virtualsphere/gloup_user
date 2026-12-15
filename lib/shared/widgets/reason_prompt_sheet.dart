@@ -11,12 +11,19 @@ class ReasonOption {
 }
 
 /// A non-blocking reason prompt bottom sheet with a 1-tap option and "Skip" choice.
+class ReasonPromptResult {
+  final String? reason;
+
+  const ReasonPromptResult({this.reason});
+}
+
 class ReasonPromptSheet extends StatefulWidget {
   final String title;
   final String? subtitle;
   final List<ReasonOption> reasons;
   final String skipButtonText;
   final String confirmButtonText;
+  final bool popWrappedResult;
 
   const ReasonPromptSheet({
     super.key,
@@ -25,7 +32,33 @@ class ReasonPromptSheet extends StatefulWidget {
     required this.reasons,
     this.skipButtonText = 'Skip',
     this.confirmButtonText = 'Submit',
+    this.popWrappedResult = false,
   });
+
+  /// Shows the bottom sheet and returns a [ReasonPromptResult] when the user
+  /// taps Skip or Submit, or `null` if dismissed via Back / scrim tap.
+  static Future<ReasonPromptResult?> showWithResult(
+    BuildContext context, {
+    required String title,
+    String? subtitle,
+    required List<ReasonOption> reasons,
+    String skipButtonText = 'Skip',
+    String confirmButtonText = 'Submit',
+  }) {
+    return showModalBottomSheet<ReasonPromptResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => ReasonPromptSheet(
+        title: title,
+        subtitle: subtitle,
+        reasons: reasons,
+        skipButtonText: skipButtonText,
+        confirmButtonText: confirmButtonText,
+        popWrappedResult: true,
+      ),
+    );
+  }
 
   /// Shows the bottom sheet and returns the selected reason code, or null if skipped/dismissed.
   static Future<String?> show(
@@ -108,7 +141,11 @@ class _ReasonPromptSheetState extends State<ReasonPromptSheet> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(null),
+                  onPressed: () => Navigator.of(context).pop(
+                    widget.popWrappedResult
+                        ? const ReasonPromptResult(reason: null)
+                        : null,
+                  ),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     foregroundColor: isDarkMode
@@ -151,7 +188,11 @@ class _ReasonPromptSheetState extends State<ReasonPromptSheet> {
                         _selectedCode = reason.code;
                       });
                       // Immediate 1-tap select and dismiss
-                      Navigator.of(context).pop(reason.code);
+                      Navigator.of(context).pop(
+                        widget.popWrappedResult
+                            ? ReasonPromptResult(reason: reason.code)
+                            : reason.code,
+                      );
                     },
                     borderRadius: BorderRadius.circular(12),
                     child: Container(

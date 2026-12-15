@@ -25,11 +25,22 @@ enum _NotificationRouteKind {
   category,
   personalProfile,
   inviteAndEarn,
+  notifications,
+  reviews,
+  support,
+  savedGuests,
 }
 
 /// Maps FCM [RemoteMessage.data] keys to [GoRouter] destinations.
 class NotificationRoutes {
   NotificationRoutes._();
+
+  static const Set<String> _shellTabLocations = {
+    RouteNames.home,
+    RouteNames.bookings,
+    RouteNames.favorites,
+    '/personal_profile',
+  };
 
   static const Map<String, _NotificationRouteKind> _typeAliases = {
     'booking': _NotificationRouteKind.bookings,
@@ -44,12 +55,23 @@ class NotificationRoutes {
     'offer': _NotificationRouteKind.home,
     'banner': _NotificationRouteKind.home,
     'profile': _NotificationRouteKind.profile,
+    'edit_profile': _NotificationRouteKind.profile,
+    'personal_profile': _NotificationRouteKind.personalProfile,
     'wallet': _NotificationRouteKind.wallet,
     'favorites': _NotificationRouteKind.favorites,
     'explore': _NotificationRouteKind.explore,
     'category': _NotificationRouteKind.category,
     'invite': _NotificationRouteKind.inviteAndEarn,
     'invite_and_earn': _NotificationRouteKind.inviteAndEarn,
+    'notification': _NotificationRouteKind.notifications,
+    'notifications': _NotificationRouteKind.notifications,
+    'review': _NotificationRouteKind.reviews,
+    'reviews': _NotificationRouteKind.reviews,
+    'rate_visit': _NotificationRouteKind.reviews,
+    'support': _NotificationRouteKind.support,
+    'help': _NotificationRouteKind.support,
+    'saved_guests': _NotificationRouteKind.savedGuests,
+    'guests': _NotificationRouteKind.savedGuests,
   };
 
   static const Map<String, String> _pathAliases = {
@@ -63,12 +85,23 @@ class NotificationRoutes {
     'explore': RouteNames.explore,
     '/profile': '/profile',
     'profile': '/profile',
+    '/edit_profile': '/profile',
+    'edit_profile': '/profile',
     '/personal_profile': '/personal_profile',
     'personal_profile': '/personal_profile',
     '/wallet': '/wallet',
     'wallet': '/wallet',
     '/invite_and_earn': '/invite_and_earn',
     'invite_and_earn': '/invite_and_earn',
+    '/notifications': '/notifications',
+    'notifications': '/notifications',
+    '/reviews': '/reviews',
+    'reviews': '/reviews',
+    '/support': '/support',
+    'support': '/support',
+    '/saved-guests': '/saved-guests',
+    'saved-guests': '/saved-guests',
+    'saved_guests': '/saved-guests',
     '/category': RouteNames.category,
     'category': RouteNames.category,
     '/salon-details': RouteNames.salonDetails,
@@ -85,12 +118,19 @@ class NotificationRoutes {
     final target = resolve(data);
     if (target == null) return;
 
-    if (target.extra != null) {
-      router.push(target.location, extra: target.extra);
+    if (_shellTabLocations.contains(target.location)) {
+      router.go(target.location);
       return;
     }
 
-    router.go(target.location);
+    // Never push detail pages directly on top of splash/launch routes; anchor on Home first
+    // so Back always lands on the bottom-navigation shell instead of a finished splash screen.
+    final currentPath = router.routerDelegate.currentConfiguration.uri.path;
+    if (currentPath == RouteNames.splash || currentPath.startsWith('/launch')) {
+      router.go(RouteNames.home);
+    }
+
+    router.push(target.location, extra: target.extra);
   }
 
   /// Returns null when [data] is empty or has no navigable target.
@@ -188,6 +228,14 @@ class NotificationRoutes {
         return const NotificationTarget(location: '/wallet');
       case _NotificationRouteKind.inviteAndEarn:
         return const NotificationTarget(location: '/invite_and_earn');
+      case _NotificationRouteKind.notifications:
+        return const NotificationTarget(location: '/notifications');
+      case _NotificationRouteKind.reviews:
+        return const NotificationTarget(location: '/reviews');
+      case _NotificationRouteKind.support:
+        return const NotificationTarget(location: '/support');
+      case _NotificationRouteKind.savedGuests:
+        return const NotificationTarget(location: '/saved-guests');
       case _NotificationRouteKind.category:
         return NotificationTarget(
           location: RouteNames.category,

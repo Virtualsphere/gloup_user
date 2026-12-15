@@ -60,7 +60,7 @@ class ReviewBookingSummaryCard extends StatelessWidget {
     String timeLabel = selectedTime?.trim() ?? '';
     if (timeLabel.isEmpty && selectedTimeSlot != null && selectedTimeSlot!.isNotEmpty) {
       timeLabel = selectedTimeSlot!.split('-').first.trim();
-    } else if (RegExp(r'^\d{1,2}:\d{2}$').hasMatch(timeLabel)) {
+    } else if (RegExp(r'^\d{1,2}:\d{2}(?::\d{2})?$').hasMatch(timeLabel)) {
       final parts = timeLabel.split(':');
       final hour = int.tryParse(parts[0]) ?? 0;
       final minute = int.tryParse(parts[1]) ?? 0;

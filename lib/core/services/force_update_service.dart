@@ -11,17 +11,27 @@ class ForceUpdateService {
   ForceUpdateService._();
 
   static const _playStorePackageId = 'com.gloup.userapp';
+  static const Duration _minResumeCheckInterval = Duration(hours: 6);
   static bool _inProgress = false;
+  static DateTime? _lastCheckedAt;
 
   /// Checks Play for an update and starts a blocking Immediate flow when
-  /// allowed. Safe to call on cold start and on [AppLifecycleState.resumed].
+  /// allowed. Safe to call on cold start (`force: true`) and on resume.
   /// Returns `true` if Play Immediate update UI was started successfully.
-  static Future<bool> checkAndForceUpdate() async {
+  static Future<bool> checkAndForceUpdate({bool force = false}) async {
     if (kIsWeb || !Platform.isAndroid) return false;
     if (_inProgress) return false;
 
+    final now = DateTime.now();
+    if (!force &&
+        _lastCheckedAt != null &&
+        now.difference(_lastCheckedAt!) < _minResumeCheckInterval) {
+      return false;
+    }
+
     _inProgress = true;
     try {
+      _lastCheckedAt = now;
       final info = await InAppUpdate.checkForUpdate();
       debugPrint('ForceUpdate: $info');
 

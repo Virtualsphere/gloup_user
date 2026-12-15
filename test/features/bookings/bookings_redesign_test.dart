@@ -11,6 +11,13 @@ import 'package:tressy/features/bookings/presentation/widgets/past_booking_card.
 import 'package:tressy/features/bookings/presentation/widgets/upcoming_booking_card.dart';
 
 void main() {
+  String futureYmd([int daysAhead = 5]) {
+    final d = DateTime.now().add(Duration(days: daysAhead));
+    return '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+  }
+
   AppointmentEntity sampleAppointment({
     String status = 'upcoming',
     double userRating = 0,
@@ -18,7 +25,7 @@ void main() {
   }) {
     return AppointmentEntity(
       id: 48213,
-      bookingDate: '2026-12-10',
+      bookingDate: futureYmd(),
       totalAmount: 1998,
       discountedAmount: 1757,
       appointmentStatus: status == 'cancelled' ? 'cancelled' : 'booked',

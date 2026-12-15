@@ -5,7 +5,10 @@ import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/services/analytics_route_observer.dart';
+import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:tressy/features/profile/domain/entities/profile_entity.dart';
+import 'package:tressy/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:tressy/features/profile/presentation/bloc/profile_state.dart';
 import 'package:tressy/features/slot_booking/presentation/bloc/slot_bloc.dart';
 import 'package:tressy/features/booking_confirmation/presentation/bloc/guest_bloc.dart';
 import 'package:tressy/features/auth/presentation/pages/about_you_page.dart';
@@ -24,6 +27,8 @@ import 'package:tressy/features/my_reviews/my_reviews.dart';
 import 'package:tressy/features/profile/presentation/pages/profile_page.dart';
 import 'package:tressy/features/profile/presentation/pages/settings.dart';
 import 'package:tressy/features/profile/presentation/pages/support.dart';
+import 'package:tressy/features/profile/presentation/pages/notifications_page.dart';
+import 'package:tressy/features/profile/presentation/pages/saved_guests_page.dart';
 import 'package:tressy/features/profile/presentation/pages/support_screens/cancellation.dart';
 import 'package:tressy/features/profile/presentation/pages/support_screens/dev_info.dart';
 import 'package:tressy/features/profile/presentation/pages/support_screens/faq.dart';
@@ -42,16 +47,68 @@ import 'package:tressy/shared/widgets/main_scaffold.dart';
 class AppRouter {
   AppRouter._();
 
+  static const Set<String> _protectedPaths = {
+    '/wallet',
+    '/notifications',
+    '/saved-guests',
+    '/invite_and_earn',
+    '/settings',
+    '/profile',
+    '/edit_profile',
+    '/reviews',
+    RouteNames.reviewConfirm,
+  };
+
+  static bool _hasAuthSession() {
+    try {
+      return LocalStorageService.isLoggedIn || LocalStorageService.hasActiveToken;
+    } catch (_) {
+      // LocalStorageService may be uninitialized in isolated router unit tests.
+      return false;
+    }
+  }
+
+  /// Centralized redirect guard for protected account/checkout routes.
+  @visibleForTesting
+  static String? guardRedirect({
+    required String matchedLocation,
+    required bool isAuthenticated,
+  }) {
+    if (!isAuthenticated && _protectedPaths.contains(matchedLocation)) {
+      return RouteNames.login;
+    }
+    return null;
+  }
+
+  static Map<String, dynamic>? _extraMap(Object? extra) {
+    if (extra is Map<String, dynamic>) return extra;
+    if (extra is Map) return Map<String, dynamic>.from(extra);
+    return null;
+  }
+
+  static ProfileEntity? _resolveProfileExtra(Object? extra) {
+    if (extra is ProfileEntity) return extra;
+    if (!sl.isRegistered<ProfileBloc>()) return null;
+    final state = sl<ProfileBloc>().state;
+    return switch (state) {
+      ProfileLoaded(:final profile) => profile,
+      ProfileUpdating(:final profile) => profile,
+      ProfileUpdateSuccess(:final profile) => profile,
+      ProfileUpdateFailure(:final profile) => profile,
+      _ => null,
+    };
+  }
+
   static final GoRouter router = GoRouter(
     initialLocation: RouteNames.splash,
     debugLogDiagnostics: true,
     observers: [AnalyticsRouteObserver()],
     routes: _routes,
     errorBuilder: (context, state) => _ErrorPage(error: state.error),
-    redirect: (context, state) {
-      // Add global redirect logic here (e.g., authentication)
-      return null;
-    },
+    redirect: (context, state) => guardRedirect(
+      matchedLocation: state.matchedLocation,
+      isAuthenticated: _hasAuthSession(),
+    ),
   );
 
   static final List<RouteBase> _routes = [
@@ -208,12 +265,13 @@ class AppRouter {
       path: RouteNames.salonDetails,
       name: RouteNames.salonDetails,
       builder: (context, state) {
-        // Get salon data from extra
-        final Map<String, dynamic>? salonData =
-            state.extra as Map<String, dynamic>?;
-        return SalonDetailsPageWrapper(
-          salonId: salonData?['salonId'] as String?,
-        );
+        final salonData = _extraMap(state.extra);
+        final salonId = salonData?['salonId']?.toString() ??
+            salonData?['store_id']?.toString() ??
+            state.uri.queryParameters['salonId'] ??
+            state.uri.queryParameters['storeId'] ??
+            state.uri.queryParameters['store_id'];
+        return SalonDetailsPageWrapper(salonId: salonId);
       },
       routes: [
         // Slot Booking route (child of salon details)
@@ -221,8 +279,7 @@ class AppRouter {
           path: 'slot-booking',
           name: RouteNames.slotBooking,
           builder: (context, state) {
-            // Get salon and service data from extra
-            final data = state.extra as Map<String, dynamic>?;
+            final data = _extraMap(state.extra);
             return BlocProvider(
               create: (context) => sl<SlotBloc>(),
               child: SlotBookingPage(bookingData: data),
@@ -234,8 +291,7 @@ class AppRouter {
               path: 'review-confirm',
               name: RouteNames.reviewConfirm,
               builder: (context, state) {
-                // Get complete booking data including slot timing
-                final data = state.extra as Map<String, dynamic>?;
+                final data = _extraMap(state.extra);
                 return BlocProvider(
                   create: (context) => sl<GuestBloc>(),
                   child: ReviewConfirmPage(bookingData: data),
@@ -252,12 +308,14 @@ class AppRouter {
       path: RouteNames.category,
       name: RouteNames.category,
       builder: (context, state) {
-        final Map<String, dynamic>? categoryData =
-            state.extra as Map<String, dynamic>?;
+        final categoryData = _extraMap(state.extra);
         return CategoryPage(
-          categoryName: categoryData?['categoryName'] as String?,
-          categoryIndex: categoryData?['categoryIndex'] as int?,
-          categoryId: categoryData?['categoryId'] as String?,
+          categoryName: categoryData?['categoryName'] as String? ??
+              state.uri.queryParameters['categoryName'],
+          categoryIndex: (categoryData?['categoryIndex'] as num?)?.toInt() ??
+              int.tryParse(state.uri.queryParameters['categoryIndex'] ?? ''),
+          categoryId: categoryData?['categoryId']?.toString() ??
+              state.uri.queryParameters['categoryId'],
         );
       },
     ),
@@ -308,6 +366,16 @@ class AppRouter {
       name: RouteNames.wallet,
       builder: (context, state) => Wallet(),
     ),
+    GoRoute(
+      path: '/notifications',
+      name: RouteNames.notifications,
+      builder: (context, state) => const NotificationsPage(),
+    ),
+    GoRoute(
+      path: '/saved-guests',
+      name: RouteNames.savedGuests,
+      builder: (context, state) => const SavedGuestsPage(),
+    ),
     //Invite And Earn
     GoRoute(
       path: '/invite_and_earn',
@@ -320,15 +388,23 @@ class AppRouter {
       path: '/settings',
       name: RouteNames.settings,
       builder: (context, state) {
-        final profile = state.extra as ProfileEntity;
+        final profile = _resolveProfileExtra(state.extra);
+        if (profile == null) {
+          return const ProfilePage();
+        }
         return Settings(profile: profile);
       },
     ),
 
-    //Profile
+    //Profile & edit profile alias
     GoRoute(
       path: '/profile',
       name: RouteNames.profile,
+      builder: (context, state) => const MyProfile(),
+    ),
+    GoRoute(
+      path: '/edit_profile',
+      name: RouteNames.editProfile,
       builder: (context, state) => const MyProfile(),
     ),
 
@@ -379,7 +455,7 @@ class _ErrorPage extends StatelessWidget {
               ),
             const SizedBox(height: 32),
             ElevatedButton(
-              onPressed: () => {},
+              onPressed: () => context.go(RouteNames.home),
               child: const Text('Go Home'),
             ),
           ],

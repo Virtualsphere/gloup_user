@@ -233,6 +233,7 @@ class SalonDetailsBottomBar extends StatelessWidget {
                                               ? service.originalPrice
                                               : null,
                                       'duration': service.duration,
+                                      'serviceFor': service.serviceFor,
                                       'discountPercentage':
                                           service.discountPercentage,
                                       'isPopular': service.isPopular,
@@ -250,6 +251,7 @@ class SalonDetailsBottomBar extends StatelessWidget {
                                               ? service.originalPrice
                                               : null,
                                       'duration': service.duration,
+                                      'serviceFor': service.serviceFor,
                                       'discountPercentage':
                                           service.discountPercentage,
                                       'isPopular': service.isPopular,

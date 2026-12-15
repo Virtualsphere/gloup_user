@@ -50,8 +50,8 @@ class _CancellationContent extends StatelessWidget {
             LegalSubSectionTitle(
                 CancellationPolicy.lessThanBeforeAppointmentTitle),
             const LegalBulletList(items: [
-              '50% refund.',
-              'Remaining amount retained to compensate salon slot blocking.',
+              'No refund.',
+              'Cancellations within 2 hours of the appointment are permitted without a refund to compensate salon slot blocking.',
             ]),
             LegalSubSectionTitle('No Show'),
             LegalBulletList(items: [

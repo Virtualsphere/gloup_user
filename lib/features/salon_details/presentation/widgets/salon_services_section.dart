@@ -65,84 +65,20 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     return _buildServicesSection(context, isDarkMode, salonDetail);
   }
 
-  int _parseDurationMinutes(String raw) {
-    final lower = raw.toLowerCase();
-    final numMatch = RegExp(r'\d+').firstMatch(lower);
-    final val = int.tryParse(numMatch?.group(0) ?? '') ?? 30;
-    if (lower.contains('hr') || lower.contains('hour')) return val * 60;
-    return val;
-  }
-
   List<ServiceEntity> _applyFilters(
     List<ServiceEntity> source,
     ServiceFilterState f,
     String genderFilter,
     String currentCategory,
   ) {
-    var list = source.where((s) {
-      if (_serviceSearchQuery.isNotEmpty) {
-        final q = _serviceSearchQuery.toLowerCase();
-        if (!s.name.toLowerCase().contains(q) &&
-            !s.category.toLowerCase().contains(q)) {
-          return false;
-        }
-      }
-      if (genderFilter != 'all') {
-        final g = _resolveServiceGender(s, salonDetail.gender);
-        if (g != 'unisex' && g != genderFilter) return false;
-      }
-      if (f.category != null && s.category != f.category) return false;
-      if (f.category == null &&
-          currentCategory != 'Featured' &&
-          s.category != currentCategory) {
-        return false;
-      }
-      if (f.maxPrice != null && s.price > f.maxPrice!) return false;
-      if (f.maxDurationMinutes != null &&
-          _parseDurationMinutes(s.duration) > f.maxDurationMinutes!) {
-        return false;
-      }
-      if (f.withOffersOnly &&
-          !(s.originalPrice != null && s.originalPrice! > s.price)) {
-        return false;
-      }
-      if (f.popularOnly && !s.isPopular) return false;
-      return true;
-    }).toList();
-
-    switch (f.sortBy) {
-      case 'price_low':
-        list.sort((a, b) => a.price.compareTo(b.price));
-        break;
-      case 'price_high':
-        list.sort((a, b) => b.price.compareTo(a.price));
-        break;
-      case 'duration_short':
-        list.sort((a, b) => _parseDurationMinutes(a.duration)
-            .compareTo(_parseDurationMinutes(b.duration)));
-        break;
-      case 'popular':
-        list.sort((a, b) => (b.isPopular ? 1 : 0).compareTo(a.isPopular ? 1 : 0));
-        break;
-      case 'biggest_discount':
-        list.sort((a, b) {
-          final discA = (a.originalPrice != null && a.originalPrice! > a.price)
-              ? (a.originalPrice! - a.price) / a.originalPrice!
-              : 0.0;
-          final discB = (b.originalPrice != null && b.originalPrice! > b.price)
-              ? (b.originalPrice! - b.price) / b.originalPrice!
-              : 0.0;
-          return discB.compareTo(discA);
-        });
-        break;
-      default:
-        if (currentCategory == 'Featured') {
-          final popular = list.where((s) => s.isPopular).toList();
-          final others = list.where((s) => !s.isPopular).toList();
-          list = [...popular, ...others];
-        }
-    }
-    return list;
+    return ServiceFilterState.apply(
+      source,
+      filter: f,
+      salonGender: salonDetail.gender,
+      genderFilter: genderFilter,
+      currentCategory: currentCategory,
+      searchQuery: _serviceSearchQuery,
+    );
   }
 
   Widget _buildServicesSection(
@@ -484,9 +420,10 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     final activeCount = _filterState.activeCount;
     return SizedBox(
       height: 34.h,
-      child: ListView(
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        children: [
+        child: Row(
+          children: [
           GestureDetector(
             onTap: () async {
               final picked = await ServicesFilterSheet.show(
@@ -624,19 +561,34 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
           ),
           SizedBox(width: 8.w),
           _inlineToggleChip(
-            label: 'With offers',
+            label: 'Highly booked',
+            active: _filterState.popularOnly,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                popularOnly: !_filterState.popularOnly)),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'Top offers',
             active: _filterState.withOffersOnly,
             onTap: () => setState(() => _filterState = _filterState.copyWith(
                 withOffersOnly: !_filterState.withOffersOnly)),
           ),
           SizedBox(width: 8.w),
           _inlineToggleChip(
-            label: 'Under 30 min',
-            active: _filterState.maxDurationMinutes == 30,
+            label: 'Under ₹49',
+            active: _filterState.maxPrice == 49,
             onTap: () => setState(() => _filterState = _filterState.copyWith(
-                  maxDurationMinutes:
-                      _filterState.maxDurationMinutes == 30 ? null : 30,
-                  clearMaxDuration: _filterState.maxDurationMinutes == 30,
+                  maxPrice: _filterState.maxPrice == 49 ? null : 49,
+                  clearMaxPrice: _filterState.maxPrice == 49,
+                )),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'Under ₹99',
+            active: _filterState.maxPrice == 99,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                  maxPrice: _filterState.maxPrice == 99 ? null : 99,
+                  clearMaxPrice: _filterState.maxPrice == 99,
                 )),
           ),
           if (_filterState.category != null) ...[
@@ -647,7 +599,17 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   () => _filterState = _filterState.copyWith(clearCategory: true)),
             ),
           ],
-          if (_filterState.maxPrice != null) ...[
+          if (_filterState.maxDurationMinutes != null) ...[
+            SizedBox(width: 8.w),
+            _removableChip(
+              'Under ${_filterState.maxDurationMinutes} min',
+              () => setState(() => _filterState =
+                  _filterState.copyWith(clearMaxDuration: true)),
+            ),
+          ],
+          if (_filterState.maxPrice != null &&
+              _filterState.maxPrice != 49 &&
+              _filterState.maxPrice != 99) ...[
             SizedBox(width: 8.w),
             _removableChip(
               'Under ₹${_filterState.maxPrice!.toInt()}',
@@ -655,7 +617,8 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   _filterState = _filterState.copyWith(clearMaxPrice: true)),
             ),
           ],
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -665,26 +628,32 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     required bool active,
     required VoidCallback onTap,
   }) {
+    final bgColor = active
+        ? (isDarkMode ? const Color(0xFF1E3A5F) : const Color(0xFFEFF6FF))
+        : (isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface);
+    final borderColor = active
+        ? (isDarkMode ? const Color(0xFF60A5FA) : const Color(0xFF93C5FD))
+        : (isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB));
+    final textColor = active
+        ? (isDarkMode ? const Color(0xFF93C5FD) : const Color(0xFF2563EB))
+        : (isDarkMode ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary);
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 11.w),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? const Color(0xFFEFF6FF) : HomeDesignTokens.surface,
+          color: bgColor,
           borderRadius: BorderRadius.circular(8.r),
-          border: Border.all(
-            color: active ? const Color(0xFF93C5FD) : const Color(0xFFE5E7EB),
-          ),
+          border: Border.all(color: borderColor),
         ),
         child: Text(
           label,
           style: GoogleFonts.inter(
             fontSize: 12.sp,
             fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active
-                ? const Color(0xFF2563EB)
-                : HomeDesignTokens.textPrimary,
+            color: textColor,
           ),
         ),
       ),
@@ -817,6 +786,31 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                         ),
                       ),
                     ),
+                  ] else if (_filterState.maxPrice != null) ...[
+                    SizedBox(width: 10.w),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton(
+                        onPressed: () => setState(() => _filterState =
+                            _filterState.copyWith(clearMaxPrice: true)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: HomeDesignTokens.textPrimary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: EdgeInsets.symmetric(vertical: 12.h),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12.r),
+                          ),
+                        ),
+                        child: Text(
+                          'Remove price filter',
+                          style: GoogleFonts.inter(
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -838,7 +832,8 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               Text(
                 [
                   if (_filterState.category != null) _filterState.category!,
-                  if (_filterState.withOffersOnly) 'with offers',
+                  if (_filterState.popularOnly) 'highly booked',
+                  if (_filterState.withOffersOnly) 'top offers',
                 ].join(' · '),
                 style: GoogleFonts.inter(
                   fontSize: 12.sp,

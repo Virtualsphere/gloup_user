@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/utils/category_image_resolver.dart';
 import 'package:tressy/features/home/data/models/service_category_model.dart';
@@ -59,14 +60,15 @@ class PopularServicesRail extends StatelessWidget {
                   ),
                   itemCount: services.length,
                   separatorBuilder: (_, __) => SizedBox(width: 12.w),
-                  itemBuilder: (context, i) => _card(services[i], i),
+                  itemBuilder: (context, i) => _card(context, services[i], i),
                 ),
         ),
       ],
     );
   }
 
-  Widget _card(ServiceCategoryModel s, int i) {
+  Widget _card(BuildContext context, ServiceCategoryModel s, int i) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final mrp = struckPrice(s);
     final image = CategoryImageResolver.resolveImagePath(
       categoryName: s.name,
@@ -80,9 +82,9 @@ class PopularServicesRail extends StatelessWidget {
         width: 150.w,
         padding: EdgeInsets.all(10.w),
         decoration: BoxDecoration(
-          color: HomeDesignTokens.surface,
+          color: isDark ? AppColors.surfaceDark : HomeDesignTokens.surface,
           borderRadius: BorderRadius.circular(HomeDesignTokens.cardRadius.r),
-          boxShadow: HomeDesignTokens.cardShadow,
+          boxShadow: isDark ? null : HomeDesignTokens.cardShadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,7 +95,9 @@ class PopularServicesRail extends StatelessWidget {
                 width: double.infinity,
                 height: 90.h,
                 child: ColoredBox(
-                  color: HomeDesignTokens.pageBackground,
+                  color: isDark
+                      ? AppColors.backgroundDark
+                      : HomeDesignTokens.pageBackground,
                   child: CategoryImage(
                     categoryName: s.name,
                     imageUrl: image,
@@ -111,7 +115,9 @@ class PopularServicesRail extends StatelessWidget {
                 fontSize: 13.sp,
                 height: 18 / 13,
                 fontWeight: FontWeight.w600,
-                color: HomeDesignTokens.textPrimary,
+                color: isDark
+                    ? AppColors.textPrimaryDark
+                    : HomeDesignTokens.textPrimary,
               ),
             ),
             SizedBox(height: 2.h),
@@ -127,7 +133,9 @@ class PopularServicesRail extends StatelessWidget {
                       fontSize: 12.sp,
                       height: 16 / 12,
                       fontWeight: FontWeight.w700,
-                      color: HomeDesignTokens.textPrimary,
+                      color: isDark
+                          ? AppColors.textPrimaryDark
+                          : HomeDesignTokens.textPrimary,
                     ),
                   ),
                   if (mrp != null) ...[
@@ -137,7 +145,9 @@ class PopularServicesRail extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 12.sp,
                         height: 16 / 12,
-                        color: HomeDesignTokens.textHint,
+                        color: isDark
+                            ? AppColors.textSecondaryDark
+                            : HomeDesignTokens.textHint,
                         decoration: TextDecoration.lineThrough,
                       ),
                     ),

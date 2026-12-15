@@ -9,6 +9,14 @@ class AppointmentsBloc extends Bloc<AppointmentsEvent, AppointmentsState> {
   AppointmentsBloc({required this.getAllAppointmentsUseCase})
       : super(const AppointmentsState()) {
     on<LoadAppointmentsEvent>(_onLoadAppointments);
+    on<ResetAppointmentsEvent>(_onResetAppointments);
+  }
+
+  void _onResetAppointments(
+    ResetAppointmentsEvent event,
+    Emitter<AppointmentsState> emit,
+  ) {
+    emit(const AppointmentsState());
   }
 
   Future<void> _onLoadAppointments(

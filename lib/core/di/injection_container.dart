@@ -328,8 +328,8 @@ Future<void> initializeDependencies() async {
   sl.registerLazySingleton(() => LogoutUseCase(sl()));
   sl.registerLazySingleton(() => DeleteProfileUseCase(sl()));
 
-// Bloc
-  sl.registerFactory(() => ProfileBloc(
+// Bloc - Registered as singleton so root tree and session lifecycle share the same instance
+  sl.registerLazySingleton<ProfileBloc>(() => ProfileBloc(
         getProfileUseCase: sl(),
         updateProfileUseCase: sl(),
         logoutUseCase: sl(),

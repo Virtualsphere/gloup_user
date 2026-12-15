@@ -160,15 +160,16 @@ class SalonDetailsSections extends StatelessWidget {
       );
     }
 
-    return Text(
-      salonDetail.about,
-      textAlign: TextAlign.left,
-      style: context.textTheme.bodyMedium?.copyWith(
-        color:
-            isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondary,
-        fontSize: 14,
-        height: 1.6,
-      ),
+    return _RichMarkdownBoldText(
+      text: salonDetail.about,
+      baseStyle: context.textTheme.bodyMedium?.copyWith(
+            color: isDarkMode
+                ? AppColors.textSecondaryDark
+                : AppColors.textSecondary,
+            fontSize: 14,
+            height: 1.6,
+          ) ??
+          const TextStyle(fontSize: 14, height: 1.6),
     );
   }
 
@@ -387,5 +388,55 @@ class SalonDetailsSections extends StatelessWidget {
               sectionKeys[tab],
             ))
         .toList();
+  }
+}
+
+class _RichMarkdownBoldText extends StatelessWidget {
+  final String text;
+  final TextStyle baseStyle;
+
+  const _RichMarkdownBoldText({
+    required this.text,
+    required this.baseStyle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final spans = <InlineSpan>[];
+    final pattern = RegExp(r'\*\*(.+?)\*\*');
+    var lastEnd = 0;
+
+    for (final match in pattern.allMatches(text)) {
+      if (match.start > lastEnd) {
+        spans.add(TextSpan(text: text.substring(lastEnd, match.start)));
+      }
+      final boldText = match.group(1) ?? '';
+      if (boldText.isNotEmpty) {
+        spans.add(TextSpan(
+          text: boldText,
+          style: baseStyle.copyWith(fontWeight: FontWeight.w700),
+        ));
+      }
+      lastEnd = match.end;
+    }
+
+    if (lastEnd < text.length) {
+      spans.add(TextSpan(
+        text: text.substring(lastEnd).replaceAll('**', ''),
+      ));
+    }
+
+    if (spans.isEmpty) {
+      return Text(
+        text.replaceAll('**', ''),
+        textAlign: TextAlign.left,
+        style: baseStyle,
+      );
+    }
+
+    return Text.rich(
+      TextSpan(style: baseStyle, children: spans),
+      textAlign: TextAlign.left,
+    );
   }
 }

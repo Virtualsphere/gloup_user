@@ -56,6 +56,8 @@ class RouteNames {
 
   //wallet
   static String wallet = 'wallet';
+  static String notifications = 'notifications';
+  static String savedGuests = 'saved_guests';
 
   //Profile
   static String profile = 'profile';

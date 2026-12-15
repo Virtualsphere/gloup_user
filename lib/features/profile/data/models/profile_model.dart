@@ -1,4 +1,5 @@
 import 'package:tressy/core/utils/image_url_resolver.dart';
+import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/features/profile/domain/entities/profile_entity.dart';
 import 'dart:io';
 import 'package:dio/dio.dart';
@@ -32,13 +33,11 @@ class ProfileModel extends ProfileEntity {
     );
 
     return ProfileModel(
-      id: json['id'] as int? ?? 0,
+      id: JsonParse.toInt(json['id']),
       firstname: (json['firstname'] as String?)?.trim() ?? '',
       lastname: (json['lastname'] as String?)?.trim() ?? '',
-      phone: json['phone'] is int
-          ? json['phone'] as int
-          : (int.tryParse(json['phone']?.toString() ?? '') ?? 0),
-      age: json['age'] as int? ?? 0,
+      phone: JsonParse.toInt(json['phone']),
+      age: JsonParse.toInt(json['age']),
       email: (json['email'] as String?)?.trim() ?? '',
       dateOfBirth: json['date_of_birth'] as String? ?? '',
       city: (json['city'] as String?)?.trim() ?? '',

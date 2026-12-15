@@ -198,6 +198,34 @@ class _BookingDetailsBottomSheetState
     );
   }
 
+  String _missingDetailsPrompt() {
+    final missingName = _validateName(_nameCtrl.text) != null;
+    final missingPhone = _validatePhone(_phoneCtrl.text) != null;
+    final missingEmail = _validateEmail(_emailCtrl.text) != null;
+    final missingGender = !Validators.isValidGender(_selectedGender);
+
+    final missing = <String>[
+      if (missingName) 'name',
+      if (missingPhone) 'phone',
+      if (missingEmail) 'email',
+      if (missingGender) 'gender',
+    ];
+
+    if (missing.length == 1) {
+      switch (missing.first) {
+        case 'email':
+          return 'Email is required before booking. Enter a valid email address.';
+        case 'name':
+          return 'Full name is required before booking.';
+        case 'phone':
+          return 'Mobile number is required before booking. Enter a 10-digit number.';
+        case 'gender':
+          return 'Gender is required before booking. Choose Male or Female.';
+      }
+    }
+    return 'Please complete the required details below to continue.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
@@ -247,7 +275,7 @@ class _BookingDetailsBottomSheetState
                 ),
                 SizedBox(height: AppSizes.spaceS),
                 Text(
-                  'Gender is required before booking. Choose Male or Female.',
+                  _missingDetailsPrompt(),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: isDarkMode
                             ? AppColors.textSecondaryDark

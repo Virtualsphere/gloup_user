@@ -20,3 +20,7 @@ class ToggleFavoriteEvent extends FavoritesEvent {
 class LoadFavoritesEvent extends FavoritesEvent {
   const LoadFavoritesEvent();
 }
+
+class ResetFavoritesEvent extends FavoritesEvent {
+  const ResetFavoritesEvent();
+}

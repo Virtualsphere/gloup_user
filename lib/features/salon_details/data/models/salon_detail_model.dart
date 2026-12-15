@@ -148,6 +148,14 @@ class SalonDetailModel {
   }
 }
 
+String _normalizeCategoryName(String? raw) {
+  final cleaned = (raw ?? 'Featured')
+      .replaceAll(RegExp(r'\s*-\s*[MFmf]\b'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  return cleaned.isEmpty ? 'Featured' : cleaned;
+}
+
 String? _parseServiceFor(Map<String, dynamic> json) {
   final raw = json['serviceFor'] ??
       json['service_for'] ??
@@ -236,7 +244,7 @@ class ServiceModel {
       originalPrice: originalPrice,
       discountPercentage: discountPercentage,
       isPopular: json['isPopular'] ?? false,
-      category: json['category'] ?? 'Featured',
+      category: _normalizeCategoryName(json['category']?.toString()),
       serviceFor: _parseServiceFor(json),
     );
   }

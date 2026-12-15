@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/features/category/domain/entities/category_entity.dart';
 import 'package:tressy/shared/widgets/category_image.dart';
@@ -21,6 +22,7 @@ class HomeSectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         HomeDesignTokens.screenGutter.w,
@@ -38,7 +40,9 @@ class HomeSectionHeading extends StatelessWidget {
                 height: 24 / 18,
                 letterSpacing: -0.2,
                 fontWeight: FontWeight.w700,
-                color: HomeDesignTokens.textPrimary,
+                color: isDark
+                    ? AppColors.textPrimaryDark
+                    : HomeDesignTokens.textPrimary,
               ),
             ),
           ),
@@ -93,6 +97,7 @@ class HomeCategoryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final shown = categories.take(maxItems).toList();
 
     return Column(
@@ -108,12 +113,12 @@ class HomeCategoryGrid extends StatelessWidget {
             horizontal: HomeDesignTokens.screenGutter.w,
           ),
           child: isLoading && shown.isEmpty
-              ? _skeleton()
+              ? _skeleton(isDark)
               : error != null && shown.isEmpty
-                  ? _error()
+                  ? _error(isDark)
                   : shown.isEmpty
                       ? const SizedBox.shrink()
-                      : _grid(shown),
+                      : _grid(shown, isDark),
         ),
       ],
     );
@@ -143,7 +148,7 @@ class HomeCategoryGrid extends StatelessWidget {
     return Column(key: key, children: rows);
   }
 
-  Widget _grid(List<CategoryEntity> items) {
+  Widget _grid(List<CategoryEntity> items, bool isDark) {
     return _rows(
       items.length,
       (i) {
@@ -159,10 +164,12 @@ class HomeCategoryGrid extends StatelessWidget {
                 height: 72.w,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  color: HomeDesignTokens.surface,
+                  color: isDark
+                      ? AppColors.surfaceDark
+                      : HomeDesignTokens.surface,
                   borderRadius:
                       BorderRadius.circular(HomeDesignTokens.tileRadius.r),
-                  boxShadow: HomeDesignTokens.cardShadow,
+                  boxShadow: isDark ? null : HomeDesignTokens.cardShadow,
                 ),
                 child: CategoryImage(
                   categoryName: c.label,
@@ -181,7 +188,9 @@ class HomeCategoryGrid extends StatelessWidget {
                   fontSize: 12.sp,
                   height: 16 / 12,
                   fontWeight: FontWeight.w600,
-                  color: HomeDesignTokens.textPrimary,
+                  color: isDark
+                      ? AppColors.textPrimaryDark
+                      : HomeDesignTokens.textPrimary,
                 ),
               ),
             ],
@@ -192,7 +201,7 @@ class HomeCategoryGrid extends StatelessWidget {
     );
   }
 
-  Widget _skeleton() {
+  Widget _skeleton(bool isDark) {
     return _rows(
       maxItems,
       (_) => Container(
@@ -200,7 +209,7 @@ class HomeCategoryGrid extends StatelessWidget {
         height: 72.w,
         margin: EdgeInsets.symmetric(horizontal: 4.w),
         decoration: BoxDecoration(
-          color: HomeDesignTokens.border,
+          color: isDark ? AppColors.borderDark : HomeDesignTokens.border,
           borderRadius: BorderRadius.circular(HomeDesignTokens.tileRadius.r),
         ),
       ),
@@ -208,7 +217,7 @@ class HomeCategoryGrid extends StatelessWidget {
     );
   }
 
-  Widget _error() {
+  Widget _error(bool isDark) {
     return Row(
       key: const Key('category_error'),
       children: [
@@ -217,7 +226,9 @@ class HomeCategoryGrid extends StatelessWidget {
             "Couldn't load categories",
             style: GoogleFonts.inter(
               fontSize: 13.sp,
-              color: HomeDesignTokens.textSecondary,
+              color: isDark
+                  ? AppColors.textSecondaryDark
+                  : HomeDesignTokens.textSecondary,
             ),
           ),
         ),

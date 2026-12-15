@@ -15,6 +15,14 @@ class FavoritesBloc extends Bloc<FavoritesEvent, FavoritesState> {
   }) : super(const FavoritesState()) {
     on<ToggleFavoriteEvent>(_onToggleFavorite);
     on<LoadFavoritesEvent>(_onLoadFavorites);
+    on<ResetFavoritesEvent>(_onResetFavorites);
+  }
+
+  void _onResetFavorites(
+    ResetFavoritesEvent event,
+    Emitter<FavoritesState> emit,
+  ) {
+    emit(const FavoritesState());
   }
 
   Future<void> _onToggleFavorite(
