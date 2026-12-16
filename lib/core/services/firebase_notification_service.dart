@@ -269,9 +269,9 @@ class FirebaseNotificationService {
     if (_initialized) return;
     _initialized = true;
 
-    // First-time users get the in-app soft prompt on the home screen
-    // (NotificationPermissionSheet) before the OS dialog.
-    if (LocalStorageService.getBool(_permissionPromptShownKey) ?? false) {
+    // Only request OS permission automatically if the user already accepted our
+    // soft prompt; never re-ask users who tapped "Not now".
+    if (LocalStorageService.getBool(_permissionAllowedKey) ?? false) {
       await requestPermission();
     }
 
@@ -354,6 +354,7 @@ class FirebaseNotificationService {
 
   static const String _permissionPromptShownKey =
       'notification_permission_prompt_shown';
+  static const String _permissionAllowedKey = 'notification_permission_allowed';
 
   /// Whether the in-app notification soft prompt should be shown: never shown
   /// before and notifications aren't already allowed.
@@ -366,6 +367,7 @@ class FirebaseNotificationService {
     if (status == AuthorizationStatus.authorized ||
         status == AuthorizationStatus.provisional) {
       await markPermissionPromptShown();
+      await markPermissionAllowed();
       return false;
     }
     return true;
@@ -374,6 +376,9 @@ class FirebaseNotificationService {
   static Future<void> markPermissionPromptShown() =>
       LocalStorageService.setBool(_permissionPromptShownKey, true);
 
+  static Future<void> markPermissionAllowed() =>
+      LocalStorageService.setBool(_permissionAllowedKey, true);
+
   /// Requests notification permission (call from home screen, not at startup).
   static Future<bool> requestPermission() async {
     final settings = await _messaging.requestPermission(
@@ -381,8 +386,13 @@ class FirebaseNotificationService {
       badge: true,
       sound: true,
     );
-    return settings.authorizationStatus == AuthorizationStatus.authorized ||
-        settings.authorizationStatus == AuthorizationStatus.provisional;
+    final granted =
+        settings.authorizationStatus == AuthorizationStatus.authorized ||
+            settings.authorizationStatus == AuthorizationStatus.provisional;
+    if (granted) {
+      await markPermissionAllowed();
+    }
+    return granted;
   }
 
   /// Sends the FCM token to the backend. Runs silently — no toast on success or failure.

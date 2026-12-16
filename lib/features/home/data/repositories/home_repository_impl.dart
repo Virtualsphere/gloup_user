@@ -28,6 +28,9 @@ class HomeRepositoryImpl implements HomeRepository {
           .map((model) => CarouselBannerEntity(
                 id: model.id,
                 imageUrl: model.imageUrl,
+                name: model.name,
+                color: model.color,
+                storeId: model.storeId,
               ))
           .toList();
       return Right(entities);

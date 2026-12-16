@@ -5,10 +5,16 @@ import 'package:tressy/shared/data/models/salon_model.dart';
 class CarouselBannerModel {
   final String id;
   final String imageUrl;
+  final String? name;
+  final String? color;
+  final String? storeId;
 
   CarouselBannerModel({
     required this.id,
     required this.imageUrl,
+    this.name,
+    this.color,
+    this.storeId,
   });
 
   factory CarouselBannerModel.fromJson(Map<String, dynamic> json,
@@ -21,6 +27,9 @@ class CarouselBannerModel {
     return CarouselBannerModel(
       id: json['id']?.toString() ?? '',
       imageUrl: fullImageUrl,
+      name: json['name']?.toString(),
+      color: json['color']?.toString(),
+      storeId: (json['store_id'] ?? json['storeId'])?.toString(),
     );
   }
 
@@ -28,6 +37,9 @@ class CarouselBannerModel {
     return {
       'id': id,
       'imageUrl': imageUrl,
+      'name': name,
+      'color': color,
+      'store_id': storeId,
     };
   }
 }

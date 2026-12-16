@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tressy/core/utils/duration_utils.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/cubit/salon_details_page_state.dart';
 
@@ -8,20 +9,28 @@ class SalonDetailsPageCubit extends Cubit<SalonDetailsPageState> {
 
   final List<String> tabs = const [
     'Services',
+    'Reviews',
+    'Photos',
+    'About',
+  ];
+
+  /// Exact Figma section stack order below the sticky tabs (Fixes #11 & #12).
+  static const List<String> sectionOrder = [
+    'Services',
+    'Photos',
+    'Reviews',
     'About',
     'Amenities',
-    'Team',
-    'Reviews',
     'Opening Hours',
     'Location',
   ];
 
   final Map<String, GlobalKey> sectionKeys = {
     'Services': GlobalKey(),
+    'Photos': GlobalKey(),
+    'Reviews': GlobalKey(),
     'About': GlobalKey(),
     'Amenities': GlobalKey(),
-    'Team': GlobalKey(),
-    'Reviews': GlobalKey(),
     'Opening Hours': GlobalKey(),
     'Location': GlobalKey(),
   };
@@ -65,6 +74,37 @@ class SalonDetailsPageCubit extends Cubit<SalonDetailsPageState> {
       .fold(0.0, (sum, service) => sum + service.price);
 
   int get serviceCount => state.selectedServices.length;
+
+  int get totalDurationMinutes =>
+      calculateTotalDurationMinutes(state.selectedServices.values);
+
+  double get totalSavings =>
+      calculateTotalSavings(state.selectedServices.values);
+
+  static int calculateTotalDurationMinutes(Iterable<ServiceEntity> services) {
+    return services.fold<int>(
+      0,
+      (sum, service) => sum + DurationUtils.parseMinutes(service.duration),
+    );
+  }
+
+  static double calculateTotalSavings(Iterable<ServiceEntity> services) {
+    return services.fold<double>(0.0, (sum, service) {
+      if (service.originalPrice != null &&
+          service.originalPrice! > service.price) {
+        return sum + (service.originalPrice! - service.price);
+      }
+      final rawPct = service.discountPercentage;
+      if (rawPct != null) {
+        final pct = int.tryParse(rawPct.replaceAll('%', '').trim()) ?? 0;
+        if (pct > 0 && pct < 100 && service.price > 0) {
+          final original = service.price / (1 - pct / 100);
+          return sum + (original - service.price);
+        }
+      }
+      return sum;
+    });
+  }
 
   int get highestOfferPercentage {
     if (state.selectedServices.isEmpty) return 0;

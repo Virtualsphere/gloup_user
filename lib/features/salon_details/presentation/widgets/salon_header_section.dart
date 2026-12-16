@@ -1,19 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/app_icons.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
-import 'package:tressy/core/constants/salon_detail_design_tokens.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_state.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_details_shimmers.dart';
-import 'package:tressy/shared/extensions/context_extensions.dart';
 
 class SalonHeaderSection extends StatelessWidget {
   final bool isDarkMode;
@@ -21,6 +17,7 @@ class SalonHeaderSection extends StatelessWidget {
   final int activeTabIndex;
   final List<String> tabs;
   final ValueChanged<int> onTabChanged;
+  final VoidCallback? onHoursTap;
 
   const SalonHeaderSection({
     super.key,
@@ -29,6 +26,7 @@ class SalonHeaderSection extends StatelessWidget {
     required this.activeTabIndex,
     required this.tabs,
     required this.onTabChanged,
+    this.onHoursTap,
   });
 
   @override
@@ -37,7 +35,7 @@ class SalonHeaderSection extends StatelessWidget {
         context: context, isDarkMode: isDarkMode, state: state);
   }
 
-  /// Floating white Salon Info Card (for overlapping hero gallery cleanly).
+  /// Floating white Salon Info Card overlapping the hero carousel (Figma 116-2).
   Widget buildFloatingCard(BuildContext context) {
     final sheetColor = isDarkMode
         ? AppColors.surfaceDark
@@ -45,60 +43,17 @@ class SalonHeaderSection extends StatelessWidget {
     return Stack(
       children: [
         Positioned(
-          top: 24,
+          top: 28,
           left: 0,
           right: 0,
           bottom: 0,
           child: ColoredBox(color: sheetColor),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
           child: state.isLoading || state.salonDetail == null
               ? SalonDetailsShimmers.buildHeaderShimmer(context, isDarkMode)
-              : Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: isDarkMode ? AppColors.surfaceDark : Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: isDarkMode
-                          ? AppColors.borderDark
-                          : const Color(0xFFE5E7EB),
-                    ),
-                    boxShadow: isDarkMode
-                        ? null
-                        : const [
-                            BoxShadow(
-                              color: Color(0x14000000),
-                              blurRadius: 16,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildTitleAndCrownSection(
-                        context,
-                        isDarkMode,
-                        state.salonDetail!,
-                      ),
-                      Divider(
-                        height: 18,
-                        thickness: 1,
-                        color: isDarkMode
-                            ? AppColors.borderDark
-                            : const Color(0xFFF1F5F9),
-                      ),
-                      _buildInfoSection(
-                        context,
-                        isDarkMode,
-                        state.salonDetail!,
-                      ),
-                    ],
-                  ),
-                ),
+              : _buildInfoCard(context, state.salonDetail!),
         ),
       ],
     );
@@ -107,6 +62,62 @@ class SalonHeaderSection extends StatelessWidget {
   /// Pinned tab bar widget.
   Widget buildPinnedTabBar(BuildContext context, {Widget? trailing}) =>
       _buildTabBar(context, isDarkMode, trailing: trailing);
+
+  Widget _buildInfoCard(BuildContext context, SalonDetailEntity salonDetail) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDarkMode ? AppColors.surfaceDark : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: isDarkMode
+            ? Border.all(color: AppColors.borderDark)
+            : null,
+        boxShadow: isDarkMode
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0F14181E),
+                  blurRadius: 2,
+                  offset: Offset(0, 1),
+                ),
+                BoxShadow(
+                  color: Color(0x0D14181E),
+                  blurRadius: 18,
+                  offset: Offset(0, 6),
+                ),
+              ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildTitleAndCrownSection(
+            context,
+            isDarkMode,
+            salonDetail,
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 1,
+            child: CustomPaint(
+              painter: _DashedLinePainter(
+                color: isDarkMode
+                    ? AppColors.borderDark
+                    : HomeDesignTokens.border,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _buildInfoSection(
+            context,
+            isDarkMode,
+            salonDetail,
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildInfoSheet({
     required BuildContext context,
@@ -130,7 +141,7 @@ class SalonHeaderSection extends StatelessWidget {
           children: [
             Expanded(
               child: Transform.translate(
-                offset: const Offset(0, -24),
+                offset: const Offset(0, -28),
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: state.isLoading || state.salonDetail == null
@@ -148,52 +159,7 @@ class SalonHeaderSection extends StatelessWidget {
                         )
                       : Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: isDarkMode
-                                  ? AppColors.surfaceDark
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: isDarkMode
-                                    ? AppColors.borderDark
-                                    : const Color(0xFFE5E7EB),
-                              ),
-                              boxShadow: isDarkMode
-                                  ? null
-                                  : const [
-                                      BoxShadow(
-                                        color: Color(0x14000000),
-                                        blurRadius: 16,
-                                        offset: Offset(0, 4),
-                                      ),
-                                    ],
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildTitleAndCrownSection(
-                                  context,
-                                  isDarkMode,
-                                  state.salonDetail!,
-                                ),
-                                Divider(
-                                  height: 18,
-                                  thickness: 1,
-                                  color: isDarkMode
-                                      ? AppColors.borderDark
-                                      : const Color(0xFFF1F5F9),
-                                ),
-                                _buildInfoSection(
-                                  context,
-                                  isDarkMode,
-                                  state.salonDetail!,
-                                ),
-                              ],
-                            ),
-                          ),
+                          child: _buildInfoCard(context, state.salonDetail!),
                         ),
                 ),
               ),
@@ -230,11 +196,12 @@ class SalonHeaderSection extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w700,
-                        fontSize: 20,
-                        height: 26 / 20,
+                        fontSize: 22,
+                        height: 30 / 22,
+                        letterSpacing: -0.4,
                         color: isDarkMode
                             ? AppColors.textPrimaryDark
-                            : const Color(0xFF111827),
+                            : HomeDesignTokens.textPrimary,
                       ),
                     ),
                   ),
@@ -246,7 +213,7 @@ class SalonHeaderSection extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0C8CE9),
+                        color: HomeDesignTokens.accentBlue,
                         borderRadius: BorderRadius.circular(9999),
                       ),
                       child: Text(
@@ -263,54 +230,23 @@ class SalonHeaderSection extends StatelessWidget {
                 ],
               ),
               if (categoriesLine.isNotEmpty) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   categoriesLine,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
-                    fontSize: 12,
+                    fontSize: 13,
+                    height: 18 / 13,
+                    fontWeight: FontWeight.w400,
                     color: isDarkMode
                         ? AppColors.textSecondaryDark
-                        : const Color(0xFF6B7280),
+                        : HomeDesignTokens.textSecondary,
                   ),
                 ),
               ],
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  if (salonDetail.isPremium) ...[
-                    Container(
-                      width: 22,
-                      height: 22,
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Color(0xFFFFC02E),
-                            Color(0xFFC88C00),
-                          ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: SvgPicture.asset(
-                          'assets/icons/ic_crown.svg',
-                          width: 12,
-                          height: 12,
-                          colorFilter: const ColorFilter.mode(
-                            Colors.white,
-                            BlendMode.srcIn,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  _buildSalonGenderTag(salonDetail.gender, isDarkMode),
-                ],
-              ),
+              const SizedBox(height: 5),
+              _buildSalonGenderTag(salonDetail.gender, isDarkMode),
             ],
           ),
         ),
@@ -323,11 +259,13 @@ class SalonHeaderSection extends StatelessWidget {
   Widget _buildStackedRatingBadge(
       SalonDetailEntity salonDetail, bool isDarkMode) {
     return Container(
+      width: 68,
       decoration: BoxDecoration(
         color: isDarkMode ? AppColors.surfaceDark : Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB),
+          color: isDarkMode ? AppColors.borderDark : HomeDesignTokens.border,
+          width: 1,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -335,8 +273,10 @@ class SalonHeaderSection extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            color: const Color(0xFF1E293B),
+            width: double.infinity,
+            height: 30,
+            color: HomeDesignTokens.ratingPillBg,
+            alignment: Alignment.center,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -344,7 +284,8 @@ class SalonHeaderSection extends StatelessWidget {
                   salonDetail.rating.toStringAsFixed(1),
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                    fontSize: 14,
+                    height: 20 / 14,
                     color: Colors.white,
                   ),
                 ),
@@ -352,33 +293,35 @@ class SalonHeaderSection extends StatelessWidget {
                 const Icon(
                   Icons.star_rounded,
                   color: Colors.white,
-                  size: 13,
+                  size: 12,
                 ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.only(top: 4, bottom: 5),
             child: Column(
               children: [
                 Text(
                   '${salonDetail.reviewCount}',
                   style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     fontSize: 11,
+                    height: 14 / 11,
                     color: isDarkMode
                         ? AppColors.textPrimaryDark
-                        : const Color(0xFF111827),
+                        : HomeDesignTokens.textPrimary,
                   ),
                 ),
                 Text(
                   salonDetail.reviewCount == 1 ? 'rating' : 'ratings',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w400,
-                    fontSize: 9,
+                    fontSize: 11,
+                    height: 14 / 11,
                     color: isDarkMode
                         ? AppColors.textSecondaryDark
-                        : const Color(0xFF6B7280),
+                        : HomeDesignTokens.textSecondary,
                   ),
                 ),
               ],
@@ -391,32 +334,40 @@ class SalonHeaderSection extends StatelessWidget {
 
   Widget _buildSalonGenderTag(String gender, bool isDarkMode) {
     final normalized = gender.toLowerCase().trim();
-    final labelColor =
-        isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF727272);
+    final labelColor = isDarkMode
+        ? AppColors.textSecondaryDark
+        : HomeDesignTokens.textSecondary;
 
     final List<Widget> icons;
     if (normalized.contains('unisex')) {
       icons = [
-        SvgPicture.asset(AppIcons.icMale,
-            width: 20, height: 20, fit: BoxFit.fitHeight),
-        SvgPicture.asset(AppIcons.icFemale,
-            width: 20, height: 20, fit: BoxFit.fitHeight),
+        Icon(Icons.male_rounded, size: 14, color: labelColor),
+        Transform.translate(
+          offset: const Offset(-2, 0),
+          child: const Icon(
+            Icons.female_rounded,
+            size: 14,
+            color: HomeDesignTokens.accentBlue,
+          ),
+        ),
       ];
     } else if ((normalized.contains('male') || normalized.contains('men')) &&
         !normalized.contains('women') &&
         !normalized.contains('female')) {
       icons = [
-        SvgPicture.asset(AppIcons.icMale,
-            width: 20, height: 20, fit: BoxFit.fitHeight),
+        Icon(Icons.male_rounded, size: 14, color: labelColor),
       ];
     } else if (normalized.contains('women') || normalized.contains('female')) {
       icons = [
-        SvgPicture.asset(AppIcons.icFemale,
-            width: 20, height: 20, fit: BoxFit.fitHeight),
+        const Icon(
+          Icons.female_rounded,
+          size: 14,
+          color: HomeDesignTokens.accentBlue,
+        ),
       ];
     } else {
       icons = [
-        Icon(Icons.wc, size: 20, color: labelColor),
+        Icon(Icons.wc, size: 14, color: labelColor),
       ];
     }
 
@@ -424,7 +375,7 @@ class SalonHeaderSection extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ...icons,
-        const SizedBox(width: 6),
+        const SizedBox(width: 5),
         Text(
           normalized.contains('unisex')
               ? 'Unisex salon'
@@ -432,12 +383,12 @@ class SalonHeaderSection extends StatelessWidget {
                   ? "Women's salon"
                   : (normalized.contains('men') || normalized.contains('male'))
                       ? "Men's salon"
-                      : gender,
+                      : 'Unisex salon',
           style: GoogleFonts.inter(
             fontSize: 12,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
             color: labelColor,
-            height: 20 / 12,
+            height: 16 / 12,
           ),
         ),
       ],
@@ -468,129 +419,211 @@ class SalonHeaderSection extends StatelessWidget {
     }
   }
 
+  String _formatHourLabel(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final match = RegExp(
+      r'^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(AM|PM))?$',
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (match == null) return trimmed;
+
+    var hour = int.tryParse(match.group(1)!) ?? 0;
+    final mins = int.tryParse(match.group(2)!) ?? 0;
+    var meridiem = match.group(3)?.toUpperCase();
+    if (meridiem == null) {
+      meridiem = hour >= 12 ? 'PM' : 'AM';
+      if (hour == 0) {
+        hour = 12;
+      } else if (hour > 12) {
+        hour -= 12;
+      }
+    } else if (hour == 0) {
+      hour = 12;
+    }
+    return mins == 0
+        ? '$hour $meridiem'
+        : '$hour:${mins.toString().padLeft(2, '0')} $meridiem';
+  }
+
+  String? _closedDaysSummary(Map<String, String> openingHours) {
+    final closed = <String>[];
+    for (final entry in openingHours.entries) {
+      if (entry.value.toLowerCase().contains('closed')) {
+        final day = entry.key.trim();
+        closed.add(day.length > 3 ? day.substring(0, 3) : day);
+      }
+    }
+    if (closed.isEmpty) return null;
+    return '${closed.take(2).join(', ')} closed';
+  }
+
   Widget _buildInfoSection(
       BuildContext context, bool isDarkMode, SalonDetailEntity salonDetail) {
     final distanceLabel = _computeDistanceLabel(context, salonDetail);
+    final iconColor =
+        isDarkMode ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
+    final secondaryColor = isDarkMode
+        ? AppColors.textSecondaryDark
+        : HomeDesignTokens.textSecondary;
+    final hasHours = salonDetail.openingTime.isNotEmpty &&
+        salonDetail.closingTime.isNotEmpty;
+    final openLabel = _formatHourLabel(salonDetail.openingTime);
+    final closeLabel = _formatHourLabel(salonDetail.closingTime);
+    final closedSummary = _closedDaysSummary(salonDetail.openingHours);
+    final hoursSuffix = salonDetail.isOpen
+        ? [
+            if (closeLabel.isNotEmpty) 'Closes $closeLabel',
+            if (closedSummary != null) closedSummary,
+          ].join(' · ')
+        : [
+            if (openLabel.isNotEmpty) 'Opens $openLabel',
+            if (closedSummary != null) closedSummary,
+          ].join(' · ');
+
+    var isAddressExpanded = false;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            SvgPicture.asset(
-              'assets/icons/ic_location.svg',
-              width: 16,
-              height: 16,
-              colorFilter: ColorFilter.mode(
-                isDarkMode
-                    ? AppColors.textSecondaryDark
-                    : const Color(0xFF737373),
-                BlendMode.srcIn,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                salonDetail.address,
-                style: GoogleFonts.inter(
-                  color: isDarkMode
-                      ? AppColors.textSecondaryDark
-                      : const Color(0xFF737373),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w400,
-                  height: 18 / 12,
+        StatefulBuilder(
+          builder: (context, setAddrState) => GestureDetector(
+            onTap: () => setAddrState(() => isAddressExpanded = !isAddressExpanded),
+            behavior: HitTestBehavior.opaque,
+            child: Row(
+              crossAxisAlignment: isAddressExpanded
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(top: isAddressExpanded ? 2 : 0),
+                  child: Icon(Icons.location_on_outlined,
+                      size: 15, color: iconColor),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (distanceLabel != null) ...[
-              const SizedBox(width: 8),
-              Text(
-                distanceLabel,
-                style: GoogleFonts.inter(
-                  color: isDarkMode
-                      ? AppColors.textPrimaryDark
-                      : const Color(0xFF111827),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    salonDetail.address,
+                    style: GoogleFonts.inter(
+                      color: secondaryColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
+                      height: 18 / 13,
+                    ),
+                    maxLines: isAddressExpanded ? 3 : 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-            ],
-          ],
+                const SizedBox(width: 4),
+                Icon(
+                  isAddressExpanded
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  size: 16,
+                  color: secondaryColor,
+                ),
+                if (distanceLabel != null) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    distanceLabel,
+                    style: GoogleFonts.inter(
+                      color: iconColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      height: 18 / 13,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SvgPicture.asset(
-              'assets/icons/ic_clock.svg',
-              width: 16,
-              height: 16,
-              colorFilter: ColorFilter.mode(
-                isDarkMode
-                    ? AppColors.textSecondaryDark
-                    : const Color(0xFF737373),
-                BlendMode.srcIn,
-              ),
-            ),
-            const SizedBox(width: 10),
+            Icon(Icons.access_time_rounded, size: 15, color: iconColor),
+            const SizedBox(width: 8),
             Expanded(
-              child: (salonDetail.openingTime.isNotEmpty &&
-                      salonDetail.closingTime.isNotEmpty)
-                  ? Text(
-                      '${salonDetail.isOpen ? 'Open now' : 'Closed'} · ${salonDetail.openingTime} - ${salonDetail.closingTime}',
+              child: hasHours
+                  ? Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: salonDetail.isOpen ? 'Open now' : 'Closed',
+                            style: GoogleFonts.inter(
+                              color: salonDetail.isOpen
+                                  ? const Color(0xFF2F8F62)
+                                  : AppColors.error,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              height: 18 / 13,
+                            ),
+                          ),
+                          if (hoursSuffix.isNotEmpty)
+                            TextSpan(
+                              text: ' · $hoursSuffix',
+                              style: GoogleFonts.inter(
+                                color: secondaryColor,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w400,
+                                height: 18 / 13,
+                              ),
+                            ),
+                        ],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        color: salonDetail.isOpen
-                            ? const Color(0xFF15803D)
-                            : AppColors.error,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        height: 16 / 12,
-                      ),
                     )
                   : Text(
                       'Hours not set',
                       style: GoogleFonts.inter(
-                        color: isDarkMode
-                            ? AppColors.textSecondaryDark
-                            : const Color(0xFF737373),
-                        fontSize: 12,
+                        color: secondaryColor,
+                        fontSize: 13,
                         fontStyle: FontStyle.italic,
-                        height: 16 / 12,
+                        height: 18 / 13,
                       ),
                     ),
             ),
-            if (tabs.contains('Opening Hours'))
+            if (onHoursTap != null || tabs.contains('Opening Hours')) ...[
+              const SizedBox(width: 6),
               GestureDetector(
-                onTap: () => onTabChanged(tabs.indexOf('Opening Hours')),
+                onTap: () {
+                  if (onHoursTap != null) {
+                    onHoursTap!();
+                  } else if (tabs.contains('Opening Hours')) {
+                    onTabChanged(tabs.indexOf('Opening Hours'));
+                  }
+                },
+                behavior: HitTestBehavior.opaque,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       'Hours',
                       style: GoogleFonts.inter(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF2563EB),
+                        height: 18 / 13,
+                        color: HomeDesignTokens.accentBlue,
                       ),
                     ),
+                    const SizedBox(width: 2),
                     const Icon(
                       Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: Color(0xFF2563EB),
+                      size: 15,
+                      color: HomeDesignTokens.accentBlue,
                     ),
                   ],
                 ),
               ),
+            ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
         SizedBox(
           width: double.infinity,
-          height: 36,
+          height: 34,
           child: OutlinedButton.icon(
             onPressed: () async {
               final lat = salonDetail.location.latitude;
@@ -602,103 +635,51 @@ class SalonHeaderSection extends StatelessWidget {
             },
             icon: Icon(
               Icons.near_me_outlined,
-              size: 15,
-              color: isDarkMode
-                  ? AppColors.textPrimaryDark
-                  : const Color(0xFF111827),
+              size: 14,
+              color: iconColor,
             ),
             label: Text(
               'Directions',
               style: GoogleFonts.inter(
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: isDarkMode
-                    ? AppColors.textPrimaryDark
-                    : const Color(0xFF111827),
+                fontWeight: FontWeight.w500,
+                height: 16 / 13,
+                color: iconColor,
               ),
             ),
             style: OutlinedButton.styleFrom(
+              backgroundColor:
+                  isDarkMode ? AppColors.surfaceDark : Colors.white,
               side: BorderSide(
-                color: isDarkMode
-                    ? AppColors.borderDark
-                    : const Color(0xFFCBD5E1),
+                color:
+                    isDarkMode ? AppColors.borderDark : HomeDesignTokens.border,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
-              padding: EdgeInsets.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
           ),
         ),
-        if (salonDetail.languages.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SvgPicture.asset(
-                'assets/icons/ic_translate.svg',
-                width: 16,
-                height: 16,
-                colorFilter: ColorFilter.mode(
-                  isDarkMode
-                      ? AppColors.textSecondaryDark
-                      : const Color(0xFF737373),
-                  BlendMode.srcIn,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: salonDetail.languages
-                      .map((lang) => _buildLanguageBadge(lang, isDarkMode))
-                      .toList(),
-                ),
-              ),
-            ],
-          ),
-        ],
       ],
     );
   }
 
-  Widget _buildLanguageBadge(String language, bool isDarkMode) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: isDarkMode
-            ? const Color(0xFFEDEDED).withValues(alpha: 0.2)
-            : const Color(0xFFEDEDED),
-        borderRadius: BorderRadius.circular(9999),
-      ),
-      child: Text(
-        language,
-        style: GoogleFonts.inter(
-          color: isDarkMode
-              ? AppColors.textSecondaryDark
-              : const Color(0xFF737373),
-          fontSize: 10,
-          fontWeight: FontWeight.w500,
-          height: 15 / 10,
-        ),
-      ),
-    );
-  }
-
   Widget _buildTabBar(BuildContext context, bool isDarkMode, {Widget? trailing}) {
+    final activeTextColor =
+        isDarkMode ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
+    final inactiveTextColor = isDarkMode
+        ? AppColors.textSecondaryDark
+        : HomeDesignTokens.textSecondary;
+
     return Container(
       width: double.infinity,
+      height: 44,
       decoration: BoxDecoration(
-        color: isDarkMode
-            ? AppColors.surfaceDark
-            : SalonDetailDesignTokens.pageBackground,
-        border: const Border(
+        color: isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface,
+        border: Border(
           bottom: BorderSide(
-            color: SalonDetailDesignTokens.tabBarDivider,
+            color: isDarkMode ? AppColors.borderDark : HomeDesignTokens.border,
             width: 1,
           ),
         ),
@@ -708,45 +689,49 @@ class SalonHeaderSection extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(horizontal: AppSizes.paddingM),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: tabs.asMap().entries.map((entry) {
                   final index = entry.key;
                   final tab = entry.value;
                   final isActive = activeTabIndex == index;
+                  final isLast = index == tabs.length - 1;
 
-                  return GestureDetector(
-                    onTap: () => onTabChanged(index),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppSizes.paddingL,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: isActive
-                                ? (isDarkMode
-                                    ? AppColors.primaryDark
-                                    : AppColors.primary)
-                                : Colors.transparent,
-                            width: 3,
-                          ),
-                        ),
-                      ),
-                      child: Text(
-                        tab,
-                        style: context.textTheme.bodyMedium?.copyWith(
-                          color: isActive
-                              ? (isDarkMode
-                                  ? AppColors.primaryDark
-                                  : AppColors.primary)
-                              : (isDarkMode
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondary),
-                          fontWeight:
-                              isActive ? FontWeight.bold : FontWeight.normal,
-                          fontSize: 14,
+                  return Padding(
+                    padding: EdgeInsets.only(right: isLast ? 0 : 26),
+                    child: GestureDetector(
+                      onTap: () => onTabChanged(index),
+                      behavior: HitTestBehavior.opaque,
+                      child: IntrinsicWidth(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Text(
+                                tab,
+                                style: GoogleFonts.inter(
+                                  color: isActive
+                                      ? activeTextColor
+                                      : inactiveTextColor,
+                                  fontWeight: isActive
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                  fontSize: 14,
+                                  height: 20 / 14,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              height: 3,
+                              decoration: BoxDecoration(
+                                color: isActive
+                                    ? activeTextColor
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -795,4 +780,29 @@ class SalonStickyHeaderDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(covariant SalonStickyHeaderDelegate oldDelegate) {
     return extent != oldDelegate.extent || child != oldDelegate.child;
   }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  final Color color;
+
+  const _DashedLinePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    const dashWidth = 4.0;
+    const dashSpace = 4.0;
+    double x = 0;
+    while (x < size.width) {
+      final end = (x + dashWidth).clamp(0.0, size.width);
+      canvas.drawLine(Offset(x, 0.5), Offset(end, 0.5), paint);
+      x += dashWidth + dashSpace;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedLinePainter oldDelegate) =>
+      oldDelegate.color != color;
 }

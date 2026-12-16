@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:provider/provider.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
@@ -23,7 +24,6 @@ import 'package:tressy/features/category/presentation/bloc/category_event.dart';
 import 'package:tressy/features/category/presentation/bloc/category_state.dart';
 import 'package:tressy/features/home/data/datasources/service_discovery_datasource.dart';
 import 'package:tressy/features/home/data/models/service_category_model.dart';
-import 'package:tressy/features/home/presentation/pages/services_at_49_page.dart';
 import 'package:tressy/features/home/presentation/widgets/home_category_grid.dart';
 import 'package:tressy/features/home/presentation/widgets/home_hero_banner.dart';
 import 'package:tressy/features/home/presentation/widgets/popular_services_rail.dart';
@@ -68,8 +68,11 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
-  /// GPS-off soft prompt (Figma 38) is shown at most once per app session.
+  /// GPS-off soft prompt (Figma 38 / GPS sheet) is shown at most once per app session.
   static bool _gpsPromptShownThisSession = false;
+
+  /// Screen 39 ("Allow location in Settings") shown automatically once per session when blocked.
+  static bool _blockedPromptShownThisSession = false;
 
   /// Location permission is permanently denied (Figma 39 banner).
   bool _locationBlocked = false;
@@ -183,6 +186,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context,
       initial: _filters,
       countFor: _countSalons,
+      serviceOptions: FiltersSheet.optionsFromCategories(
+        context.read<CategoryBloc>().state.categories,
+      ),
     );
     if (picked != null) _onFiltersChanged(picked);
   }
@@ -272,16 +278,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  void _openServices({ServiceCategoryModel? category}) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ServicesAt49Page(
-          initialCategory: category?.name ?? 'All',
-          categoryId: category?.id,
-          sex: _servicesSex,
-        ),
-      ),
+  void _openPopularServiceCategory({ServiceCategoryModel? service}) {
+    GoRouter.of(context).push(
+      RouteNames.category,
+      extra: service == null
+          ? const {
+              'categoryName': 'All',
+              'categoryIndex': 0,
+              'categoryId': 'all',
+            }
+          : {
+              'categoryName': service.name,
+              'categoryId': service.id,
+            },
     );
   }
 
@@ -478,7 +487,34 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final allowed = await NotificationPermissionSheet.show(context);
     await FirebaseNotificationService.markPermissionPromptShown();
     if (allowed) {
+      await FirebaseNotificationService.markPermissionAllowed();
       await FirebaseNotificationService.requestPermission();
+    }
+  }
+
+  Future<void> _openLocationSettingsSafe() async {
+    _recheckLocationOnResume = true;
+    var opened = false;
+    try {
+      opened = await Geolocator.openLocationSettings();
+    } catch (_) {}
+    if (!opened) {
+      try {
+        opened = await Geolocator.openAppSettings();
+      } catch (_) {}
+    }
+    if (!opened) {
+      try {
+        await ph.openAppSettings();
+      } catch (_) {}
+    }
+  }
+
+  Future<bool> _isLocationPermanentlyDenied() async {
+    try {
+      return await ph.Permission.locationWhenInUse.isPermanentlyDenied;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -505,19 +541,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         debugPrint('Location services are disabled');
         if (!_gpsPromptShownThisSession && mounted) {
           _gpsPromptShownThisSession = true;
-          bool turnOn = false;
-          bool enterManually = false;
-          await LocationPermissionDialog.show(
+          final openSettings = await LocationRequiredDialog.show(
             context,
-            onAllow: () => turnOn = true,
-            onDeny: () {},
-            onEnterManually: () => enterManually = true,
+            type: LocationRequiredDialogType.serviceDisabled,
           );
-          if (turnOn) {
-            _recheckLocationOnResume = true;
-            await Geolocator.openLocationSettings();
-          } else if (enterManually && mounted) {
-            await _openLocationPicker();
+          if (openSettings == true) {
+            await _openLocationSettingsSafe();
           }
         }
         return;
@@ -525,6 +554,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
       // Check location permissions
       LocationPermission permission = await Geolocator.checkPermission();
+      var systemDialogSuppressed = false;
       if (permission == LocationPermission.denied) {
         // Show pre-permission dialog once per install
         final dialogShown =
@@ -549,22 +579,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           }
         }
 
+        final sw = Stopwatch()..start();
         permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
+        sw.stop();
+        if (permission == LocationPermission.denied &&
+            sw.elapsedMilliseconds < 250) {
+          systemDialogSuppressed = await _isLocationPermanentlyDenied();
+        }
+        if (permission == LocationPermission.denied && !systemDialogSuppressed) {
           await _setChennaiDefault();
           debugPrint('Location permission denied');
           return;
         }
       }
 
-      if (permission == LocationPermission.deniedForever) {
+      if (permission == LocationPermission.deniedForever ||
+          systemDialogSuppressed ||
+          (permission == LocationPermission.denied &&
+              await _isLocationPermanentlyDenied())) {
         // Keep a location the user picked manually; otherwise fall back.
         if (LocalStorageService.getDouble('user_latitude') == null) {
           await _setChennaiDefault();
         } else {
           setState(() => _isLoadingLocation = false);
         }
-        if (mounted) setState(() => _locationBlocked = true);
+        if (mounted) {
+          setState(() => _locationBlocked = true);
+          if (!_blockedPromptShownThisSession) {
+            _blockedPromptShownThisSession = true;
+            await _fixBlockedLocation();
+          }
+        }
         debugPrint('Location permission denied forever');
         return;
       }
@@ -655,7 +700,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       cancelLabel: place.isNotEmpty ? 'Keep using $place' : null,
     );
     if (openSettings == true) {
-      await Geolocator.openAppSettings();
+      _recheckLocationOnResume = true;
+      var opened = false;
+      try {
+        opened = await Geolocator.openAppSettings();
+      } catch (_) {}
+      if (!opened) {
+        try {
+          await ph.openAppSettings();
+        } catch (_) {}
+      }
     }
   }
 
@@ -895,6 +949,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       child: HomeHeroBanner(
                         banners: state.carouselBanners,
                         isLoading: state.isCarouselLoading,
+                        onBannerTap: (banner) {
+                          GoRouter.of(context).push(
+                            RouteNames.bannerOffers,
+                            extra: {
+                              'bannerId': banner.id,
+                              'bannerTitle': banner.name,
+                            },
+                          );
+                        },
                       ),
                     ),
 
@@ -930,9 +993,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       child: PopularServicesRail(
                         services: _popularServiceItems,
                         isLoading: _popularServicesLoading,
-                        onSeeAll: _openServices,
+                        onSeeAll: _openPopularServiceCategory,
                         onServiceTap: (service) =>
-                            _openServices(category: service),
+                            _openPopularServiceCategory(service: service),
                       ),
                     ),
 

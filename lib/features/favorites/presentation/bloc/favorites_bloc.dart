@@ -86,7 +86,10 @@ class FavoritesBloc extends Bloc<FavoritesEvent, FavoritesState> {
   ) async {
     emit(state.copyWith(listStatus: FavoritesListStatus.loading));
 
-    final result = await getFavoritesUseCase();
+    final result = await getFavoritesUseCase(
+      latitude: event.latitude,
+      longitude: event.longitude,
+    );
 
     result.fold(
       (failure) {

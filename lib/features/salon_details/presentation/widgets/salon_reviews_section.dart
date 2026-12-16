@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/cubit/salon_details_page_cubit.dart';
 import 'package:tressy/shared/extensions/context_extensions.dart';
@@ -73,151 +75,116 @@ class SalonReviewsSection extends StatelessWidget {
       salonDetail.reviews,
     );
     final totalReviews = salonDetail.reviewCount;
+    final filteredReviews = activeReviewFilterIndex == 0
+        ? salonDetail.reviews
+        : salonDetail.reviews
+            .where((r) => r.rating.round() == (6 - activeReviewFilterIndex))
+            .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ReviewSummaryWidget(
-          averageRating: salonDetail.rating,
-          totalReviews: totalReviews,
-          starCounts: starCounts,
-        ),
-        AppSizes.heightL,
-        SizedBox(
-          height: 36,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: 6,
-            itemBuilder: (context, index) {
-              final isActive = activeReviewFilterIndex == index;
-              String label;
-              int count;
-
-              if (index == 0) {
-                label = 'All';
-                count = totalReviews;
-              } else {
-                final stars = 6 - index;
-                label = '$stars ★';
-                count = starCounts[stars] ?? 0;
-              }
-
-              return GestureDetector(
-                onTap: () => onReviewFilterChanged(index),
-                child: Container(
-                  margin: EdgeInsets.only(right: AppSizes.paddingM),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSizes.paddingL,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? (isDarkMode
-                            ? AppColors.primaryDark
-                            : AppColors.primary)
-                        : (isDarkMode
-                            ? AppColors.textSecondary.withValues(alpha: 0.2)
-                            : AppColors.textSecondary.withValues(alpha: 0.15)),
-                    borderRadius:
-                        BorderRadius.circular(AppSizes.radiusCircular),
-                  ),
-                  child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (index > 0) ...[
-                          Icon(
-                            Icons.star,
-                            size: 14,
-                            color: isActive
-                                ? (isDarkMode
-                                    ? AppColors.black
-                                    : AppColors.white)
-                                : (isDarkMode
-                                    ? AppColors.textSecondaryDark
-                                    : AppColors.textSecondary),
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Text(
-                          index == 0
-                              ? '$label ($count)'
-                              : '${6 - index} ($count)',
-                          style: TextStyle(
-                            color: isActive
-                                ? (isDarkMode
-                                    ? AppColors.black
-                                    : AppColors.white)
-                                : (isDarkMode
-                                    ? AppColors.textSecondaryDark
-                                    : AppColors.textSecondary),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: ReviewSummaryWidget(
+            averageRating: salonDetail.rating,
+            totalReviews: totalReviews,
+            starCounts: starCounts,
           ),
         ),
-        AppSizes.heightL,
-        Column(
-          children: [
-            ...salonDetail.reviews.map((review) {
-              return ReviewCard(
-                userName: review.userName,
-                userImage: review.userImage,
-                timeAgo: review.timeAgo,
-                rating: review.rating,
-                reviewText: review.reviewText,
-              );
-            }),
-            AppSizes.heightS,
-            if (onSeeAll != null)
-              OutlinedButton(
-                onPressed: onSeeAll,
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(
-                    color: isDarkMode
-                        ? AppColors.textSecondary.withValues(alpha: 0.3)
-                        : AppColors.textSecondary.withValues(alpha: 0.2),
-                    width: 1,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSizes.paddingL,
-                    vertical: AppSizes.paddingM,
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'See all ($totalReviews reviews)',
-                      style: context.textTheme.bodyMedium?.copyWith(
-                        color: isDarkMode
-                            ? AppColors.textPrimaryDark
-                            : AppColors.textPrimary,
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 36,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: List.generate(6, (index) {
+                final isActive = activeReviewFilterIndex == index;
+                final label = index == 0
+                    ? 'Most relevant'
+                    : '${6 - index} ★ · ${starCounts[6 - index] ?? 0}';
+
+                return Padding(
+                  padding: EdgeInsets.only(right: index < 5 ? 8 : 0),
+                  child: GestureDetector(
+                    onTap: () => onReviewFilterChanged(index),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isActive
+                            ? (isDarkMode
+                                ? const Color(0xFF1E3A5F)
+                                : HomeDesignTokens.accentBlueBg)
+                            : (isDarkMode
+                                ? AppColors.surfaceDark
+                                : HomeDesignTokens.surface),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: isActive
+                              ? (isDarkMode
+                                  ? Colors.white
+                                  : HomeDesignTokens.textPrimary)
+                              : (isDarkMode
+                                  ? AppColors.borderDark
+                                  : HomeDesignTokens.border),
+                          width: isActive ? 1.2 : 1,
+                        ),
+                      ),
+                      child: Text(
+                        label,
+                        style: GoogleFonts.inter(
+                          color: isDarkMode
+                              ? AppColors.textPrimaryDark
+                              : HomeDesignTokens.textPrimary,
+                          fontSize: 13,
+                          fontWeight:
+                              isActive ? FontWeight.w600 : FontWeight.w500,
+                        ),
                       ),
                     ),
-                    SizedBox(width: AppSizes.spaceS),
-                    Icon(
-                      Icons.arrow_forward_ios,
-                      size: 14,
-                      color: isDarkMode
-                          ? AppColors.textPrimaryDark
-                          : AppColors.textPrimary,
-                    ),
-                  ],
-                ),
-              ),
-          ],
+                  ),
+                );
+              }),
+            ),
+          ),
         ),
+        const SizedBox(height: 14),
+        if (filteredReviews.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Text(
+              'No ${6 - activeReviewFilterIndex}-star reviews yet.',
+              style: GoogleFonts.inter(
+                color: HomeDesignTokens.textSecondary,
+                fontSize: 13,
+              ),
+            ),
+          )
+        else
+          SizedBox(
+            height: 150,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: filteredReviews.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, index) {
+                final review = filteredReviews[index];
+                return ReviewCard(
+                  width: 266,
+                  margin: EdgeInsets.zero,
+                  userName: review.userName,
+                  userImage: review.userImage,
+                  timeAgo: review.timeAgo,
+                  rating: review.rating,
+                  reviewText: review.reviewText,
+                );
+              },
+            ),
+          ),
       ],
     );
   }

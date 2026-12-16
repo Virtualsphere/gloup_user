@@ -37,13 +37,19 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
   }
 
   @override
-  Future<Either<Failure, List<SalonEntity>>> getFavorites() async {
+  Future<Either<Failure, List<SalonEntity>>> getFavorites({
+    double? latitude,
+    double? longitude,
+  }) async {
     final disconnected =
         await leftIfDisconnected<List<SalonEntity>>(networkInfo);
     if (disconnected != null) return disconnected;
 
     try {
-      final result = await remoteDataSource.getFavorites();
+      final result = await remoteDataSource.getFavorites(
+        latitude: latitude,
+        longitude: longitude,
+      );
       final entities =
           result.favorites.map((model) => model.toEntity()).toList();
       return Right(entities);

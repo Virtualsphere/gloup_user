@@ -23,6 +23,18 @@ class SalonListHeader extends StatelessWidget {
   /// Rating, so it is off by default.
   final bool showOffersChip;
 
+  /// Nearest quick pick (shown on Home by default).
+  final bool showNearestChip;
+
+  /// Gender quick pick (Figma 5-2 Category page shows Gender next to Sort).
+  final bool showGenderChip;
+
+  /// Open now quick pick (Search and Category lists).
+  final bool showOpenNowChip;
+
+  /// Optional custom handler for the Gender chip; cycles when omitted.
+  final VoidCallback? onGenderTap;
+
   const SalonListHeader({
     super.key,
     required this.totalRecords,
@@ -32,9 +44,27 @@ class SalonListHeader extends StatelessWidget {
     this.onFiltersTap,
     this.showHeading = true,
     this.showOffersChip = false,
+    this.showNearestChip = true,
+    this.showGenderChip = false,
+    this.showOpenNowChip = false,
+    this.onGenderTap,
   });
 
   static const double ratingQuickPick = 4.0;
+
+  static String _genderLabel(GenderFilter? g) => switch (g) {
+        GenderFilter.male => 'Male',
+        GenderFilter.female => 'Female',
+        GenderFilter.unisex => 'Unisex',
+        null => 'Gender',
+      };
+
+  static FilterState _cycleGender(FilterState f) => switch (f.gender) {
+        null => f.copyWith(gender: GenderFilter.male),
+        GenderFilter.male => f.copyWith(gender: GenderFilter.female),
+        GenderFilter.female => f.copyWith(gender: GenderFilter.unisex),
+        GenderFilter.unisex => f.copyWith(clearGender: true),
+      };
 
   static String countLabel(int total) =>
       total == 1 ? '1 salon around you' : '$total salons around you';
@@ -48,7 +78,9 @@ class SalonListHeader extends StatelessWidget {
   String get _sortLabel {
     switch (filters.sort) {
       case SalonSort.relevance:
-        return 'Sort';
+        // Without a separate Nearest chip (Category / Search) the button names the
+        // active sort: relevance is already ordered nearest-first.
+        return showNearestChip ? 'Sort' : 'Sort: Nearest';
       case SalonSort.distance:
         return 'Sort: Nearest';
       case SalonSort.rating:
@@ -116,14 +148,25 @@ class SalonListHeader extends StatelessWidget {
                 selected: !_nearest,
                 onTap: onSortTap,
               ),
-              _Chip(
-                key: const Key('chip_nearest'),
-                label: 'Nearest',
-                selected: _nearest,
-                onTap: () => onChanged(filters.copyWith(
-                  sort: SalonSort.distance,
-                )),
-              ),
+              if (showGenderChip)
+                _Chip(
+                  key: const Key('chip_gender'),
+                  label: _genderLabel(filters.gender),
+                  trailingIcon: filters.gender == null
+                      ? Icons.keyboard_arrow_down_rounded
+                      : null,
+                  selected: filters.gender != null,
+                  onTap: onGenderTap ?? () => onChanged(_cycleGender(filters)),
+                ),
+              if (showNearestChip)
+                _Chip(
+                  key: const Key('chip_nearest'),
+                  label: 'Nearest',
+                  selected: _nearest,
+                  onTap: () => onChanged(filters.copyWith(
+                    sort: SalonSort.distance,
+                  )),
+                ),
               _Chip(
                 key: const Key('chip_rating'),
                 label: 'Rating 4.0+',
@@ -134,6 +177,15 @@ class SalonListHeader extends StatelessWidget {
                       : filters.copyWith(minRating: ratingQuickPick),
                 ),
               ),
+              if (showOpenNowChip)
+                _Chip(
+                  key: const Key('chip_open_now'),
+                  label: 'Open now',
+                  selected: filters.openNow,
+                  onTap: () => onChanged(
+                    filters.copyWith(openNow: !filters.openNow),
+                  ),
+                ),
               if (showOffersChip)
                 _Chip(
                   key: const Key('chip_offers'),

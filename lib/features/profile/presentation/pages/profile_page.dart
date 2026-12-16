@@ -868,6 +868,16 @@ class _ProfilePageContentState extends State<_ProfilePageContent> {
               ),
             ),
 
+            // Opaque strip under the clock/battery icons: the header scrolls with
+            // the list, so without it rows slide visibly behind the status bar.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.paddingOf(context).top,
+              child: ColoredBox(color: headerBg),
+            ),
+
             if (isLoggingOut)
               Container(
                 color: Colors.black.withValues(alpha: 0.45),

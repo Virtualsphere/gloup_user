@@ -83,11 +83,17 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
       ));
     }
 
+    final normalizedCategory =
+        event.categoryId.trim().toLowerCase() == 'all' ||
+                event.categoryId.trim().isEmpty
+            ? null
+            : event.categoryId;
+
     final result = await getSalonsUseCase.callPage(
       GetSalonsParams(
         latitude: event.latitude,
         longitude: event.longitude,
-        category: event.categoryId,
+        category: normalizedCategory,
         limit: event.limit ?? 10,
         page: event.page ?? (event.isLoadMore ? state.currentPage + 1 : 1),
         gender: event.gender,

@@ -131,8 +131,30 @@ class BookingDetailsPage extends StatelessWidget {
 
     final itemsSum =
         appointment.items.fold<double>(0, (sum, item) => sum + item.amount);
-    final itemSubtotal = itemsSum > 0 ? itemsSum : appointment.totalAmount;
+    final rawCouponDiscount = appointment.discountedAmount > 0
+        ? appointment.discountedAmount
+        : 0.0;
+    // Detect coupon discount accurately: if subtotal + taxes - discountedAmount
+    // matches totalAmount, treat discountedAmount as coupon discount; otherwise
+    // derive missing discount/subtotal cleanly so lines always add up.
+    final itemSubtotal = itemsSum > 0
+        ? itemsSum
+        : (appointment.totalAmount + rawCouponDiscount - appointment.gst - appointment.platformFee)
+            .clamp(0.0, double.infinity);
+    final couponDiscount = rawCouponDiscount > 0 &&
+            (itemSubtotal + appointment.gst + appointment.platformFee - rawCouponDiscount - appointment.totalAmount)
+                    .abs() <=
+                2.0
+        ? rawCouponDiscount
+        : (itemSubtotal + appointment.gst + appointment.platformFee - appointment.totalAmount) > 1.0
+            ? (itemSubtotal + appointment.gst + appointment.platformFee - appointment.totalAmount)
+            : 0.0;
     final paid = appointment.payableAmount;
+    final walletPaid = appointment.walletUsed > 0
+        ? appointment.walletUsed.clamp(0.0, paid)
+        : (appointment.isWallet ? paid : 0.0);
+    final onlinePaid = (paid - walletPaid).clamp(0.0, double.infinity);
+    final isSplitWallet = walletPaid > 0 && onlinePaid > 0.5;
     final pinDigits = appointment.effectiveServicePin.split('');
 
     return Scaffold(
@@ -145,6 +167,7 @@ class BookingDetailsPage extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
           icon: Icon(Icons.chevron_left_rounded, size: 28, color: titleColor),
         ),
+        centerTitle: false,
         titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -546,6 +569,17 @@ class BookingDetailsPage extends StatelessWidget {
                     labelColor: mutedColor,
                     valueColor: titleColor,
                   ),
+                  if (couponDiscount > 0) ...[
+                    const SizedBox(height: 6),
+                    _PriceRow(
+                      label: (appointment.couponCode ?? '').isNotEmpty
+                          ? 'Coupon discount (${appointment.couponCode})'
+                          : 'Coupon discount',
+                      value: '- ${BookingFormatters.rupees(couponDiscount)}',
+                      labelColor: mutedColor,
+                      valueColor: const Color(0xFF15803D),
+                    ),
+                  ],
                   if (appointment.gst > 0) ...[
                     const SizedBox(height: 6),
                     _PriceRow(
@@ -564,14 +598,25 @@ class BookingDetailsPage extends StatelessWidget {
                       valueColor: titleColor,
                     ),
                   ],
+                  if (isSplitWallet) ...[
+                    const SizedBox(height: 6),
+                    _PriceRow(
+                      label: 'Paid via GloUp wallet',
+                      value: '- ${BookingFormatters.rupees(walletPaid)}',
+                      labelColor: mutedColor,
+                      valueColor: const Color(0xFF1D63B8),
+                    ),
+                  ],
                   Divider(height: 20, thickness: 1, color: borderColor),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        appointment.isWallet
-                            ? 'Paid via GloUp wallet'
-                            : 'Paid via Razorpay',
+                        isSplitWallet
+                            ? 'Paid via Razorpay'
+                            : (walletPaid > 0
+                                ? 'Paid via GloUp wallet'
+                                : 'Paid via Razorpay'),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -579,7 +624,9 @@ class BookingDetailsPage extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        BookingFormatters.rupees(paid),
+                        BookingFormatters.rupees(
+                          isSplitWallet ? onlinePaid : paid,
+                        ),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,

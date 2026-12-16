@@ -89,11 +89,14 @@ class CancelledBookingCard extends StatelessWidget {
                       ),
                       Text(
                         BookingFormatters.dayNumber(appointment.bookingDate),
+                        // Cancelled dates read as struck out (Figma 22c).
                         style: TextStyle(
                           fontSize: 17,
                           height: 1.15,
                           fontWeight: FontWeight.w800,
-                          color: titleColor,
+                          color: mutedColor.withValues(alpha: 0.7),
+                          decoration: TextDecoration.lineThrough,
+                          decorationColor: mutedColor,
                         ),
                       ),
                       Text(
@@ -173,11 +176,13 @@ class CancelledBookingCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  isRefunded ? 'Refunded' : 'In 3–5 days',
+                  isRefunded
+                      ? 'Refunded'
+                      : (toWallet ? 'Instant' : 'In 3–5 days'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: isRefunded
+                    color: (isRefunded || toWallet)
                         ? const Color(0xFF15803D)
                         : const Color(0xFFB45309),
                   ),

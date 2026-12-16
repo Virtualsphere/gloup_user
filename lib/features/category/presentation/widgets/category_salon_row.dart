@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/shared/domain/entities/salon_entity.dart';
 import 'package:tressy/shared/widgets/salon_network_image.dart';
@@ -15,8 +16,43 @@ class CategoryServicePrice {
 
   const CategoryServicePrice(this.name, this.price, this.mrp);
 
+  static const Map<String, List<String>> _categoryAliases = {
+    'haircut': ['haircut', 'haircuts', 'hair cut', 'hair cutting', 'trim'],
+    'beard': ['beard', 'shave', 'trim'],
+    'facial': ['facial', 'facials', 'skin', 'cleanup', 'clean up', 'detan'],
+    'nails': ['nail', 'nails', 'manicure', 'pedicure'],
+    'massage': ['massage', 'spa', 'head massage'],
+    'makeup': ['makeup', 'bridal', 'glam'],
+    'styling': ['styling', 'hair spa', 'hair color', 'hair colour', 'keratin', 'botox'],
+    'threading': ['threading', 'eyebrow', 'wax', 'waxing'],
+  };
+
+  static bool _matchesCategory(
+    String serviceName,
+    String serviceCatName,
+    String wanted,
+  ) {
+    if (wanted.isEmpty || wanted == 'all') return true;
+    final cleanSvc = serviceName.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    final cleanCat = serviceCatName.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    if (cleanCat.contains(wanted) ||
+        wanted.contains(cleanCat) && cleanCat.isNotEmpty ||
+        cleanSvc.contains(wanted)) {
+      return true;
+    }
+    final aliases = _categoryAliases[wanted];
+    if (aliases != null) {
+      final rawSvc = serviceName.toLowerCase();
+      final rawCat = serviceCatName.toLowerCase();
+      for (final a in aliases) {
+        if (rawCat.contains(a) || rawSvc.contains(a)) return true;
+      }
+    }
+    return false;
+  }
+
   /// Finds the salon's service matching [categoryName]; falls back to the
-  /// headline service when none matches. Null when the salon lists no price.
+  /// headline service only when none matches. Null when the salon lists no price.
   static CategoryServicePrice? forSalon(
     SalonEntity salon,
     String categoryName,
@@ -27,8 +63,10 @@ class CategoryServicePrice {
     CategoryServicePrice? best;
     for (final s in salon.dynamicServices ?? const <Map<String, dynamic>>[]) {
       final name = s['name']?.toString() ?? '';
-      final key = name.toLowerCase().replaceAll(RegExp(r'\s+'), '');
-      if (wanted.isEmpty || !key.contains(wanted)) continue;
+      final catName = s['categoryName']?.toString() ?? '';
+      if (!_matchesCategory(name, catName, wanted)) {
+        continue;
+      }
       final list = asNum(s['price']);
       final offer = asNum(s['discountedPrice']) ?? list;
       if (offer == null) continue;
@@ -50,8 +88,10 @@ class CategoryServicePrice {
   }
 }
 
-/// Category page row (Figma 5-2): image with offer badge, name, rating pill,
-/// distance, "service from ₹X ~~₹Y~~" and a Book button.
+/// Category page row matching Figma `5-2` (`05 Category page`):
+/// square photo with bottom-left offer badge, name, inline dark pill rating
+/// + compact count/distance, neighborhood · gender, dotted divider, two-line
+/// price stack, and Book CTA.
 class CategorySalonRow extends StatelessWidget {
   final SalonEntity salon;
   final String categoryName;
@@ -69,25 +109,61 @@ class CategorySalonRow extends StatelessWidget {
   static String _rupees(num v) =>
       '₹${v == v.roundToDouble() ? v.toInt() : v.toStringAsFixed(2)}';
 
+  static String _compactReviews(int count) {
+    if (count >= 1000) {
+      final k = count / 1000.0;
+      final s = k.toStringAsFixed(1);
+      return '${s.endsWith('.0') ? s.substring(0, s.length - 2) : s}k';
+    }
+    return '$count';
+  }
+
+  static String? _formatGender(String? raw) {
+    final g = (raw ?? '').trim().toLowerCase();
+    if (g.isEmpty) return null;
+    if (g.contains('male') && !g.contains('female')) return 'Men';
+    if (g.contains('female')) return 'Women';
+    if (g.contains('unisex')) return 'Unisex';
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppColors.surfaceDark : HomeDesignTokens.surface;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : HomeDesignTokens.textSecondary;
+    final textHint =
+        isDark ? AppColors.textHintDark : HomeDesignTokens.textHint;
+    final dividerColor =
+        isDark ? AppColors.borderDark : HomeDesignTokens.border;
+
     final image =
         salon.images.isNotEmpty ? salon.images.first : salon.salonImage;
     final price = CategoryServicePrice.forSalon(salon, categoryName);
     final meta = <String>[
-      if (salon.reviewCount > 0) '${salon.reviewCount} reviews',
+      if (salon.reviewCount > 0) _compactReviews(salon.reviewCount),
       if (salon.distance > 0) '${salon.distance.toStringAsFixed(1)} km',
+    ].join(' · ');
+
+    final genderLabel = _formatGender(salon.salonType);
+    final neighborhood = salon.displayAddress.trim();
+    final locationGender = [
+      if (neighborhood.isNotEmpty) neighborhood,
+      if (genderLabel != null) genderLabel,
     ].join(' · ');
 
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: EdgeInsets.all(10.w),
+        padding: EdgeInsets.all(12.w),
         decoration: BoxDecoration(
-          color: HomeDesignTokens.surface,
+          color: surface,
           borderRadius: BorderRadius.circular(16.r),
-          boxShadow: HomeDesignTokens.salonCardShadow,
+          boxShadow: isDark ? null : HomeDesignTokens.salonCardShadow,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,12 +173,12 @@ class CategorySalonRow extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12.r),
                   child: SizedBox(
-                    width: 96.w,
-                    height: 112.h,
+                    width: 104.w,
+                    height: 104.w,
                     child: SalonNetworkImage(
                       imageUrl: image,
-                      width: 96.w,
-                      height: 112.h,
+                      width: 104.w,
+                      height: 104.w,
                       showErrorLabel: false,
                       logTag: 'CategorySalonRow',
                     ),
@@ -111,7 +187,7 @@ class CategorySalonRow extends StatelessWidget {
                 if (salon.offerBadge != null)
                   Positioned(
                     left: 6.w,
-                    top: 6.h,
+                    bottom: 6.h,
                     child: Container(
                       key: const Key('row_offer_badge'),
                       padding:
@@ -137,127 +213,151 @@ class CategorySalonRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          salon.salonName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 15.sp,
-                            fontWeight: FontWeight.w700,
-                            color: HomeDesignTokens.textPrimary,
-                          ),
-                        ),
-                      ),
-                      if (salon.reviewCount > 0) ...[
-                        SizedBox(width: 6.w),
-                        Container(
-                          key: const Key('row_rating_pill'),
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 6.w, vertical: 3.h),
-                          decoration: BoxDecoration(
-                            color: HomeDesignTokens.ratingPillBg,
-                            borderRadius: BorderRadius.circular(6.r),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.star_rounded,
-                                  size: 12.w, color: Colors.white),
-                              SizedBox(width: 2.w),
-                              Text(
-                                salon.rating.toStringAsFixed(1),
-                                style: GoogleFonts.inter(
-                                  fontSize: 11.sp,
-                                  fontWeight: FontWeight.w700,
-                                  color: HomeDesignTokens.ratingPillText,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
+                  Text(
+                    salon.salonName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 15.5.sp,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                    ),
                   ),
-                  if (meta.isNotEmpty) ...[
-                    SizedBox(height: 4.h),
-                    Text(
-                      meta,
-                      key: const Key('row_meta'),
-                      style: GoogleFonts.inter(
-                        fontSize: 12.sp,
-                        color: HomeDesignTokens.textSecondary,
-                      ),
+                  if (salon.reviewCount > 0 || meta.isNotEmpty) ...[
+                    SizedBox(height: 5.h),
+                    Row(
+                      children: [
+                        if (salon.reviewCount > 0) ...[
+                          Container(
+                            key: const Key('row_rating_pill'),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: 7.w, vertical: 2.5.h),
+                            decoration: BoxDecoration(
+                              color: HomeDesignTokens.ratingPillBg,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  salon.rating.toStringAsFixed(1),
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11.sp,
+                                    fontWeight: FontWeight.w700,
+                                    color: HomeDesignTokens.ratingPillText,
+                                  ),
+                                ),
+                                SizedBox(width: 2.w),
+                                Icon(Icons.star_rounded,
+                                    size: 11.w, color: Colors.white),
+                              ],
+                            ),
+                          ),
+                          if (meta.isNotEmpty) SizedBox(width: 6.w),
+                        ],
+                        if (meta.isNotEmpty)
+                          Expanded(
+                            child: Text(
+                              meta,
+                              key: const Key('row_meta'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 12.sp,
+                                color: textSecondary,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
-                  if (salon.displayAddress.trim().isNotEmpty) ...[
-                    SizedBox(height: 2.h),
+                  if (locationGender.isNotEmpty) ...[
+                    SizedBox(height: 4.h),
                     Text(
-                      salon.displayAddress.trim(),
+                      locationGender,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: 12.sp,
-                        color: HomeDesignTokens.textHint,
+                        color: textSecondary,
                       ),
                     ),
                   ],
                   SizedBox(height: 8.h),
+                  _DottedDivider(color: dividerColor),
+                  SizedBox(height: 8.h),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: price == null
                             ? const SizedBox.shrink()
-                            : Text.rich(
+                            : Column(
                                 key: const Key('row_price'),
-                                TextSpan(children: [
-                                  TextSpan(
-                                    text: '${price.name} from '
-                                        '${_rupees(price.price)}',
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${price.name} from',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.inter(
-                                      fontSize: 12.sp,
-                                      fontWeight: FontWeight.w700,
-                                      color: HomeDesignTokens.textPrimary,
+                                      fontSize: 11.sp,
+                                      color: textSecondary,
                                     ),
                                   ),
-                                  if (price.mrp != null)
-                                    TextSpan(
-                                      text: '  ${_rupees(price.mrp!)}',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 11.sp,
-                                        color: HomeDesignTokens.textHint,
-                                        decoration: TextDecoration.lineThrough,
+                                  const SizedBox(height: 1),
+                                  Text.rich(
+                                    TextSpan(children: [
+                                      TextSpan(
+                                        text: _rupees(price.price),
+                                        style: GoogleFonts.inter(
+                                          fontSize: 16.sp,
+                                          fontWeight: FontWeight.w700,
+                                          color: textPrimary,
+                                        ),
                                       ),
-                                    ),
-                                ]),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                                      if (price.mrp != null)
+                                        TextSpan(
+                                          text: '  ${_rupees(price.mrp!)}',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12.sp,
+                                            color: textHint,
+                                            decoration:
+                                                TextDecoration.lineThrough,
+                                          ),
+                                        ),
+                                    ]),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
                               ),
                       ),
                       SizedBox(width: 8.w),
                       SizedBox(
-                        height: 34.h,
+                        height: 36.h,
                         child: ElevatedButton(
                           key: const Key('row_book'),
                           onPressed: onBook,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: HomeDesignTokens.textPrimary,
-                            foregroundColor: Colors.white,
+                            backgroundColor: isDark
+                                ? AppColors.primaryDarkTheme
+                                : HomeDesignTokens.textPrimary,
+                            foregroundColor: isDark
+                                ? AppColors.onPrimaryDarkTheme
+                                : Colors.white,
                             elevation: 0,
-                            padding: EdgeInsets.symmetric(horizontal: 16.w),
+                            padding: EdgeInsets.symmetric(horizontal: 18.w),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10.r),
                             ),
-                          ),
-                          child: Text(
-                            'Book',
-                            style: GoogleFonts.inter(
+                            textStyle: GoogleFonts.inter(
                               fontSize: 13.sp,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
+                          child: const Text('Book'),
                         ),
                       ),
                     ],
@@ -268,6 +368,32 @@ class CategorySalonRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DottedDivider extends StatelessWidget {
+  final Color color;
+
+  const _DottedDivider({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final width = constraints.maxWidth;
+        if (!width.isFinite || width <= 0) return const SizedBox.shrink();
+        const dashWidth = 3.0;
+        const dashGap = 3.0;
+        final count = (width / (dashWidth + dashGap)).floor().clamp(1, 120);
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(
+            count,
+            (_) => Container(width: dashWidth, height: 1, color: color),
+          ),
+        );
+      },
     );
   }
 }

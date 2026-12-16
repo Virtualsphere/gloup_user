@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tressy/features/salon_details/data/models/salon_detail_model.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_services_section.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/services_filter_sheet.dart';
@@ -152,9 +153,15 @@ void main() {
       expect(find.text('Under ₹49'), findsOneWidget);
       expect(find.text('Under ₹99'), findsOneWidget);
 
-      // Initially all 4 services are shown.
+      // Male selector is active by default (#3): male + unisex services are shown.
+      expect(find.text('Quick Beard Trim'), findsOneWidget);
       expect(find.text('Global Hair Colour'), findsOneWidget);
-      expect(find.text('Express Eyebrow Shaping'), findsOneWidget);
+      expect(find.text('Express Eyebrow Shaping'), findsNothing);
+
+      // Tapping Male again must NOT unselect both (#3).
+      await tester.tap(find.text('Male · 3'));
+      await tester.pump();
+      expect(find.text('Quick Beard Trim'), findsOneWidget);
 
       // Tap Under ₹49 -> only Quick Beard Trim (₹49) remains.
       await tester.ensureVisible(find.text('Under ₹49'));
@@ -162,21 +169,23 @@ void main() {
       await tester.pump();
 
       expect(find.text('Quick Beard Trim'), findsOneWidget);
-      expect(find.text('Express Eyebrow Shaping'), findsNothing);
       expect(find.text('Global Hair Colour'), findsNothing);
 
-      // Switch to Under ₹99 -> Quick Beard Trim (₹49) + Express Eyebrow Shaping (₹89).
+      // Clear Under ₹49, tap Female · 3 and check Under ₹99 -> Express Eyebrow Shaping (₹89).
+      await tester.tap(find.text('Under ₹49'));
+      await tester.pump();
+      await tester.tap(find.text('Female · 3'));
+      await tester.pump();
       await tester.ensureVisible(find.text('Under ₹99'));
       await tester.tap(find.text('Under ₹99'));
       await tester.pump();
 
-      expect(find.text('Quick Beard Trim'), findsOneWidget);
       expect(find.text('Express Eyebrow Shaping'), findsOneWidget);
       expect(find.text('Head & Shoulder Massage'), findsNothing);
 
-      // Clear Under ₹99 and tap Highly booked -> Quick Beard Trim + Head & Shoulder Massage.
-      await tester.ensureVisible(find.text('Under ₹99'));
+      // Switch back to Male, clear Under ₹99 and tap Highly booked -> Quick Beard Trim + Head & Shoulder Massage.
       await tester.tap(find.text('Under ₹99'));
+      await tester.tap(find.text('Male · 3'));
       await tester.ensureVisible(find.text('Highly booked'));
       await tester.tap(find.text('Highly booked'));
       await tester.pump();
@@ -204,13 +213,15 @@ void main() {
       await tester.pumpWidget(
         buildTestMaterialApp(
           child: Scaffold(
-            body: SalonServicesSection(
-              isDarkMode: false,
-              salonDetail: salon,
-              selectedServices: const {},
-              activeServiceCategoryIndex: 0,
-              onServiceCategoryChanged: (_) {},
-              onToggleService: (_) {},
+            body: SingleChildScrollView(
+              child: SalonServicesSection(
+                isDarkMode: false,
+                salonDetail: salon,
+                selectedServices: const {},
+                activeServiceCategoryIndex: 0,
+                onServiceCategoryChanged: (_) {},
+                onToggleService: (_) {},
+              ),
             ),
           ),
         ),
@@ -232,5 +243,94 @@ void main() {
       expect(find.text('Under ₹49'), findsWidgets);
       expect(find.text('Under ₹99'), findsWidgets);
     });
+
+    testWidgets(
+        'renders Hair, Skin, Spa category pills and expandable accordions below Popular (Figma 116-279)',
+        (tester) async {
+      setWidgetTestScreenSize(tester, size: const Size(390, 900));
+      final salon = _buildSalonDetail();
+      var selectedCategoryIndex = 0;
+
+      await tester.pumpWidget(
+        buildTestMaterialApp(
+          child: StatefulBuilder(
+            builder: (_, setState) => Scaffold(
+              body: SingleChildScrollView(
+                child: SalonServicesSection(
+                  isDarkMode: false,
+                  salonDetail: salon,
+                  selectedServices: const {},
+                  activeServiceCategoryIndex: selectedCategoryIndex,
+                  onServiceCategoryChanged: (idx) =>
+                      setState(() => selectedCategoryIndex = idx),
+                  onToggleService: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Category pills reflect active Male selection: Popular · 3, Hair · 2, Spa · 1.
+      expect(find.text('Popular · 3'), findsOneWidget);
+      expect(find.text('Hair · 2'), findsOneWidget);
+      expect(find.text('Spa · 1'), findsOneWidget);
+
+      // Collapsed category accordions card appears below Popular card.
+      expect(find.byKey(const Key('category_accordion_Hair')), findsOneWidget);
+      expect(find.byKey(const Key('category_accordion_Spa')), findsOneWidget);
+      expect(find.text('2 services'), findsOneWidget);
+
+      // Expanding Hair accordion shows Hair services beneath it.
+      await tester.ensureVisible(find.byKey(const Key('category_accordion_Hair')));
+      await tester.tap(find.byKey(const Key('category_accordion_Hair')));
+      await tester.pump();
+      expect(find.text('Quick Beard Trim'), findsNWidgets(2));
+      expect(find.text('Global Hair Colour'), findsNWidgets(2));
+
+      // Switch to Female · 3 and tap Skin · 1 pill to focus Skin services.
+      await tester.ensureVisible(find.text('Female · 3'));
+      await tester.tap(find.text('Female · 3'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Skin · 1'));
+      await tester.tap(find.text('Skin · 1'));
+      await tester.pump();
+      expect(find.text('Express Eyebrow Shaping'), findsOneWidget);
+      expect(find.text('Global Hair Colour'), findsNothing);
+    });
+  });
+
+  test('ServiceModel normalizes raw backend categories into Hair, Skin, Spa', () {
+    expect(
+      ServiceModel.fromJson({
+        'id': 1,
+        'name': 'Haircut & blow dry',
+        'price': 299,
+        'duration': '45 min',
+        'category': 'Hair cut -M',
+      }).category,
+      'Hair',
+    );
+    expect(
+      ServiceModel.fromJson({
+        'id': 2,
+        'name': 'Hydra facial',
+        'price': 899,
+        'duration': '60 min',
+        'category': 'Facial',
+      }).category,
+      'Skin',
+    );
+    expect(
+      ServiceModel.fromJson({
+        'id': 3,
+        'name': 'Scalp Spa',
+        'price': 699,
+        'duration': '45 min',
+        'category': 'Hair Spa',
+      }).category,
+      'Spa',
+    );
   });
 }

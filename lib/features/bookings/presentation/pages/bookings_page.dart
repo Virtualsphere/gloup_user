@@ -18,6 +18,7 @@ import 'package:tressy/features/bookings/presentation/widgets/bookings_shimmer.d
 import 'package:tressy/features/bookings/presentation/widgets/cancelled_booking_card.dart';
 import 'package:tressy/features/bookings/presentation/widgets/past_booking_card.dart';
 import 'package:tressy/features/bookings/presentation/widgets/upcoming_booking_card.dart';
+import 'package:tressy/features/bookings/presentation/widgets/zeno_pay_banner.dart';
 import 'package:tressy/features/my_reviews/rate_visit_page.dart';
 import 'package:tressy/shared/widgets/custom_toast.dart';
 import 'package:tressy/shared/widgets/login_required_widget.dart';
@@ -133,8 +134,10 @@ class _BookingsPageState extends State<BookingsPage>
     await launchUrl(Uri(scheme: 'tel', path: phone));
   }
 
+  // Detail and reschedule screens are full-screen (Figma 23 / 29): open them on the
+  // root navigator so the bottom nav bar does not stay on screen.
   void _openDetails(AppointmentEntity appointment) {
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => BookingDetailsPage(
           appointment: appointment,
@@ -146,7 +149,7 @@ class _BookingsPageState extends State<BookingsPage>
   }
 
   void _openReschedule(AppointmentEntity appointment) {
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => RescheduleBookingPage(appointment: appointment),
       ),
@@ -160,6 +163,34 @@ class _BookingsPageState extends State<BookingsPage>
         'salonId': appointment.storeId.toString(),
         'salonName': appointment.salonName,
       },
+    );
+  }
+
+  void _showZenoPayInfo() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const Padding(
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Pay at the salon with Zeno Pay',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Scan the salon\'s Zeno Pay QR when you pay after your visit and '
+              'get 2x cashback up to ₹100. Terms and conditions apply.',
+              style: TextStyle(fontSize: 14, height: 1.4),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -238,7 +269,11 @@ class _BookingsPageState extends State<BookingsPage>
                       ),
                       TabBar(
                         controller: _tabController,
-                        isScrollable: false,
+                        isScrollable: true,
+                        tabAlignment: TabAlignment.start,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        labelPadding:
+                            const EdgeInsets.symmetric(horizontal: 12),
                         indicatorColor: titleColor,
                         indicatorWeight: 2.2,
                         indicatorSize: TabBarIndicatorSize.label,
@@ -363,6 +398,8 @@ class _BookingsPageState extends State<BookingsPage>
       child: ListView(
         padding: const EdgeInsets.only(top: 14, bottom: 24),
         children: [
+          ZenoPayBanner(onKnowMore: _showZenoPayInfo),
+          const SizedBox(height: 14),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(

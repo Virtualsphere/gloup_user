@@ -54,6 +54,9 @@ class SalonModel {
   final double? servicePrice;
   final List<Map<String, dynamic>>? dynamicServices;
   final OfferBadge? offerBadge;
+  final String? salonType;
+  final String? nextSlot;
+  final bool? isOpen;
   final List<String> categories;
   final List<String> languageCodes;
 
@@ -73,6 +76,9 @@ class SalonModel {
     this.servicePrice,
     this.dynamicServices,
     this.offerBadge,
+    this.salonType,
+    this.nextSlot,
+    this.isOpen,
     required this.categories,
     required this.languageCodes,
   });
@@ -122,10 +128,23 @@ class SalonModel {
       isFavorite: json['isFavorite'] ?? false,
       serviceName: json['serviceName'],
       servicePrice: JsonParse.toDoubleOrNull(json['servicePrice']),
-      dynamicServices: _parseDynamicServices(json['dynamicServices'] ??
-          json['dynamic_services'] ??
-          json['highlightedServices']),
+      dynamicServices: _parseDynamicServices(
+        json['dynamicServices'] ??
+            json['dynamic_services'] ??
+            json['highlightedServices'],
+        imageBaseUrl: imageBaseUrl,
+      ),
       offerBadge: OfferBadge.tryParse(json['offerBadge']),
+      salonType: (json['salonGender'] ??
+              json['gender'] ??
+              json['salontype'] ??
+              json['store_type'] ??
+              json['storeType'])
+          ?.toString(),
+      nextSlot: (json['nextSlot'] ?? json['next_slot'])?.toString(),
+      isOpen: json['isOpen'] is bool
+          ? json['isOpen'] as bool
+          : (json['is_open'] is bool ? json['is_open'] as bool : null),
       address: rawAddress.isNotEmpty ? rawAddress : 'Not available',
       displayAddress: displayAddress,
       categories: List<String>.from(json['categories'] ?? []),
@@ -133,8 +152,12 @@ class SalonModel {
     );
   }
 
-  /// Highlighted services badge payload: [{name, price, discountedPrice}, ...]
-  static List<Map<String, dynamic>>? _parseDynamicServices(dynamic raw) {
+  /// Highlighted services badge payload:
+  /// [{id, name, price, discountedPrice, duration, serviceFor, categoryName, categoryImage}, ...]
+  static List<Map<String, dynamic>>? _parseDynamicServices(
+    dynamic raw, {
+    String? imageBaseUrl,
+  }) {
     if (raw is! List || raw.isEmpty) return null;
 
     final services = <Map<String, dynamic>>[];
@@ -153,10 +176,28 @@ class SalonModel {
       final key = '$name|${discounted ?? price}';
       if (!seen.add(key)) continue;
 
+      final rawCatImg =
+          (map['categoryImage'] ?? map['category_image'])?.toString().trim();
+      final resolvedCatImg = (rawCatImg != null && rawCatImg.isNotEmpty)
+          ? ImageUrlResolver.resolveCdnAsset(
+              path: rawCatImg,
+              imageBaseUrl: imageBaseUrl,
+            )
+          : '';
+
       services.add({
+        if (map['id'] != null) 'id': map['id'],
         'name': name,
         'price': price,
         'discountedPrice': discounted ?? price,
+        if (map['duration'] != null) 'duration': map['duration'],
+        if ((map['serviceFor'] ?? map['service_for']) != null)
+          'serviceFor': map['serviceFor'] ?? map['service_for'],
+        if ((map['serviceCategory'] ?? map['service_category']) != null)
+          'serviceCategory': map['serviceCategory'] ?? map['service_category'],
+        if ((map['categoryName'] ?? map['category_name']) != null)
+          'categoryName': map['categoryName'] ?? map['category_name'],
+        if (resolvedCatImg.isNotEmpty) 'categoryImage': resolvedCatImg,
       });
     }
 
@@ -200,6 +241,9 @@ class SalonModel {
       servicePrice: servicePrice,
       dynamicServices: dynamicServices,
       offerBadge: offerBadge,
+      salonType: salonType,
+      nextSlot: nextSlot,
+      isOpen: isOpen,
       categories: categories,
       languageCodes: languageCodes,
     );
@@ -220,6 +264,8 @@ class SalonModel {
       'servicePrice': servicePrice,
       'dynamicServices': dynamicServices,
       'offerBadge': offerBadge?.toJson(),
+      'salontype': salonType,
+      'nextSlot': nextSlot,
       'address': address,
       'displayAddress': displayAddress,
       'categories': categories,

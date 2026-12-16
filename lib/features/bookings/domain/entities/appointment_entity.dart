@@ -39,6 +39,8 @@ class AppointmentEntity {
   final double gst;
   final double platformFee;
   final bool isWallet;
+  final double walletUsed;
+  final String? couponCode;
   final String? paymentId;
   final double userRating;
   final double? refundAmount;
@@ -74,6 +76,8 @@ class AppointmentEntity {
     this.gst = 0,
     this.platformFee = 3,
     this.isWallet = false,
+    this.walletUsed = 0,
+    this.couponCode,
     this.paymentId,
     this.userRating = 0,
     this.refundAmount,
@@ -95,7 +99,12 @@ class AppointmentEntity {
     return (((id * 7919 + storeId * 104729) % 9000) + 1000).toString();
   }
 
-  double get payableAmount => discountedAmount > 0 ? discountedAmount : totalAmount;
+  double get payableAmount {
+    if (totalAmount > 0) return totalAmount;
+    final itemsSum = items.fold<double>(0, (s, i) => s + i.amount);
+    final computed = itemsSum - discountedAmount + gst + platformFee;
+    return computed > 0 ? computed : 0;
+  }
 
   int get totalDurationMinutes {
     var total = 0;

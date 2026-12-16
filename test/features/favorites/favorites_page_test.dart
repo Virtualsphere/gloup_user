@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:tressy/core/providers/location_provider.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,9 +53,12 @@ void main() {
     setWidgetTestScreenSize(tester, size: const Size(900, 1600));
     await tester.pumpWidget(ScreenUtilInit(
       designSize: const Size(390, 844),
-      builder: (_, __) => BlocProvider<FavoritesBloc>.value(
-        value: bloc,
-        child: const MaterialApp(home: FavoritesPage()),
+      builder: (_, __) => ChangeNotifierProvider<LocationProvider>(
+        create: (_) => LocationProvider(),
+        child: BlocProvider<FavoritesBloc>.value(
+          value: bloc,
+          child: const MaterialApp(home: FavoritesPage()),
+        ),
       ),
     ));
     await tester.pump();

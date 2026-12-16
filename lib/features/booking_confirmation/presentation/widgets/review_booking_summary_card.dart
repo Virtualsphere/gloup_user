@@ -76,12 +76,26 @@ class ReviewBookingSummaryCard extends StatelessWidget {
     return 'Slot selected';
   }
 
+  /// First address segment that names a place (area / street), skipping door and
+  /// building numbers such as "Building No : 13" or "12/4".
+  @visibleForTesting
+  static String? areaSegment(List<String> segments) {
+    final unit = RegExp(
+      r'^(building|bldg|flat|door|plot|shop|floor|unit|no\b|#)|^[\d/\-]+$|\bno\s*[:.]?\s*\d',
+      caseSensitive: false,
+    );
+    for (final segment in segments) {
+      if (!unit.hasMatch(segment)) return segment;
+    }
+    return segments.isEmpty ? null : segments.first;
+  }
+
   String _salonMetaSubtitle() {
     final parts = <String>[];
     final cleanAddress = address?.trim() ?? '';
     if (cleanAddress.isNotEmpty && cleanAddress != 'N/A') {
       final segments = cleanAddress.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-      parts.add(segments.isNotEmpty ? segments.first : cleanAddress);
+      parts.add(areaSegment(segments) ?? cleanAddress);
     }
     if (rating > 0) {
       parts.add('${rating.toStringAsFixed(1)} ★');

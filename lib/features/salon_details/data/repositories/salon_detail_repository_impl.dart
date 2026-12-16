@@ -50,6 +50,7 @@ class SalonDetailRepositoryImpl implements SalonDetailRepository {
                   isPopular: s.isPopular,
                   category: s.category,
                   serviceFor: s.serviceFor,
+                  categoryImage: s.categoryImage,
                 ))
             .toList(),
         ambients: model.ambients

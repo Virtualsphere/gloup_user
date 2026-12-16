@@ -96,6 +96,8 @@ import 'package:tressy/features/bookings/presentation/bloc/appointments_bloc.dar
 
 // Salon Search Feature
 import 'package:tressy/features/salon_search/data/datasources/search_remote_datasource.dart';
+import 'package:tressy/features/banner_offers/data/datasources/banner_offer_remote_datasource.dart';
+import 'package:tressy/features/banner_offers/presentation/bloc/banner_offer_bloc.dart';
 import 'package:tressy/features/salon_search/data/repositories/search_repository_impl.dart';
 import 'package:tressy/features/salon_search/domain/repositories/search_repository.dart';
 import 'package:tressy/features/salon_search/domain/usecases/get_nearby_salons_usecase.dart';
@@ -497,5 +499,13 @@ Future<void> initializeDependencies() async {
   );
   sl.registerLazySingleton<AppLaunchLocalDataSource>(
     () => AppLaunchLocalDataSourceImpl(),
+  );
+
+  // Banner Offers Feature
+  sl.registerFactory<BannerOfferBloc>(
+    () => BannerOfferBloc(remoteDataSource: sl()),
+  );
+  sl.registerLazySingleton<BannerOfferRemoteDataSource>(
+    () => BannerOfferRemoteDataSourceImpl(sl()),
   );
 }

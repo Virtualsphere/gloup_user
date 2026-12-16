@@ -7,6 +7,9 @@ class OrderEntity {
   final String currency;
   final String bookingDate;
   final String status;
+  final bool paidByWallet;
+  final double walletDeducted;
+  final PaymentConfirmationData? confirmationData;
 
   const OrderEntity({
     required this.orderId,
@@ -15,6 +18,9 @@ class OrderEntity {
     required this.currency,
     required this.bookingDate,
     required this.status,
+    this.paidByWallet = false,
+    this.walletDeducted = 0.0,
+    this.confirmationData,
   });
 }
 

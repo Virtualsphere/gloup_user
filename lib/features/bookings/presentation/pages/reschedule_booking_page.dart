@@ -12,6 +12,7 @@ import 'package:tressy/features/bookings/domain/entities/appointment_entity.dart
 import 'package:tressy/features/bookings/domain/repositories/appointments_repository.dart';
 import 'package:tressy/features/bookings/presentation/bloc/appointments_bloc.dart';
 import 'package:tressy/features/bookings/presentation/bloc/appointments_event.dart';
+import 'package:tressy/features/bookings/presentation/pages/booking_details_page.dart';
 import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:tressy/features/slot_booking/domain/entities/slot_entity.dart';
 import 'package:tressy/features/slot_booking/presentation/bloc/slot_bloc.dart';
@@ -947,6 +948,17 @@ class _BulletLine extends StatelessWidget {
   }
 }
 
+/// "2:00 PM on Fri": the free-cancellation cut-off, 2 hours before the new slot.
+String _freeCancelUntilLabel(DateTime date, String time) {
+  final parts = time.trim().split(':');
+  final h = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
+  final m = parts.length > 1 ? int.tryParse(parts[1]) : 0;
+  if (h == null) return '2 hours before your slot';
+  final cutoff = DateTime(date.year, date.month, date.day, h, m ?? 0)
+      .subtract(const Duration(hours: 2));
+  return '${DateFormat('h:mm a').format(cutoff)} on ${DateFormat('EEE').format(cutoff)}';
+}
+
 class _RescheduleSuccessPage extends StatelessWidget {
   final AppointmentEntity appointment;
   final DateTime newDate;
@@ -959,6 +971,33 @@ class _RescheduleSuccessPage extends StatelessWidget {
     required this.newTime,
     required this.newSpan,
   });
+
+  /// Opens the booking's detail page with the refreshed (rescheduled) data,
+  /// not the bookings list.
+  Future<void> _openUpdatedBooking(BuildContext context) async {
+    final bloc = sl<AppointmentsBloc>();
+    final navigator = Navigator.of(context);
+    bloc.add(const LoadAppointmentsEvent());
+    var fresh = appointment;
+    try {
+      final loaded = await bloc.stream
+          .firstWhere((s) => !s.isLoading)
+          .timeout(const Duration(seconds: 8));
+      for (final a in [...loaded.upcoming, ...loaded.completed, ...loaded.cancelled]) {
+        if (a.id == appointment.id) fresh = a;
+      }
+    } catch (_) {
+      // Fall back to the booking we already have.
+    }
+    navigator.pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => BookingDetailsPage(
+          appointment: fresh,
+          onChanged: () => bloc.add(const LoadAppointmentsEvent()),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -981,6 +1020,7 @@ class _RescheduleSuccessPage extends StatelessWidget {
       if (endOnly.isNotEmpty) 'Ends around $endOnly',
       'was $wasLabel',
     ].join(' · ');
+    final freeCancelUntil = _freeCancelUntilLabel(newDate, newTime);
     final pinDigits = appointment.effectiveServicePin.split('');
 
     return Scaffold(
@@ -1180,9 +1220,10 @@ class _RescheduleSuccessPage extends StatelessWidget {
                         color: const Color(0xFFFDF0DE),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Text(
-                        'Free reschedule used. You can still cancel up to 2 hours before your slot.',
-                        style: TextStyle(
+                      child: Text(
+                        'Free reschedule used. Further changes will be charged ₹50, '
+                        'or you can cancel free till $freeCancelUntil.',
+                        style: const TextStyle(
                           fontSize: 12,
                           height: 1.4,
                           color: Color(0xFF92400E),
@@ -1203,11 +1244,7 @@ class _RescheduleSuccessPage extends StatelessWidget {
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton(
-                      onPressed: () {
-                        sl<AppointmentsBloc>()
-                            .add(const LoadAppointmentsEvent());
-                        Navigator.of(context).pop(true);
-                      },
+                      onPressed: () => _openUpdatedBooking(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF1B1E23),
                         foregroundColor: Colors.white,

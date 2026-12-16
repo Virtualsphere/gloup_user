@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
@@ -61,8 +62,8 @@ class _CategoryPageState extends State<CategoryPage> {
   @override
   void initState() {
     super.initState();
-    _selectedCategoryIndex = widget.categoryIndex ?? 1;
-    _selectedCategoryName = widget.categoryName ?? 'Haircut';
+    _selectedCategoryIndex = widget.categoryIndex ?? 0;
+    _selectedCategoryName = widget.categoryName ?? 'All';
     _selectedCategoryId = widget.categoryId;
     _scrollController.addListener(_onScroll);
 
@@ -106,12 +107,55 @@ class _CategoryPageState extends State<CategoryPage> {
     super.dispose();
   }
 
-  /// Falls back to the category list when Home did not pass an id.
+  /// Matches passed id/name to the loaded category chips (handling Popular
+  /// Services entries that omit `categoryIndex`, or falling back cleanly).
   void _resolveCategoryId() {
-    if (_selectedCategoryId != null) return;
     final categories = context.read<CategoryBloc>().state.categories;
-    if (categories.isNotEmpty && _selectedCategoryIndex < categories.length) {
-      _selectedCategoryId = categories[_selectedCategoryIndex].id;
+    if (categories.isEmpty) {
+      _selectedCategoryId ??= 'all';
+      return;
+    }
+
+    if (_selectedCategoryId != null && _selectedCategoryId!.isNotEmpty) {
+      if (_selectedCategoryId == 'all') {
+        _selectedCategoryIndex = 0;
+        return;
+      }
+      final idxById =
+          categories.indexWhere((c) => c.id == _selectedCategoryId);
+      if (idxById >= 0) {
+        _selectedCategoryIndex = idxById + 1;
+        return;
+      }
+    }
+
+    final targetName = _selectedCategoryName.trim().toLowerCase();
+    if (targetName == 'all') {
+      _selectedCategoryIndex = 0;
+      _selectedCategoryId = 'all';
+      return;
+    }
+
+    final idxByName = categories.indexWhere(
+      (c) => c.label.trim().toLowerCase() == targetName,
+    );
+    if (idxByName >= 0) {
+      _selectedCategoryIndex = idxByName + 1;
+      _selectedCategoryId ??= categories[idxByName].id;
+      return;
+    }
+
+    if (widget.categoryIndex != null &&
+        widget.categoryIndex! > 0 &&
+        widget.categoryIndex! <= categories.length) {
+      _selectedCategoryIndex = widget.categoryIndex!;
+      _selectedCategoryId ??= categories[widget.categoryIndex! - 1].id;
+      return;
+    }
+
+    _selectedCategoryId ??= 'all';
+    if (_selectedCategoryId == 'all') {
+      _selectedCategoryIndex = 0;
     }
   }
 
@@ -151,7 +195,7 @@ class _CategoryPageState extends State<CategoryPage> {
     final result = await sl<GetSalonsUseCase>().callPage(GetSalonsParams(
       latitude: location.latitude,
       longitude: location.longitude,
-      category: id,
+      category: id == 'all' || id.isEmpty ? null : id,
       limit: 1,
       page: 1,
       filters: draft.toRequest(),
@@ -188,6 +232,9 @@ class _CategoryPageState extends State<CategoryPage> {
       context,
       initial: _filters,
       countFor: _countSalons,
+      serviceOptions: FiltersSheet.optionsFromCategories(
+        context.read<CategoryBloc>().state.categories,
+      ),
     );
     if (picked != null) _onFiltersChanged(picked);
   }
@@ -247,7 +294,11 @@ class _CategoryPageState extends State<CategoryPage> {
     if (count == null || count <= 0) return const SizedBox.shrink();
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          AppSizes.paddingM, AppSizes.spaceM, AppSizes.paddingM, 0),
+        HomeDesignTokens.screenGutter.w,
+        14.h,
+        HomeDesignTokens.screenGutter.w,
+        0,
+      ),
       child: GestureDetector(
         key: const Key('offers_strip'),
         onTap: () => _onFiltersChanged(
@@ -257,7 +308,7 @@ class _CategoryPageState extends State<CategoryPage> {
           children: [
             const Icon(Icons.percent_rounded,
                 size: 16, color: HomeDesignTokens.textSecondary),
-            SizedBox(width: 6),
+            const SizedBox(width: 6),
             Expanded(
               child: Text.rich(
                 TextSpan(
@@ -274,9 +325,13 @@ class _CategoryPageState extends State<CategoryPage> {
                       ),
                     ),
                     TextSpan(
-                      text: count == 1
-                          ? ' has offers on $_selectedCategoryName today'
-                          : ' have offers on $_selectedCategoryName today',
+                      text: _selectedCategoryName.toLowerCase() == 'all'
+                          ? (count == 1
+                              ? ' has offers today'
+                              : ' have offers today')
+                          : (count == 1
+                              ? ' has offers on $_selectedCategoryName today'
+                              : ' have offers on $_selectedCategoryName today'),
                     ),
                   ],
                 ),
@@ -289,36 +344,47 @@ class _CategoryPageState extends State<CategoryPage> {
   }
 
   Widget _buildContent(BuildContext context, bool isDarkMode) {
-    return BlocListener<FavoritesBloc, FavoritesState>(
-      listenWhen: (previous, current) =>
-          current.toastCounter != previous.toastCounter,
-      listener: (context, state) {
-        if (state.status == FavoritesStatus.success) {
-          CustomToast.showSuccess(context, state.message ?? 'Favorite updated');
-        } else if (state.status == FavoritesStatus.failure) {
-          CustomToast.showError(
-              context, state.errorMessage ?? 'Failed to update favorite');
-        }
-      },
+    final surface = isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface;
+    final textPrimary =
+        isDarkMode ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
+
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<CategoryBloc, CategoryState>(
+          listenWhen: (prev, curr) => prev.categories != curr.categories,
+          listener: (context, _) {
+            setState(_resolveCategoryId);
+          },
+        ),
+        BlocListener<FavoritesBloc, FavoritesState>(
+          listenWhen: (previous, current) =>
+              current.toastCounter != previous.toastCounter,
+          listener: (context, state) {
+            if (state.status == FavoritesStatus.success) {
+              CustomToast.showSuccess(
+                  context, state.message ?? 'Favorite updated');
+            } else if (state.status == FavoritesStatus.failure) {
+              CustomToast.showError(
+                  context, state.errorMessage ?? 'Failed to update favorite');
+            }
+          },
+        ),
+      ],
       child: Scaffold(
         backgroundColor: isDarkMode
             ? AppColors.backgroundDark
             : HomeDesignTokens.pageBackground,
         appBar: AppBar(
-          backgroundColor:
-              isDarkMode ? AppColors.surfaceDark : AppColors.surface,
+          backgroundColor: surface,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
-          shape: Border(
-            bottom: BorderSide(
-              color: isDarkMode ? AppColors.borderDark : AppColors.border,
-              width: AppSizes.borderWidthThin,
-            ),
-          ),
+          titleSpacing: 0,
+          leadingWidth: 44,
           leading: IconButton(
             icon: Icon(
-              Icons.arrow_back_ios,
-              color: context.colorScheme.onSurface,
+              Icons.arrow_back_ios_new_rounded,
+              size: 20,
+              color: textPrimary,
             ),
             onPressed: () => GoRouter.of(context).pop(),
           ),
@@ -329,7 +395,7 @@ class _CategoryPageState extends State<CategoryPage> {
           actions: [
             IconButton(
               key: const Key('category_search'),
-              icon: const Icon(Icons.search),
+              icon: Icon(Icons.search, color: textPrimary),
               onPressed: () =>
                   GoRouter.of(context).push(RouteNames.salonSearch),
             ),
@@ -338,7 +404,7 @@ class _CategoryPageState extends State<CategoryPage> {
         body: CustomScrollView(
           controller: _scrollController,
           slivers: [
-            // Sticky category avatar row
+            // Sticky circular category chip row
             SliverPersistentHeader(
               pinned: true,
               delegate: _CategorySectionDelegate(
@@ -347,11 +413,11 @@ class _CategoryPageState extends State<CategoryPage> {
               ),
             ),
 
-            // Filters / Sort / quick picks
+            // Filters / Sort / Gender / Rating strip with bottom divider
             SliverToBoxAdapter(
               child: Container(
                 decoration: BoxDecoration(
-                  color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
+                  color: surface,
                   border: Border(
                     bottom: BorderSide(
                       color: isDarkMode
@@ -361,11 +427,14 @@ class _CategoryPageState extends State<CategoryPage> {
                     ),
                   ),
                 ),
-                padding: EdgeInsets.only(top: AppSizes.spaceS, bottom: 12),
+                padding: EdgeInsets.only(top: 6.h, bottom: 12.h),
                 child: SalonListHeader(
                   showHeading: false,
                   totalRecords: null,
                   filters: _filters,
+                  showNearestChip: false,
+                  showGenderChip: true,
+                  showOpenNowChip: true,
                   onChanged: _onFiltersChanged,
                   onSortTap: _openSort,
                   onFiltersTap: _openFilters,
@@ -429,13 +498,15 @@ class _CategoryPageState extends State<CategoryPage> {
                 }
 
                 return SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: AppSizes.paddingM),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: HomeDesignTokens.screenGutter.w,
+                  ),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
                         final salon = state.salons[index];
                         return Padding(
-                          padding: EdgeInsets.only(bottom: AppSizes.spaceM),
+                          padding: EdgeInsets.only(bottom: 14.h),
                           child: CategorySalonRow(
                             salon: salon,
                             categoryName: _selectedCategoryName,
@@ -504,10 +575,10 @@ class _CategorySectionDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  double get maxExtent => 110;
+  double get maxExtent => 108;
 
   @override
-  double get minExtent => 110;
+  double get minExtent => 108;
 
   @override
   bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) {

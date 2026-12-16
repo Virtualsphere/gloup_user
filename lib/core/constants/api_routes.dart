@@ -36,6 +36,10 @@ class ApiRoutes {
   /// Latest user location for admin analytics (booking attach is server-side)
   static const String userLocation = '$baseUrl/user/app/v2/location';
 
+  /// Clustered nearby localities with exact distance and live salon counts
+  static const String nearbyLocalities =
+      '$baseUrl/user/app/v2/location/nearby-localities';
+
   /// Batch app events (screens, taps, rage taps, gestures, searches, filters, cart, checkout)
   static const String appEvents = '$baseUrl/user/app/v2/events';
 
@@ -47,6 +51,7 @@ class ApiRoutes {
 
   // Home Endpoints
   static const String getBanners = '$baseUrl/user/app/v2/getbanner';
+  static const String bannerOffers = '$baseUrl/user/app/v2/banner/offers';
   static const String getCategories = '$baseUrl/user/app/v2/getallcategory';
   static const String getNearbyStores = '$baseUrl/user/app/v2/store/nearby';
   static const String getAllStores = '$baseUrl/user/app/v2/get-all-stores';
@@ -135,11 +140,13 @@ class ApiRoutes {
     'logout': logout,
     'heartbeat': heartbeat,
     'userLocation': userLocation,
+    'nearbyLocalities': nearbyLocalities,
     'appEvents': appEvents,
     'attribution': attribution,
     'feedback': feedback,
     // Home & discovery
     'getBanners': getBanners,
+    'bannerOffers': bannerOffers,
     'getCategories': getCategories,
     'getNearbyStores': getNearbyStores,
     'getAllStores': getAllStores,
@@ -212,6 +219,8 @@ class ApiRoutes {
   /// A 401 on these must never force user logout.
   static const List<String> _publicDiscoveryPathSuffixes = [
     '/user/app/v2/getbanner',
+    '/user/app/v2/banner/offers',
+    '/user/app/v2/location/nearby-localities',
     '/user/app/v2/getallcategory',
     '/user/app/v2/store/nearby',
     '/user/app/v2/get-all-stores',

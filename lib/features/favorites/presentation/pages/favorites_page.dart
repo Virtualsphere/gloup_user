@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tressy/core/providers/location_provider.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -62,12 +63,21 @@ class _FavoritesPageState extends State<FavoritesPage> {
     _messenger?.hideCurrentSnackBar();
   }
 
+  /// Load request carrying the device location (distance on each card).
+  LoadFavoritesEvent _loadEvent() {
+    final location = context.read<LocationProvider>();
+    return LoadFavoritesEvent(
+      latitude: location.latitude,
+      longitude: location.longitude,
+    );
+  }
+
   void _loadFavoritesIfAuthenticated() {
     final isAuthenticated = LocalStorageService.accessToken != null &&
         LocalStorageService.accessToken!.isNotEmpty;
 
     if (isAuthenticated) {
-      context.read<FavoritesBloc>().add(const LoadFavoritesEvent());
+      context.read<FavoritesBloc>().add(_loadEvent());
     }
   }
 
@@ -113,7 +123,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
       message: 'Please login to save and view your favorite salons.',
       showBrowseAsGuest: false,
       onLoginSuccess: () {
-        context.read<FavoritesBloc>().add(const LoadFavoritesEvent());
+        context.read<FavoritesBloc>().add(_loadEvent());
       },
       child: BlocListener<FavoritesBloc, FavoritesState>(
         listenWhen: (previous, current) {
@@ -122,7 +132,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
         },
         listener: (context, state) {
           // Reload favorites after a successful toggle (no toast)
-          context.read<FavoritesBloc>().add(const LoadFavoritesEvent());
+          context.read<FavoritesBloc>().add(_loadEvent());
         },
         child: BlocListener<FavoritesBloc, FavoritesState>(
           listenWhen: (a, b) => a.favoritesList != b.favoritesList,
@@ -146,7 +156,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                     onRefresh: () async {
                       context
                           .read<FavoritesBloc>()
-                          .add(const LoadFavoritesEvent());
+                          .add(_loadEvent());
                       await Future.delayed(const Duration(milliseconds: 500));
                     },
                     child: CustomScrollView(
@@ -176,7 +186,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                               actionLabel: 'Retry',
                               onAction: () => context
                                   .read<FavoritesBloc>()
-                                  .add(const LoadFavoritesEvent()),
+                                  .add(_loadEvent()),
                             ),
                           ),
                         if (state.listStatus == FavoritesListStatus.loaded &&

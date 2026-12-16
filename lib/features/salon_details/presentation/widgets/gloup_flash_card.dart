@@ -93,11 +93,11 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
     final s = (_remaining.inSeconds % 60).toString().padLeft(2, '0');
 
     return Container(
-      margin: EdgeInsets.only(bottom: 14.h),
+      margin: EdgeInsets.fromLTRB(16.w, 18.h, 16.w, 0),
       padding: EdgeInsets.all(14.w),
       decoration: BoxDecoration(
-        color: const Color(0xFF1F242D),
-        borderRadius: BorderRadius.circular(16.r),
+        color: HomeDesignTokens.textPrimary,
+        borderRadius: BorderRadius.circular(20.r),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,15 +112,20 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                     Row(
                       children: [
                         Icon(Icons.bolt_rounded,
-                            size: 14.w, color: const Color(0xFF93C5FD)),
+                            size: 13.w, color: HomeDesignTokens.accentBlueBorder),
                         SizedBox(width: 4.w),
-                        Text(
-                          'GLOUP FLASH',
-                          style: GoogleFonts.inter(
-                            fontSize: 11.sp,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.7,
-                            color: const Color(0xFF93C5FD),
+                        Flexible(
+                          child: Text(
+                            'GLOUP FLASH',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 12.sp,
+                              height: 16 / 12,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                              color: HomeDesignTokens.accentBlueBorder,
+                            ),
                           ),
                         ),
                       ],
@@ -128,24 +133,30 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                     SizedBox(height: 2.h),
                     Text(
                       'Today till ${_formatEndTime(widget.flashEndTime)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: 11.sp,
-                        color: const Color(0xFF9CA3AF),
+                        height: 14 / 11,
+                        color: HomeDesignTokens.textHint,
                       ),
                     ),
                   ],
                 ),
               ),
+              SizedBox(width: 8.w),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     'Ends in',
                     style: GoogleFonts.inter(
                       fontSize: 11.sp,
-                      color: const Color(0xFF9CA3AF),
+                      height: 14 / 11,
+                      color: HomeDesignTokens.textHint,
                     ),
                   ),
-                  SizedBox(width: 6.w),
+                  SizedBox(width: 4.w),
                   _countdownTile(h),
                   _countdownColon(),
                   _countdownTile(m),
@@ -155,16 +166,16 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
               ),
             ],
           ),
-          SizedBox(height: 12.h),
+          SizedBox(height: 14.h),
           Row(
             children: [
               if (image.isNotEmpty) ...[
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(10.r),
+                  borderRadius: BorderRadius.circular(14.r),
                   child: SalonNetworkImage(
                     imageUrl: image,
-                    width: 52.w,
-                    height: 52.w,
+                    width: 76.w,
+                    height: 76.w,
                     showErrorLabel: false,
                     logTag: 'FlashService',
                   ),
@@ -180,26 +191,29 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: 14.sp,
+                        fontSize: 15.sp,
+                        height: 21 / 15,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
                     ),
-                    SizedBox(height: 2.h),
+                    SizedBox(height: 3.h),
                     Text(
                       service.duration.formattedDuration,
                       style: GoogleFonts.inter(
                         fontSize: 12.sp,
-                        color: const Color(0xFF9CA3AF),
+                        height: 16 / 12,
+                        color: HomeDesignTokens.textHint,
                       ),
                     ),
-                    SizedBox(height: 4.h),
+                    SizedBox(height: 3.h),
                     Row(
                       children: [
                         Text(
                           '₹${service.price.toInt()}',
                           style: GoogleFonts.inter(
-                            fontSize: 14.sp,
+                            fontSize: 15.sp,
+                            height: 21 / 15,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
@@ -210,7 +224,8 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                             '₹${service.originalPrice!.toInt()}',
                             style: GoogleFonts.inter(
                               fontSize: 12.sp,
-                              color: Colors.white54,
+                              height: 16 / 12,
+                              color: const Color(0xFF8C929B),
                               decoration: TextDecoration.lineThrough,
                             ),
                           ),
@@ -221,8 +236,9 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                             '$discountPct% OFF',
                             style: GoogleFonts.inter(
                               fontSize: 11.sp,
+                              height: 14 / 11,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF93C5FD),
+                              color: HomeDesignTokens.accentBlueBorder,
                             ),
                           ),
                         ],
@@ -233,7 +249,7 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
               ),
             ],
           ),
-          SizedBox(height: 12.h),
+          SizedBox(height: 14.h),
           Row(
             children: [
               Expanded(
@@ -241,22 +257,23 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(2.r),
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 4.h,
-                        backgroundColor: const Color(0xFF374151),
+                        backgroundColor: Colors.white.withValues(alpha: 0.14),
                         valueColor: const AlwaysStoppedAnimation<Color>(
-                          Color(0xFF93C5FD),
+                          HomeDesignTokens.accentBlueBorder,
                         ),
                       ),
                     ),
-                    SizedBox(height: 5.h),
+                    SizedBox(height: 6.h),
                     Text(
                       '${widget.bookedSlots} of ${widget.totalSlots} flash slots booked',
                       style: GoogleFonts.inter(
                         fontSize: 11.sp,
-                        color: const Color(0xFF9CA3AF),
+                        height: 14 / 11,
+                        color: HomeDesignTokens.textHint,
                       ),
                     ),
                   ],
@@ -264,20 +281,20 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
               ),
               SizedBox(width: 12.w),
               SizedBox(
-                height: 36.h,
+                height: 40.h,
                 child: ElevatedButton(
                   onPressed: () => widget.onBookFlash(service),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: widget.isAdded
                         ? Colors.white.withValues(alpha: 0.16)
-                        : const Color(0xFFBAE6FD),
+                        : HomeDesignTokens.accentBlueBorder,
                     foregroundColor: widget.isAdded
                         ? Colors.white
-                        : const Color(0xFF0F172A),
+                        : HomeDesignTokens.textPrimary,
                     elevation: 0,
-                    padding: EdgeInsets.symmetric(horizontal: 14.w),
+                    padding: EdgeInsets.symmetric(horizontal: 16.w),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.r),
+                      borderRadius: BorderRadius.circular(12.r),
                     ),
                   ),
                   child: Text(
@@ -285,8 +302,8 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                         ? 'Added ✓'
                         : 'Book at ₹${service.price.toInt()}',
                     style: GoogleFonts.inter(
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -300,16 +317,18 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
 
   Widget _countdownTile(String val) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 4.h),
+      constraints: BoxConstraints(minWidth: 26.w, minHeight: 26.h),
+      padding: EdgeInsets.symmetric(horizontal: 4.w),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFF323844),
-        borderRadius: BorderRadius.circular(6.r),
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8.r),
       ),
       child: Text(
         val,
         style: GoogleFonts.inter(
-          fontSize: 11.sp,
-          fontWeight: FontWeight.w700,
+          fontSize: 13.sp,
+          fontWeight: FontWeight.w800,
           color: Colors.white,
         ),
       ),
@@ -322,9 +341,9 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
       child: Text(
         ':',
         style: GoogleFonts.inter(
-          fontSize: 11.sp,
-          fontWeight: FontWeight.w700,
-          color: const Color(0xFF9CA3AF),
+          fontSize: 16.sp,
+          fontWeight: FontWeight.w600,
+          color: HomeDesignTokens.textHint,
         ),
       ),
     );

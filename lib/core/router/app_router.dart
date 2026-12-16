@@ -42,6 +42,7 @@ import 'package:tressy/features/salon_search/presentation/pages/salon_search_pag
 import 'package:tressy/features/app_launch/domain/entities/app_launch_status.dart';
 import 'package:tressy/features/app_launch/presentation/pages/app_launch_flow_page.dart';
 import 'package:tressy/features/category/presentation/pages/category_page.dart';
+import 'package:tressy/features/banner_offers/presentation/pages/banner_offer_page.dart';
 import 'package:tressy/shared/widgets/main_scaffold.dart';
 
 class AppRouter {
@@ -325,6 +326,19 @@ class AppRouter {
         path: RouteNames.salonSearch,
         name: RouteNames.salonSearch,
         builder: (context, state) => SalonSearchPage()),
+
+    // Banner Offers route
+    GoRoute(
+      path: RouteNames.bannerOffers,
+      name: RouteNames.bannerOffers,
+      builder: (context, state) {
+        final data = _extraMap(state.extra);
+        return BannerOfferPage(
+          bannerId: data?['bannerId']?.toString() ??
+              state.uri.queryParameters['bannerId'],
+        );
+      },
+    ),
 
     //support
     GoRoute(

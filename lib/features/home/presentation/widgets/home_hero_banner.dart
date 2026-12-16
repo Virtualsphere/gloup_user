@@ -124,13 +124,20 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
                     onTap: widget.onBannerTap == null
                         ? null
                         : () => widget.onBannerTap!(banner),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(
-                          HomeDesignTokens.bannerRadius.r),
-                      child: ColoredBox(
-                        color: isDark
-                            ? AppColors.surfaceDark
-                            : HomeDesignTokens.heroBannerBg,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.surfaceDark : Colors.white,
+                        borderRadius: BorderRadius.circular(
+                            HomeDesignTokens.bannerRadius.r),
+                        border: Border.all(
+                          color: isDark
+                              ? AppColors.borderDark
+                              : HomeDesignTokens.border,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                            HomeDesignTokens.bannerRadius.r),
                         child: HdCachedNetworkImage(
                           imageUrl: banner.imageUrl,
                           fit: BoxFit.contain,

@@ -48,11 +48,23 @@ class HomeSalonCard extends StatelessWidget {
     return names.join(' · ');
   }
 
-  /// "1.2 km · Anna Nagar"; parts are dropped when unknown.
+  /// Formats raw backend `store_type` values (`Male only`, `female`, etc.).
+  static String? formatGenderLabel(String? raw) {
+    final normalized = raw?.toLowerCase().trim() ?? '';
+    if (normalized.isEmpty) return null;
+    if (normalized.contains('unisex')) return 'Unisex';
+    if (normalized.contains('female') || normalized == 'women') return 'Women';
+    if (normalized.contains('male') || normalized == 'men') return 'Men';
+    return null;
+  }
+
+  /// "1.2 km · Anna Nagar · Unisex"; parts are dropped when unknown.
   static String distanceLine(SalonEntity salon) {
+    final gender = formatGenderLabel(salon.salonType);
     final parts = <String>[
       if (salon.distance > 0) '${salon.distance.toStringAsFixed(1)} km',
       if (salon.displayAddress.trim().isNotEmpty) salon.displayAddress.trim(),
+      if (gender != null) gender,
     ];
     return parts.join(' · ');
   }
@@ -222,7 +234,7 @@ class HomeSalonCard extends StatelessWidget {
                         child: Row(
                           children: [
                             Icon(Icons.location_on_outlined,
-                                size: 15.w,
+                                size: 13.w,
                                 color: isDark
                                     ? AppColors.textSecondaryDark
                                     : HomeDesignTokens.textSecondary),
@@ -239,6 +251,39 @@ class HomeSalonCard extends StatelessWidget {
                           ],
                         ),
                       ),
+                    if (salon.nextSlot?.trim().isNotEmpty ?? false) ...[
+                      SizedBox(height: 10.h),
+                      _DashedDivider(
+                        color: isDark
+                            ? AppColors.borderDark
+                            : HomeDesignTokens.border,
+                      ),
+                      SizedBox(height: 10.h),
+                      Row(
+                        key: const Key('next_slot_row'),
+                        children: [
+                          Icon(
+                            Icons.bolt_rounded,
+                            size: 13.w,
+                            color: HomeDesignTokens.accentBlue,
+                          ),
+                          SizedBox(width: 5.w),
+                          Expanded(
+                            child: Text(
+                              'Next slot ${salon.nextSlot!.trim()}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 12.sp,
+                                height: 16 / 12,
+                                fontWeight: FontWeight.w600,
+                                color: HomeDesignTokens.accentBlue,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -259,7 +304,7 @@ class HomeSalonCard extends StatelessWidget {
       );
 }
 
-/// White 92% tag, 8 radius, 8 horizontal padding, 11 / 600 grey text.
+/// White 92% tag, 6 radius, 8 horizontal padding, 11 / 600 grey text.
 class _PromotedTag extends StatelessWidget {
   const _PromotedTag({super.key});
 
@@ -271,7 +316,7 @@ class _PromotedTag extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: const Color(0xEBFFFFFF),
-        borderRadius: BorderRadius.circular(8.r),
+        borderRadius: BorderRadius.circular(6.r),
       ),
       child: Text(
         'Promoted',
@@ -284,6 +329,48 @@ class _PromotedTag extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dashed horizontal divider matching Figma `1px dashed #E4E7EB`.
+class _DashedDivider extends StatelessWidget {
+  final Color color;
+
+  const _DashedDivider({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 1,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _DashedLinePainter(color: color),
+      ),
+    );
+  }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  final Color color;
+
+  const _DashedLinePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    const dashWidth = 4.0;
+    const dashSpace = 3.0;
+    var x = 0.0;
+    while (x < size.width) {
+      final end = (x + dashWidth).clamp(0.0, size.width);
+      canvas.drawLine(Offset(x, 0.5), Offset(end, 0.5), paint);
+      x += dashWidth + dashSpace;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLinePainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// Dark badge flush with the image's left edge: 26 high, 8 radius on the right,
@@ -305,8 +392,8 @@ class _OfferBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.percent_rounded,
-              size: 14.w, color: HomeDesignTokens.offerBadgeText),
+          Icon(Icons.local_offer_outlined,
+              size: 13.w, color: HomeDesignTokens.offerBadgeText),
           SizedBox(width: 5.w),
           Text(
             label,

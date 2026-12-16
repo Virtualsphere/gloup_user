@@ -33,6 +33,7 @@ class BookingForCard extends StatelessWidget {
     final headerColor = isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
     return Container(
+      width: double.infinity,
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(

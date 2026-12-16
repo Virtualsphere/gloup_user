@@ -122,7 +122,8 @@ void main() {
         'category': 'Haircut - M',
         'service_for': 'male',
       });
-      expect(maleModel.category, 'Haircut');
+      // Hair-related categories are grouped under "Hair" in the services list.
+      expect(maleModel.category, 'Hair');
     });
 
     testWidgets('HomeSalonCard displays 1 rating (singular) when count is 1',

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/network/dio_client.dart';
 import 'package:tressy/core/router/route_names.dart';
@@ -554,18 +553,21 @@ class _NotificationCard extends StatelessWidget {
     final textMuted =
         isDark ? AppColors.textSecondaryDark : AccountTokens.mutedText;
 
+    // Read cards are plain white with a hairline border (Figma 32). The old soft
+    // shadow was painted over the transparent container, so it showed through the
+    // card as a grey blur.
     return Material(
-      color: bg,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
-        child: Container(
+        child: Ink(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
+            color: bg,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: border, width: 1),
-            boxShadow: unread ? null : HomeDesignTokens.cardShadow,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

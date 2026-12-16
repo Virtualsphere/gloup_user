@@ -238,6 +238,33 @@ class FavoriteSalonCard extends StatelessWidget {
                                   ],
                                 ),
                               ],
+                              if (salon.nextSlot?.trim().isNotEmpty ??
+                                  false) ...[
+                                SizedBox(height: 6.h),
+                                Row(
+                                  key: const Key('fav_next_slot'),
+                                  children: [
+                                    Icon(
+                                      Icons.bolt_rounded,
+                                      size: 13.w,
+                                      color: HomeDesignTokens.accentBlue,
+                                    ),
+                                    SizedBox(width: 4.w),
+                                    Expanded(
+                                      child: Text(
+                                        'Next slot ${salon.nextSlot!.trim()}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12.sp,
+                                          fontWeight: FontWeight.w600,
+                                          color: HomeDesignTokens.accentBlue,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),

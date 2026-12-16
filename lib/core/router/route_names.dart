@@ -28,6 +28,9 @@ class RouteNames {
   // Category
   static const String category = '/category';
 
+  // Banner Offers
+  static const String bannerOffers = '/banner-offers';
+
   // Salon Details
   static const String salonDetails = '/salon-details';
   static const String slotBooking = '/salon-details/slot-booking';

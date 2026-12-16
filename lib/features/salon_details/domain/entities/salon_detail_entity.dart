@@ -85,6 +85,7 @@ class ServiceEntity extends Equatable {
   final bool isPopular;
   final String category;
   final String? serviceFor;
+  final String? categoryImage;
 
   const ServiceEntity({
     required this.id,
@@ -96,6 +97,7 @@ class ServiceEntity extends Equatable {
     required this.isPopular,
     required this.category,
     this.serviceFor,
+    this.categoryImage,
   });
 
   @override
@@ -109,6 +111,7 @@ class ServiceEntity extends Equatable {
         isPopular,
         category,
         serviceFor,
+        categoryImage,
       ];
 }
 

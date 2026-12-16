@@ -2,24 +2,28 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'package:permission_handler/permission_handler.dart' as ph;
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
-import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/utils/app_logger.dart';
+import 'package:tressy/features/location/data/nearby_localities_service.dart';
 import 'package:tressy/features/location/data/saved_address.dart';
+import 'package:tressy/features/location/domain/location_algorithms.dart';
 import 'package:tressy/features/location/presentation/pages/add_address_page.dart';
 import 'package:tressy/shared/extensions/context_extensions.dart';
 import 'package:tressy/shared/widgets/location_required_dialog.dart';
 import 'package:tressy/shared/widgets/permission_bottom_sheet.dart';
 
 /// Why "Use current location" is unavailable (Figma 21d).
-enum _LocationIssue {
+enum LocationIssue {
   none,
   serviceOff,
   lookupFailed,
@@ -27,12 +31,30 @@ enum _LocationIssue {
   permissionBlocked,
 }
 
+typedef NearbyLocalitiesFetcher = Future<List<NearbyLocalityItem>> Function(
+  double latitude,
+  double longitude,
+);
+
 class LocationPage extends StatefulWidget {
   /// Hide "Add address" and saved addresses (used when picking an area from
   /// the add-address screen itself).
   final bool showSavedAddresses;
 
-  const LocationPage({super.key, this.showSavedAddresses = true});
+  /// Optional test/injection overrides for nearby localities & initial addresses.
+  final NearbyLocalitiesFetcher? nearbyLocalitiesFetcher;
+  final List<SavedAddress>? initialSavedAddresses;
+  final bool autoFetchCurrentLocation;
+  final LocationIssue initialIssue;
+
+  const LocationPage({
+    super.key,
+    this.showSavedAddresses = true,
+    this.nearbyLocalitiesFetcher,
+    this.initialSavedAddresses,
+    this.autoFetchCurrentLocation = true,
+    this.initialIssue = LocationIssue.none,
+  });
 
   @override
   State<LocationPage> createState() => _LocationPageState();
@@ -43,24 +65,21 @@ class _LocationPageState extends State<LocationPage>
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   bool _isLoadingLocation = false;
-  _LocationIssue _issue = _LocationIssue.none;
+  bool _pendingSettingsReturn = false;
+  late LocationIssue _issue;
   String _currentCity = '';
   String _currentArea = '';
   String _currentFullAddress = '';
   double? _currentLatitude;
   double? _currentLongitude;
 
-  // Nearby locations
-  List<Map<String, dynamic>> _nearbyLocations = [];
-
+  List<NearbyLocalityItem> _nearbyLocations = [];
   List<SavedAddress> _savedAddresses = [];
-
-  // Autocomplete predictions
   List<Map<String, dynamic>> _predictions = [];
   bool _isSearchingPlaces = false;
   Timer? _debounceTimer;
+  int _searchSeq = 0;
 
-  // Google Places API Key
   static const String _googlePlacesApiKey =
       'AIzaSyBACvmG9-ekKRhJYRhSTVa7Et10IArFzUs';
 
@@ -73,13 +92,33 @@ class _LocationPageState extends State<LocationPage>
   @override
   void initState() {
     super.initState();
+    _issue = widget.initialIssue;
     WidgetsBinding.instance.addObserver(this);
     if (widget.showSavedAddresses) {
-      _savedAddresses = SavedAddressStore.load();
+      _savedAddresses =
+          widget.initialSavedAddresses ?? SavedAddressStore.load();
     }
-    _getCurrentLocation();
     _searchController.addListener(() {
-      setState(() {});
+      if (mounted) setState(() {});
+    });
+
+    // Seed nearby localities immediately from current active coordinates, then
+    // refine with live GPS once resolved.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      double seedLat = 13.0827;
+      double seedLng = 80.2707;
+      try {
+        final provider = context.read<LocationProvider>();
+        if (provider.latitude != 0 && provider.longitude != 0) {
+          seedLat = provider.latitude;
+          seedLng = provider.longitude;
+        }
+      } catch (_) {}
+      _loadNearbyLocations(seedLat, seedLng);
+      if (widget.autoFetchCurrentLocation) {
+        _getCurrentLocation();
+      }
     });
   }
 
@@ -94,15 +133,17 @@ class _LocationPageState extends State<LocationPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Re-check after the user returns from device / app settings.
     if (state == AppLifecycleState.resumed &&
-        (_issue == _LocationIssue.serviceOff ||
-            _issue == _LocationIssue.permissionBlocked)) {
+        (_pendingSettingsReturn ||
+            _issue == LocationIssue.serviceOff ||
+            _issue == LocationIssue.permissionBlocked ||
+            _issue == LocationIssue.permissionDenied)) {
+      _pendingSettingsReturn = false;
       _getCurrentLocation(requestIfDenied: false);
     }
   }
 
-  void _setIssue(_LocationIssue issue) {
+  void _setIssue(LocationIssue issue) {
     if (!mounted) return;
     setState(() {
       _issue = issue;
@@ -110,34 +151,82 @@ class _LocationPageState extends State<LocationPage>
     });
   }
 
-  Future<void> _getCurrentLocation({bool requestIfDenied = true}) async {
+  Future<bool> _isPermissionPermanentlyBlocked() async {
+    try {
+      return await ph.Permission.locationWhenInUse.isPermanentlyDenied;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _openDeviceLocationSettings() async {
+    _pendingSettingsReturn = true;
+    var opened = false;
+    try {
+      opened = await Geolocator.openLocationSettings();
+    } catch (_) {}
+    if (!opened) {
+      try {
+        opened = await Geolocator.openAppSettings();
+      } catch (_) {}
+    }
+    if (!opened) {
+      try {
+        opened = await ph.openAppSettings();
+      } catch (_) {}
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please turn on Location in your phone Settings.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _getCurrentLocation({
+    bool requestIfDenied = true,
+    bool openSettingsIfBlocked = false,
+  }) async {
     setState(() {
       _isLoadingLocation = true;
-      _issue = _LocationIssue.none;
+      _issue = LocationIssue.none;
     });
 
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
-        _setIssue(_LocationIssue.serviceOff);
+        _setIssue(LocationIssue.serviceOff);
         return;
       }
 
-      LocationPermission permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission();
+      var systemDialogSuppressed = false;
       if (permission == LocationPermission.denied && requestIfDenied) {
+        final sw = Stopwatch()..start();
         permission = await Geolocator.requestPermission();
+        sw.stop();
+        if (permission == LocationPermission.denied &&
+            sw.elapsedMilliseconds < 250) {
+          systemDialogSuppressed = await _isPermissionPermanentlyBlocked();
+        }
+      }
+      if (permission == LocationPermission.deniedForever ||
+          systemDialogSuppressed ||
+          (permission == LocationPermission.denied &&
+              await _isPermissionPermanentlyBlocked())) {
+        _setIssue(LocationIssue.permissionBlocked);
+        if (openSettingsIfBlocked && mounted) {
+          await _openBlockedPermissionSheet();
+        }
+        return;
       }
       if (permission == LocationPermission.denied) {
-        _setIssue(_LocationIssue.permissionDenied);
+        _setIssue(LocationIssue.permissionDenied);
         return;
       }
 
-      if (permission == LocationPermission.deniedForever) {
-        _setIssue(_LocationIssue.permissionBlocked);
-        return;
-      }
-
-      Position position = await Geolocator.getCurrentPosition(
+      final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
           timeLimit: Duration(seconds: 15),
@@ -150,56 +239,77 @@ class _LocationPageState extends State<LocationPage>
         _currentLongitude = position.longitude;
       });
 
+      _loadNearbyLocations(position.latitude, position.longitude);
+
       try {
-        List<Placemark> placemarks = await placemarkFromCoordinates(
+        final placemarks = await placemarkFromCoordinates(
           position.latitude,
           position.longitude,
         );
-
         if (placemarks.isNotEmpty) {
-          Placemark place = placemarks[0];
-
-          String fullAddress = '';
-          if (place.subLocality != null && place.subLocality!.isNotEmpty) {
-            fullAddress = place.subLocality!;
-          }
-          if (place.locality != null && place.locality!.isNotEmpty) {
-            fullAddress +=
-                fullAddress.isEmpty ? place.locality! : ', ${place.locality!}';
-          }
-          if (place.administrativeArea != null &&
-              place.administrativeArea!.isNotEmpty) {
-            fullAddress += fullAddress.isEmpty
-                ? place.administrativeArea!
-                : ', ${place.administrativeArea!}';
-          }
-          if (place.postalCode != null && place.postalCode!.isNotEmpty) {
-            fullAddress += ' - ${place.postalCode!}';
-          }
+          final place = placemarks.first;
+          final resolved = LocationAlgorithms.extractCityAndArea(
+            locality: place.locality,
+            administrativeArea: place.administrativeArea,
+            subLocality: place.subLocality,
+            thoroughfare: place.thoroughfare,
+          );
+          final formatted = LocationAlgorithms.formatCurrentAddressLine(
+            street: place.thoroughfare,
+            subLocality: place.subLocality,
+            locality: place.locality,
+            administrativeArea: place.administrativeArea,
+            postalCode: place.postalCode,
+          );
 
           if (!mounted) return;
           setState(() {
             _currentCity =
-                place.locality ?? place.administrativeArea ?? 'Unknown';
-            _currentArea = place.subLocality ?? place.thoroughfare ?? '';
+                resolved.city.isEmpty ? 'Unknown' : resolved.city;
+            _currentArea = resolved.area;
             _currentFullAddress =
-                fullAddress.isEmpty ? 'Unknown Location' : fullAddress;
+                formatted.isEmpty ? 'Current location' : formatted;
             _isLoadingLocation = false;
           });
-
-          _loadNearbyLocations(position.latitude, position.longitude);
         } else {
-          _setIssue(_LocationIssue.lookupFailed);
+          _setIssue(LocationIssue.lookupFailed);
         }
-      } catch (e) {
-        _setIssue(_LocationIssue.lookupFailed);
+      } catch (_) {
+        _setIssue(LocationIssue.lookupFailed);
       }
-    } catch (e) {
-      _setIssue(_LocationIssue.lookupFailed);
+    } catch (_) {
+      _setIssue(LocationIssue.lookupFailed);
     }
   }
 
   Future<void> _loadNearbyLocations(double lat, double lng) async {
+    try {
+      final customFetcher = widget.nearbyLocalitiesFetcher;
+      final backendItems = customFetcher != null
+          ? await customFetcher(lat, lng)
+          : await NearbyLocalitiesService.fetchFromContainer(
+              latitude: lat,
+              longitude: lng,
+              radiusKm: 25,
+              limit: 8,
+            );
+
+      if (backendItems.isNotEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _nearbyLocations = backendItems;
+        });
+        return;
+      }
+
+      if (customFetcher != null) return;
+      await _loadGooglePlacesNearbyFallback(lat, lng);
+    } catch (e) {
+      AppLogger.error('loadNearbyLocations failed', error: e, tag: 'LOCATION');
+    }
+  }
+
+  Future<void> _loadGooglePlacesNearbyFallback(double lat, double lng) async {
     try {
       final url = Uri.parse(
         '${ApiRoutes.externalEndpoints['googlePlacesNearbySearch']}'
@@ -213,123 +323,60 @@ class _LocationPageState extends State<LocationPage>
         '→ GET ${_logSafeUri(url)} [googlePlacesNearbySearch]',
         tag: 'API',
       );
-      final stopwatch = Stopwatch()..start();
       final response = await http.get(url);
-      AppLogger.info(
-        '← ${response.statusCode} googlePlacesNearbySearch (${stopwatch.elapsedMilliseconds}ms)',
-        tag: 'API',
-      );
+      if (response.statusCode != 200) return;
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
+      final data = json.decode(response.body);
+      if (data['status'] != 'OK' || data['results'] == null) return;
 
-        if (data['status'] == 'OK' && data['results'] != null) {
-          final results = data['results'] as List;
-          List<Map<String, dynamic>> locations = [];
+      final results = data['results'] as List;
+      final List<NearbyLocalityItem> items = [];
 
-          for (var i = 0; i < results.length && i < 10; i++) {
-            final place = results[i];
-            final placeLat = place['geometry']['location']['lat'];
-            final placeLng = place['geometry']['location']['lng'];
+      for (var i = 0; i < results.length && i < 8; i++) {
+        final place = results[i];
+        final placeLat =
+            (place['geometry']?['location']?['lat'] as num?)?.toDouble();
+        final placeLng =
+            (place['geometry']?['location']?['lng'] as num?)?.toDouble();
+        if (placeLat == null || placeLng == null) continue;
 
-            final distance =
-                Geolocator.distanceBetween(lat, lng, placeLat, placeLng);
-            final distanceInKm = (distance / 1000).toStringAsFixed(1);
-            final fullAddress = place['vicinity'] ?? place['name'] ?? '';
+        final areaName = (place['name'] ?? '').toString().trim();
+        if (areaName.isEmpty) continue;
 
-            locations.add({
-              'name': place['name'] ?? 'Unknown',
-              'area': place['vicinity'] ?? '',
-              'fullAddress': fullAddress,
-              'distance': '$distanceInKm km away',
-              'latitude': placeLat,
-              'longitude': placeLng,
-            });
-          }
+        final vicinity = (place['vicinity'] ?? '').toString().trim();
+        final cityGuess = vicinity.isNotEmpty &&
+                !LocationAlgorithms.isSameCity(vicinity, areaName)
+            ? vicinity.split(',').last.trim()
+            : areaName;
 
-          locations.sort((a, b) {
-            final distA = double.parse(
-                a['distance'].toString().replaceAll(' km away', ''));
-            final distB = double.parse(
-                b['distance'].toString().replaceAll(' km away', ''));
-            return distA.compareTo(distB);
-          });
+        final distKm =
+            LocationAlgorithms.haversineDistanceKm(lat, lng, placeLat, placeLng);
+        items.add(
+          NearbyLocalityItem(
+            area: areaName,
+            city: cityGuess,
+            displayName: areaName,
+            latitude: placeLat,
+            longitude: placeLng,
+            distanceKm: distKm,
+          ),
+        );
+      }
 
-          if (mounted) {
-            setState(() {
-              _nearbyLocations = locations;
-            });
-          }
-        } else {
-          _loadFallbackNearbyLocations(lat, lng);
-        }
-      } else {
-        _loadFallbackNearbyLocations(lat, lng);
+      items.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+      if (mounted && items.isNotEmpty) {
+        setState(() {
+          _nearbyLocations = items;
+        });
       }
     } catch (e) {
       AppLogger.error('googlePlacesNearbySearch failed', error: e, tag: 'API');
-      _loadFallbackNearbyLocations(lat, lng);
-    }
-  }
-
-  Future<void> _loadFallbackNearbyLocations(double lat, double lng) async {
-    setState(() {
-      _nearbyLocations = List.generate(5, (index) {
-        final latOffset = (index + 1) * 0.01;
-        final lngOffset = (index + 1) * 0.01;
-        return {
-          'name': 'Location ${index + 1}',
-          'distance': '${(index + 1) * 0.5} km away',
-          'latitude': lat + latOffset,
-          'longitude': lng + lngOffset,
-        };
-      });
-    });
-
-    for (var i = 0; i < _nearbyLocations.length; i++) {
-      try {
-        List<Placemark> placemarks = await placemarkFromCoordinates(
-          _nearbyLocations[i]['latitude'],
-          _nearbyLocations[i]['longitude'],
-        );
-
-        if (placemarks.isNotEmpty) {
-          Placemark place = placemarks[0];
-
-          String fullAddress = '';
-          if (place.subLocality != null && place.subLocality!.isNotEmpty) {
-            fullAddress = place.subLocality!;
-          }
-          if (place.locality != null && place.locality!.isNotEmpty) {
-            fullAddress +=
-                fullAddress.isEmpty ? place.locality! : ', ${place.locality!}';
-          }
-          if (place.administrativeArea != null &&
-              place.administrativeArea!.isNotEmpty) {
-            fullAddress += fullAddress.isEmpty
-                ? place.administrativeArea!
-                : ', ${place.administrativeArea!}';
-          }
-
-          if (!mounted) return;
-          setState(() {
-            _nearbyLocations[i]['name'] = place.subLocality ??
-                place.locality ??
-                place.administrativeArea ??
-                'Location ${i + 1}';
-            _nearbyLocations[i]['area'] = place.locality ?? '';
-            _nearbyLocations[i]['fullAddress'] =
-                fullAddress.isEmpty ? 'Unknown Location' : fullAddress;
-          });
-        }
-      } catch (e) {
-        debugPrint('Error getting nearby location address: $e');
-      }
     }
   }
 
   void _onSearchChanged(String query) {
     _debounceTimer?.cancel();
+    _searchSeq++;
     if (query.trim().isEmpty) {
       setState(() {
         _predictions = [];
@@ -338,12 +385,13 @@ class _LocationPageState extends State<LocationPage>
       return;
     }
     setState(() => _isSearchingPlaces = true);
-    _debounceTimer = Timer(const Duration(milliseconds: 400), () {
-      _searchPlaces(query.trim());
+    final seq = _searchSeq;
+    _debounceTimer = Timer(const Duration(milliseconds: 350), () {
+      _searchPlaces(query.trim(), seq);
     });
   }
 
-  Future<void> _searchPlaces(String query) async {
+  Future<void> _searchPlaces(String query, int seq) async {
     try {
       String locationBias = '';
       if (_currentLatitude != null && _currentLongitude != null) {
@@ -369,28 +417,25 @@ class _LocationPageState extends State<LocationPage>
         '← ${response.statusCode} googlePlacesAutocomplete (${stopwatch.elapsedMilliseconds}ms)',
         tag: 'API',
       );
-      if (response.statusCode == 200 && mounted) {
+      if (!mounted || seq != _searchSeq) return;
+
+      if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['status'] == 'OK' && data['predictions'] != null) {
           setState(() {
             _predictions = List<Map<String, dynamic>>.from(data['predictions']);
             _isSearchingPlaces = false;
           });
-        } else {
-          setState(() {
-            _predictions = [];
-            _isSearchingPlaces = false;
-          });
+          return;
         }
-      } else if (mounted) {
-        setState(() {
-          _predictions = [];
-          _isSearchingPlaces = false;
-        });
       }
+      setState(() {
+        _predictions = [];
+        _isSearchingPlaces = false;
+      });
     } catch (e) {
       AppLogger.error('googlePlacesAutocomplete failed', error: e, tag: 'API');
-      if (mounted) {
+      if (mounted && seq == _searchSeq) {
         setState(() {
           _isSearchingPlaces = false;
         });
@@ -414,31 +459,36 @@ class _LocationPageState extends State<LocationPage>
         '→ GET ${_logSafeUri(url)} [googlePlacesDetails]',
         tag: 'API',
       );
-      final stopwatch = Stopwatch()..start();
       final response = await http.get(url);
-      AppLogger.info(
-        '← ${response.statusCode} googlePlacesDetails (${stopwatch.elapsedMilliseconds}ms)',
-        tag: 'API',
-      );
-      if (response.statusCode == 200 && mounted) {
-        final data = json.decode(response.body);
-        if (data['status'] == 'OK') {
-          final result = data['result'];
-          final lat = (result['geometry']['location']['lat'] as num).toDouble();
-          final lng = (result['geometry']['location']['lng'] as num).toDouble();
+      if (response.statusCode != 200 || !mounted) return;
 
-          List<Placemark> placemarks = await placemarkFromCoordinates(lat, lng);
-          if (placemarks.isNotEmpty && mounted) {
-            Placemark place = placemarks[0];
-            Navigator.pop(context, {
-              'city': place.locality ?? place.administrativeArea ?? '',
-              'area': place.subLocality ?? prediction['description'] ?? '',
-              'latitude': lat,
-              'longitude': lng,
-            });
-          }
-        }
-      }
+      final data = json.decode(response.body);
+      if (data['status'] != 'OK') return;
+
+      final result = data['result'];
+      final lat = (result['geometry']['location']['lat'] as num).toDouble();
+      final lng = (result['geometry']['location']['lng'] as num).toDouble();
+
+      final placemarks = await placemarkFromCoordinates(lat, lng);
+      final place = placemarks.isNotEmpty ? placemarks.first : null;
+      final resolved = LocationAlgorithms.extractCityAndArea(
+        locality: place?.locality,
+        administrativeArea: place?.administrativeArea,
+        subLocality: place?.subLocality,
+        thoroughfare: place?.thoroughfare,
+        mainText:
+            prediction['structured_formatting']?['main_text']?.toString() ??
+                result['name']?.toString(),
+        fallbackDescription: prediction['description']?.toString(),
+      );
+
+      if (!mounted) return;
+      Navigator.pop(context, {
+        'city': resolved.city,
+        'area': resolved.area,
+        'latitude': lat,
+        'longitude': lng,
+      });
     } catch (e) {
       AppLogger.error('googlePlacesDetails failed', error: e, tag: 'API');
     }
@@ -446,8 +496,7 @@ class _LocationPageState extends State<LocationPage>
 
   String _extractMainName(String fullAddress) {
     if (fullAddress.isEmpty) return '';
-    final parts = fullAddress.split(',');
-    return parts.first.trim();
+    return fullAddress.split(',').first.trim();
   }
 
   void _useCurrentLocation() {
@@ -466,14 +515,22 @@ class _LocationPageState extends State<LocationPage>
   }
 
   Future<void> _openAddressEditor([SavedAddress? existing]) async {
-    final provider = context.read<LocationProvider>();
-    final saved = await Navigator.push<SavedAddress>(
-      context,
+    double initLat = _currentLatitude ?? 13.0827;
+    double initLng = _currentLongitude ?? 80.2707;
+    try {
+      final provider = context.read<LocationProvider>();
+      initLat = _currentLatitude ?? provider.latitude;
+      initLng = _currentLongitude ?? provider.longitude;
+    } catch (_) {}
+
+    // Root navigator: the full-screen map form must cover the bottom nav bar.
+    final saved = await Navigator.of(context, rootNavigator: true)
+        .push<SavedAddress>(
       MaterialPageRoute(
         builder: (_) => AddAddressPage(
           existing: existing,
-          initialLatitude: _currentLatitude ?? provider.latitude,
-          initialLongitude: _currentLongitude ?? provider.longitude,
+          initialLatitude: initLat,
+          initialLongitude: initLng,
         ),
       ),
     );
@@ -484,14 +541,20 @@ class _LocationPageState extends State<LocationPage>
 
   /// "Pin on map" (Figma 21d): pick a spot on the map and return it.
   Future<void> _pinOnMap() async {
-    final provider = context.read<LocationProvider>();
-    final result = await Navigator.push(
-      context,
+    double initLat = _currentLatitude ?? 13.0827;
+    double initLng = _currentLongitude ?? 80.2707;
+    try {
+      final provider = context.read<LocationProvider>();
+      initLat = _currentLatitude ?? provider.latitude;
+      initLng = _currentLongitude ?? provider.longitude;
+    } catch (_) {}
+
+    final result = await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => AddAddressPage(
           pickOnly: true,
-          initialLatitude: _currentLatitude ?? provider.latitude,
-          initialLongitude: _currentLongitude ?? provider.longitude,
+          initialLatitude: initLat,
+          initialLongitude: initLng,
         ),
       ),
     );
@@ -506,38 +569,61 @@ class _LocationPageState extends State<LocationPage>
     setState(() => _savedAddresses = list);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('${address.title} address deleted'),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () async {
-            final restored = await SavedAddressStore.upsert(address);
-            if (mounted) setState(() => _savedAddresses = restored);
-          },
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${address.title} address deleted'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              final restored = await SavedAddressStore.upsert(address);
+              if (mounted) setState(() => _savedAddresses = restored);
+            },
+          ),
         ),
-      ));
+      );
   }
 
   Future<void> _shareAddress(SavedAddress address) async {
     final mapsUrl = 'https://maps.google.com/?q='
         '${address.latitude},${address.longitude}';
-    await SharePlus.instance.share(ShareParams(
-      text: '${address.title}\n${address.fullLine}\n$mapsUrl',
-    ));
+    await SharePlus.instance.share(
+      ShareParams(
+        text: '${address.title}\n${address.fullLine}\n$mapsUrl',
+      ),
+    );
   }
 
   Future<void> _openBlockedPermissionSheet() async {
+    String fallbackPlace = _currentArea.isNotEmpty ? _currentArea : _currentCity;
+    if (fallbackPlace.isEmpty) {
+      try {
+        final provider = context.read<LocationProvider>();
+        fallbackPlace =
+            provider.area.isNotEmpty ? provider.area : provider.city;
+      } catch (_) {}
+    }
     final openSettings = await LocationRequiredDialog.show(
       context,
       type: LocationRequiredDialogType.permissionDeniedForever,
+      cancelLabel:
+          fallbackPlace.isNotEmpty ? 'Keep using $fallbackPlace' : null,
     );
     if (openSettings == true) {
-      await Geolocator.openAppSettings();
+      _pendingSettingsReturn = true;
+      var opened = false;
+      try {
+        opened = await Geolocator.openAppSettings();
+      } catch (_) {}
+      if (!opened) {
+        try {
+          await ph.openAppSettings();
+        } catch (_) {}
+      }
     }
   }
 
   // ---------------------------------------------------------------------------
-  // UI (Figma 21b "Select location" / 21d "GPS off & lookup failed")
+  // UI (Figma 21b "Select location — saved & nearby" / 21d error states)
   // ---------------------------------------------------------------------------
 
   @override
@@ -546,17 +632,20 @@ class _LocationPageState extends State<LocationPage>
     final isSearching = _searchController.text.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: PermissionColors.page(isDark),
+      backgroundColor: isDark
+          ? PermissionColors.pageGreyDark
+          : HomeDesignTokens.pageBackground,
       body: Column(
         children: [
           _buildHeader(isDark),
           Expanded(
             child: ListView(
               padding: EdgeInsets.fromLTRB(
-                AppSizes.padding,
-                AppSizes.padding,
-                AppSizes.padding,
-                AppSizes.padding + MediaQuery.of(context).padding.bottom,
+                HomeDesignTokens.screenGutter,
+                HomeDesignTokens.screenGutter,
+                HomeDesignTokens.screenGutter,
+                HomeDesignTokens.screenGutter +
+                    MediaQuery.of(context).padding.bottom,
               ),
               children: isSearching
                   ? _buildSearchResults(isDark)
@@ -570,18 +659,21 @@ class _LocationPageState extends State<LocationPage>
 
   Widget _buildHeader(bool isDark) {
     final textPrimary =
-        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+        isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
     final textSecondary =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
-    final border = isDark ? AppColors.borderDark : AppColors.border;
+        isDark ? AppColors.textSecondaryDark : HomeDesignTokens.textSecondary;
+    final textHint =
+        isDark ? AppColors.textHintDark : HomeDesignTokens.textHint;
+    final border = isDark ? AppColors.borderDark : HomeDesignTokens.border;
+    final surface = isDark ? AppColors.surfaceDark : HomeDesignTokens.surface;
 
     return Container(
-      color: isDark ? AppColors.surfaceDark : AppColors.surface,
+      color: surface,
       padding: EdgeInsets.fromLTRB(
         AppSizes.paddingS,
         MediaQuery.of(context).padding.top + AppSizes.paddingS,
+        HomeDesignTokens.screenGutter,
         AppSizes.padding,
-        AppSizes.paddingM,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -590,8 +682,11 @@ class _LocationPageState extends State<LocationPage>
             children: [
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: Icon(Icons.keyboard_arrow_down_rounded,
-                    color: textPrimary, size: 28),
+                icon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: textPrimary,
+                  size: 28,
+                ),
                 tooltip: 'Close',
               ),
               Expanded(
@@ -616,9 +711,8 @@ class _LocationPageState extends State<LocationPage>
               style: context.textTheme.bodyMedium?.copyWith(color: textPrimary),
               decoration: InputDecoration(
                 hintText: 'Search area, street or locality',
-                hintStyle: context.textTheme.bodyMedium?.copyWith(
-                  color: isDark ? AppColors.textHintDark : AppColors.textHint,
-                ),
+                hintStyle:
+                    context.textTheme.bodyMedium?.copyWith(color: textHint),
                 prefixIcon: Icon(Icons.search, color: textSecondary, size: 20),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
@@ -627,23 +721,24 @@ class _LocationPageState extends State<LocationPage>
                           _searchController.clear();
                           setState(() {
                             _predictions = [];
+                            _isSearchingPlaces = false;
                           });
                         },
                       )
                     : null,
                 isDense: true,
                 filled: true,
-                fillColor: isDark ? AppColors.surfaceDark : AppColors.surface,
+                fillColor: surface,
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: AppSizes.paddingM,
                   vertical: AppSizes.paddingM,
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                  borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide(color: border),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                  borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide(color: textPrimary, width: 1.5),
                 ),
               ),
@@ -654,9 +749,32 @@ class _LocationPageState extends State<LocationPage>
     );
   }
 
+  List<AnnotatedSavedAddress> _getAnnotatedSavedAddresses() {
+    double activeLat = _currentLatitude ?? 13.0827;
+    double activeLng = _currentLongitude ?? 80.2707;
+    String activeCity = _currentCity;
+    try {
+      final provider = context.read<LocationProvider>();
+      activeLat = provider.latitude;
+      activeLng = provider.longitude;
+      activeCity = provider.city;
+    } catch (_) {}
+
+    return LocationAlgorithms.annotateAndRankSavedAddresses(
+      addresses: _savedAddresses,
+      activeLatitude: activeLat,
+      activeLongitude: activeLng,
+      activeCity: activeCity,
+      gpsLatitude: _currentLatitude,
+      gpsLongitude: _currentLongitude,
+    );
+  }
+
   List<Widget> _buildDefaultContent(bool isDark) {
+    final annotatedSaved = _getAnnotatedSavedAddresses();
+
     return [
-      if (_issue == _LocationIssue.none)
+      if (_issue == LocationIssue.none)
         _Card(
           isDark: isDark,
           child: Column(
@@ -676,48 +794,59 @@ class _LocationPageState extends State<LocationPage>
           _Card(isDark: isDark, child: _buildAddAddressRow(isDark)),
         ],
       ],
-      if (_savedAddresses.isNotEmpty) ...[
-        SizedBox(height: AppSizes.spaceL),
+      if (annotatedSaved.isNotEmpty) ...[
+        SizedBox(height: AppSizes.spaceXL),
         _SectionLabel(text: 'Saved addresses', isDark: isDark),
         SizedBox(height: AppSizes.spaceS),
-        for (final address in _savedAddresses) ...[
-          _buildSavedAddressCard(address, isDark),
-          SizedBox(height: AppSizes.spaceS),
+        for (final item in annotatedSaved) ...[
+          _buildSavedAddressCard(item, isDark),
+          SizedBox(height: AppSizes.spaceM),
         ],
       ],
       if (_nearbyLocations.isNotEmpty) ...[
-        SizedBox(height: AppSizes.spaceL),
+        SizedBox(height: AppSizes.spaceM),
         _SectionLabel(text: 'Nearby localities', isDark: isDark),
-        SizedBox(height: AppSizes.spaceS),
-        _Card(
-          isDark: isDark,
-          child: Column(
-            children: [
-              for (var i = 0; i < _nearbyLocations.length; i++) ...[
-                if (i > 0) _divider(isDark),
-                _buildLocalityRow(_nearbyLocations[i], isDark),
-              ],
-            ],
-          ),
-        ),
+        SizedBox(height: AppSizes.spaceXS),
+        // Figma 21b renders NEARBY LOCALITIES directly on the page surface
+        // without a white card container, separated by hairline dividers.
+        for (var i = 0; i < _nearbyLocations.length; i++) ...[
+          if (i > 0) _flatDivider(isDark),
+          _buildLocalityRow(_nearbyLocations[i], isDark),
+        ],
       ],
     ];
   }
 
   List<Widget> _buildSearchResults(bool isDark) {
     final query = _searchController.text.trim();
+    final localMatches = LocationAlgorithms.filterNearbyLocalities(
+      _nearbyLocations,
+      query,
+    );
+    final hasAnyBody = localMatches.isNotEmpty ||
+        _predictions.isNotEmpty ||
+        query.isNotEmpty;
+
     return [
       _Card(
         isDark: isDark,
         child: Column(
           children: [
-            if (_issue == _LocationIssue.none) ...[
+            if (_issue == LocationIssue.none) ...[
               _buildCurrentLocationRow(isDark),
-              if (_predictions.isNotEmpty || query.isNotEmpty) _divider(isDark),
+              if (hasAnyBody) _divider(isDark),
             ],
+            for (var i = 0; i < localMatches.length; i++) ...[
+              if (i > 0) _divider(isDark),
+              _buildLocalityRow(localMatches[i], isDark, compact: true),
+            ],
+            if (localMatches.isNotEmpty &&
+                (_predictions.isNotEmpty || _isSearchingPlaces))
+              _divider(isDark),
             if (_isSearchingPlaces && _predictions.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -727,20 +856,27 @@ class _LocationPageState extends State<LocationPage>
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
                     const SizedBox(width: 10),
-                    Text(
-                      'Searching locations...',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: isDark
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textSecondary,
-                          ),
+                    Flexible(
+                      child: Text(
+                        'Searching locations...',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: isDark
+                                  ? AppColors.textSecondaryDark
+                                  : HomeDesignTokens.textSecondary,
+                            ),
+                      ),
                     ),
                   ],
                 ),
               )
-            else if (_predictions.isEmpty && query.isNotEmpty)
+            else if (_predictions.isEmpty &&
+                localMatches.isEmpty &&
+                query.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
                 child: Column(
                   children: [
                     Icon(
@@ -748,7 +884,7 @@ class _LocationPageState extends State<LocationPage>
                       size: 28,
                       color: isDark
                           ? AppColors.textSecondaryDark
-                          : AppColors.textSecondary,
+                          : HomeDesignTokens.textSecondary,
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -758,7 +894,7 @@ class _LocationPageState extends State<LocationPage>
                             fontWeight: FontWeight.w600,
                             color: isDark
                                 ? AppColors.textPrimaryDark
-                                : AppColors.textPrimary,
+                                : HomeDesignTokens.textPrimary,
                           ),
                     ),
                     const SizedBox(height: 4),
@@ -768,7 +904,7 @@ class _LocationPageState extends State<LocationPage>
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: isDark
                                 ? AppColors.textSecondaryDark
-                                : AppColors.textSecondary,
+                                : HomeDesignTokens.textSecondary,
                           ),
                     ),
                   ],
@@ -787,69 +923,46 @@ class _LocationPageState extends State<LocationPage>
 
   Widget _buildAddAddressRow(bool isDark) {
     final textPrimary =
-        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+        isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
     return _Row(
       isDark: isDark,
       onTap: () => _openAddressEditor(),
       leading: _IconTile(
         icon: Icons.add,
         color: textPrimary,
-        background: PermissionColors.page(isDark),
+        background: isDark
+            ? PermissionColors.tileGreyDark
+            : HomeDesignTokens.pageBackground,
       ),
       title: 'Add address',
     );
   }
 
-  Widget _buildSavedAddressCard(SavedAddress address, bool isDark) {
-    final provider = context.read<LocationProvider>();
+  Widget _buildSavedAddressCard(AnnotatedSavedAddress item, bool isDark) {
+    final address = item.address;
     final textPrimary =
-        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+        isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
     final textSecondary =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
-
-    final isSelected = Geolocator.distanceBetween(
-          provider.latitude,
-          provider.longitude,
-          address.latitude,
-          address.longitude,
-        ) <
-        50;
-    final switchesCity = address.city.isNotEmpty &&
-        provider.city.isNotEmpty &&
-        address.city.toLowerCase() != provider.city.toLowerCase();
-
-    String? distance;
-    if (_currentLatitude != null && _currentLongitude != null) {
-      final km = Geolocator.distanceBetween(
-            _currentLatitude!,
-            _currentLongitude!,
-            address.latitude,
-            address.longitude,
-          ) /
-          1000;
-      distance = km < 10 ? '${km.toStringAsFixed(1)} km' : '${km.round()} km';
-    }
+        isDark ? AppColors.textSecondaryDark : HomeDesignTokens.textSecondary;
+    final accentBlue = isDark
+        ? PermissionColors.accent(true)
+        : HomeDesignTokens.accentBlue;
 
     final icon = switch (address.label) {
       SavedAddressLabel.home => Icons.home_outlined,
-      SavedAddressLabel.work => Icons.work_outline,
+      SavedAddressLabel.work => Icons.apartment_outlined,
       SavedAddressLabel.other => Icons.location_on_outlined,
     };
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surface,
-        borderRadius: BorderRadius.circular(AppSizes.radius),
-        border: isSelected
-            ? Border.all(color: textPrimary, width: 1.2)
-            : Border.all(color: Colors.transparent, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: isDark ? AppColors.surfaceDark : HomeDesignTokens.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: item.isSelected ? textPrimary : Colors.transparent,
+          width: 1.5,
+        ),
+        boxShadow: isDark ? null : HomeDesignTokens.cardShadow,
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(
@@ -857,7 +970,7 @@ class _LocationPageState extends State<LocationPage>
         child: InkWell(
           onTap: () => Navigator.pop(context, address.toLocationResult()),
           child: Padding(
-            padding: EdgeInsets.all(AppSizes.paddingM),
+            padding: const EdgeInsets.all(14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -866,20 +979,22 @@ class _LocationPageState extends State<LocationPage>
                   child: Column(
                     children: [
                       Icon(icon, size: 20, color: textPrimary),
-                      if (distance != null) ...[
+                      if (item.distanceLabel != null) ...[
                         const SizedBox(height: 4),
                         Text(
-                          distance,
+                          item.distanceLabel!,
                           textAlign: TextAlign.center,
                           style: context.textTheme.labelSmall?.copyWith(
                             color: textSecondary,
+                            fontWeight: FontWeight.w500,
+                            height: 1.2,
                           ),
                         ),
                       ],
                     ],
                   ),
                 ),
-                SizedBox(width: AppSizes.spaceS),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -897,47 +1012,48 @@ class _LocationPageState extends State<LocationPage>
                               ),
                             ),
                           ),
-                          if (isSelected) ...[
-                            SizedBox(width: AppSizes.spaceS),
+                          if (item.isSelected) ...[
+                            const SizedBox(width: 8),
                             const _SelectedBadge(),
                           ],
                         ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
                         address.fullLine,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: context.textTheme.bodySmall?.copyWith(
                           color: textSecondary,
+                          height: 1.35,
                         ),
                       ),
-                      if (distance == null &&
-                          _issue != _LocationIssue.none) ...[
-                        const SizedBox(height: 2),
+                      if (item.distanceLabel == null &&
+                          _issue != LocationIssue.none) ...[
+                        const SizedBox(height: 4),
                         Text(
                           'Distance unavailable while location is off',
                           style: context.textTheme.labelSmall?.copyWith(
                             color: isDark
                                 ? AppColors.textHintDark
-                                : AppColors.textHint,
+                                : HomeDesignTokens.textHint,
                           ),
                         ),
                       ],
-                      if (switchesCity) ...[
-                        const SizedBox(height: 2),
+                      if (item.switchesCity) ...[
+                        const SizedBox(height: 5),
                         Text(
                           'Switches city to ${address.city}',
                           style: context.textTheme.labelSmall?.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: PermissionColors.accent(isDark),
+                            color: accentBlue,
                           ),
                         ),
                       ],
-                      SizedBox(height: AppSizes.spaceS),
+                      const SizedBox(height: 10),
                       Wrap(
-                        spacing: AppSizes.spaceS,
-                        runSpacing: AppSizes.spaceXS,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
                           _PillButton(
                             label: 'Edit',
@@ -968,19 +1084,27 @@ class _LocationPageState extends State<LocationPage>
   Widget _divider(bool isDark) => Divider(
         height: 1,
         thickness: 1,
-        indent: AppSizes.padding,
-        endIndent: AppSizes.padding,
-        color: isDark ? AppColors.borderDark : AppColors.border,
+        indent: 16,
+        endIndent: 16,
+        color: isDark ? AppColors.borderDark : HomeDesignTokens.border,
+      );
+
+  Widget _flatDivider(bool isDark) => Divider(
+        height: 1,
+        thickness: 1,
+        color: isDark ? AppColors.borderDark : HomeDesignTokens.border,
       );
 
   Widget _buildCurrentLocationRow(bool isDark) {
-    final accent = PermissionColors.accent(isDark);
-    final String subtitle;
-    if (_isLoadingLocation) {
-      subtitle = 'Getting your location...';
-    } else {
-      subtitle = _currentFullAddress;
-    }
+    final accent = isDark
+        ? PermissionColors.accent(true)
+        : HomeDesignTokens.accentBlue;
+    final tileBg = isDark
+        ? accent.withValues(alpha: 0.14)
+        : HomeDesignTokens.accentBlueBg;
+    final subtitle = _isLoadingLocation
+        ? 'Getting your location...'
+        : _currentFullAddress;
 
     return _Row(
       isDark: isDark,
@@ -988,7 +1112,7 @@ class _LocationPageState extends State<LocationPage>
       leading: _IconTile(
         icon: Icons.near_me_outlined,
         color: accent,
-        background: accent.withValues(alpha: 0.1),
+        background: tileBg,
       ),
       title: 'Use current location',
       titleColor: accent,
@@ -1003,25 +1127,69 @@ class _LocationPageState extends State<LocationPage>
     );
   }
 
-  Widget _buildLocalityRow(Map<String, dynamic> location, bool isDark) {
-    return _Row(
-      isDark: isDark,
-      onTap: () {
-        Navigator.pop(context, {
-          'city': location['name'],
-          'area': location['area'] ?? '',
-          'latitude': location['latitude'],
-          'longitude': location['longitude'],
-        });
-      },
-      leading: Icon(
-        Icons.location_on_outlined,
-        size: 20,
-        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
+  Widget _buildLocalityRow(
+    NearbyLocalityItem locality,
+    bool isDark, {
+    bool compact = false,
+  }) {
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : HomeDesignTokens.textSecondary;
+    final subtitle = LocationAlgorithms.formatLocalitySubtitle(
+      locality.distanceKm,
+      locality.salonCount,
+    );
+
+    if (compact) {
+      return _Row(
+        isDark: isDark,
+        onTap: () => Navigator.pop(context, locality.toLocationResult()),
+        leading: Icon(Icons.location_on_outlined, size: 20, color: textPrimary),
+        title: locality.displayName,
+        subtitle: locality.city.isNotEmpty
+            ? '$subtitle · ${locality.city}'
+            : subtitle,
+      );
+    }
+
+    return InkWell(
+      onTap: () => Navigator.pop(context, locality.toLocationResult()),
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+        child: Row(
+          children: [
+            Icon(Icons.location_on_outlined, size: 20, color: textPrimary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    locality.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      title: location['name']?.toString() ?? '',
-      subtitle: location['distance']?.toString(),
-      showChevron: false,
     );
   }
 
@@ -1037,7 +1205,7 @@ class _LocationPageState extends State<LocationPage>
       leading: Icon(
         Icons.location_on_outlined,
         size: 20,
-        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
+        color: isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary,
       ),
       title: mainText,
       subtitle: description,
@@ -1046,7 +1214,7 @@ class _LocationPageState extends State<LocationPage>
 
   Widget _buildIssueCard(bool isDark) {
     switch (_issue) {
-      case _LocationIssue.serviceOff:
+      case LocationIssue.serviceOff:
         return _IssueCard(
           isDark: isDark,
           icon: Icons.near_me_outlined,
@@ -1054,11 +1222,11 @@ class _LocationPageState extends State<LocationPage>
           title: 'Device location is off',
           message: 'Turn on GPS to use your current location',
           primaryLabel: 'Turn on GPS',
-          onPrimary: Geolocator.openLocationSettings,
+          onPrimary: _openDeviceLocationSettings,
           secondaryLabel: 'Search instead',
           onSecondary: _searchFocusNode.requestFocus,
         );
-      case _LocationIssue.lookupFailed:
+      case LocationIssue.lookupFailed:
         return _IssueCard(
           isDark: isDark,
           icon: Icons.location_on_outlined,
@@ -1071,23 +1239,24 @@ class _LocationPageState extends State<LocationPage>
           secondaryLabel: 'Pin on map',
           onSecondary: _pinOnMap,
         );
-      case _LocationIssue.permissionDenied:
-      case _LocationIssue.permissionBlocked:
+      case LocationIssue.permissionDenied:
+      case LocationIssue.permissionBlocked:
         return _IssueCard(
           isDark: isDark,
           icon: Icons.shield_outlined,
-          iconColor:
-              isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+          iconColor: isDark
+              ? AppColors.textSecondaryDark
+              : HomeDesignTokens.textSecondary,
           title: 'Location permission denied',
           message: _savedAddresses.isNotEmpty
               ? 'You can still pick a saved address or search.'
               : 'You can still search for your area.',
           inlineActionLabel: 'Allow',
-          onInlineAction: _issue == _LocationIssue.permissionBlocked
+          onInlineAction: _issue == LocationIssue.permissionBlocked
               ? _openBlockedPermissionSheet
-              : _getCurrentLocation,
+              : () => _getCurrentLocation(openSettingsIfBlocked: true),
         );
-      case _LocationIssue.none:
+      case LocationIssue.none:
         return const SizedBox.shrink();
     }
   }
@@ -1107,15 +1276,9 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surface,
-        borderRadius: BorderRadius.circular(AppSizes.radius),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: isDark ? AppColors.surfaceDark : HomeDesignTokens.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: isDark ? null : HomeDesignTokens.cardShadow,
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
@@ -1129,16 +1292,16 @@ class _SelectedBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.success.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppSizes.radiusXS),
+        color: const Color(0xFFE2F5EA),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         'Selected',
         style: context.textTheme.labelSmall?.copyWith(
           fontWeight: FontWeight.w600,
-          color: AppColors.success,
+          color: const Color(0xFF1E824C),
         ),
       ),
     );
@@ -1156,36 +1319,37 @@ class _PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = context.theme.brightness == Brightness.dark;
     final textPrimary =
-        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSizes.radiusS),
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSizes.paddingM,
-          vertical: AppSizes.paddingXS + 2,
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppSizes.radiusS),
-          border: Border.all(
-            color: isDark ? AppColors.borderDark : AppColors.border,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 14, color: textPrimary),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              label,
-              style: context.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: textPrimary,
-              ),
+        isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
+    return Material(
+      color: isDark ? AppColors.surfaceDark : HomeDesignTokens.surface,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isDark ? AppColors.borderDark : HomeDesignTokens.border,
             ),
-          ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 13, color: textPrimary),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: context.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: textPrimary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1203,9 +1367,11 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       text.toUpperCase(),
       style: context.textTheme.labelSmall?.copyWith(
-        letterSpacing: 0.8,
-        fontWeight: FontWeight.w600,
-        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+        letterSpacing: 0.9,
+        fontWeight: FontWeight.w700,
+        color: isDark
+            ? AppColors.textSecondaryDark
+            : HomeDesignTokens.textSecondary,
       ),
     );
   }
@@ -1225,11 +1391,11 @@ class _IconTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 32,
-      height: 32,
+      width: 34,
+      height: 34,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(AppSizes.radiusS),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Icon(icon, size: 18, color: color),
     );
@@ -1244,7 +1410,6 @@ class _Row extends StatelessWidget {
   final Color? titleColor;
   final String? subtitle;
   final Widget? trailing;
-  final bool showChevron;
 
   const _Row({
     required this.isDark,
@@ -1254,27 +1419,23 @@ class _Row extends StatelessWidget {
     this.titleColor,
     this.subtitle,
     this.trailing,
-    this.showChevron = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final textPrimary =
-        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+        isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
     final textSecondary =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+        isDark ? AppColors.textSecondaryDark : HomeDesignTokens.textSecondary;
 
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSizes.padding,
-          vertical: AppSizes.paddingM,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
           children: [
             leading,
-            SizedBox(width: AppSizes.spaceM),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1303,10 +1464,10 @@ class _Row extends StatelessWidget {
               ),
             ),
             if (trailing != null) ...[
-              SizedBox(width: AppSizes.spaceS),
+              const SizedBox(width: 8),
               trailing!,
-            ] else if (showChevron) ...[
-              SizedBox(width: AppSizes.spaceS),
+            ] else ...[
+              const SizedBox(width: 8),
               Icon(Icons.chevron_right, size: 20, color: textSecondary),
             ],
           ],
@@ -1349,14 +1510,14 @@ class _IssueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textPrimary =
-        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+        isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
     final textSecondary =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+        isDark ? AppColors.textSecondaryDark : HomeDesignTokens.textSecondary;
 
     return _Card(
       isDark: isDark,
       child: Padding(
-        padding: EdgeInsets.all(AppSizes.paddingM),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1367,7 +1528,7 @@ class _IssueCard extends StatelessWidget {
                   color: iconColor,
                   background: iconColor.withValues(alpha: 0.12),
                 ),
-                SizedBox(width: AppSizes.spaceM),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1403,7 +1564,7 @@ class _IssueCard extends StatelessWidget {
               ],
             ),
             if (primaryLabel != null && secondaryLabel != null) ...[
-              SizedBox(height: AppSizes.spaceM),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -1419,7 +1580,7 @@ class _IssueCard extends StatelessWidget {
                             height: 40,
                           ),
                   ),
-                  SizedBox(width: AppSizes.spaceS),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: PermissionSecondaryButton(
                       label: secondaryLabel!,

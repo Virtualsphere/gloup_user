@@ -26,8 +26,8 @@ void main() {
     return AppointmentEntity(
       id: 48213,
       bookingDate: futureYmd(),
-      totalAmount: 1998,
-      discountedAmount: 1757,
+      totalAmount: 1757,
+      discountedAmount: 100,
       appointmentStatus: status == 'cancelled' ? 'cancelled' : 'booked',
       slotFrom: '11:30:00',
       slotTo: '14:15:00',
@@ -45,6 +45,7 @@ void main() {
       storePhone: '9876543210',
       bookingCode: 'GLU-48213',
       servicePin: '8347',
+      platformFee: 9,
       userRating: userRating,
       refundStatus: refundStatus,
       refundToWallet: true,
@@ -257,5 +258,71 @@ void main() {
     expect(model.refundToWallet, isFalse);
     expect(model.items.single.serviceId, 19784);
     expect(model.items.single.amount, 299.0);
+  });
+
+  testWidgets(
+      'E3 BookingDetailsPage adds Item total - Coupon + GST + Fee = Paid total',
+      (tester) async {
+    final appt = AppointmentEntity(
+      id: 5614,
+      bookingDate: futureYmd(),
+      totalAmount: 1701,
+      discountedAmount: 150,
+      couponCode: 'GLOUP20',
+      appointmentStatus: 'confirmed',
+      slotFrom: '11:30:00',
+      slotTo: '13:00:00',
+      storeId: 953,
+      salonName: 'Velvet & Crown Hair Lounge',
+      images: const [],
+      addressLine1: 'Vijay Nagar',
+      addressLine2: '',
+      district: 'Indore',
+      city: 'Indore',
+      latitude: '22.75',
+      longitude: '75.89',
+      averageRating: 4.6,
+      status: 'upcoming',
+      bookingCode: 'GLU-5614',
+      servicePin: '1234',
+      gst: 0,
+      platformFee: 3,
+      items: const [
+        AppointmentItemEntity(
+          amount: 1848,
+          serviceId: 10,
+          serviceName: 'Global Hair Colour',
+          serviceDuration: '01:30:00',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => LocationProvider(),
+        child: MaterialApp(home: BookingDetailsPage(appointment: appt)),
+      ),
+    );
+
+    expect(find.text('Coupon discount (GLOUP20)'), findsOneWidget);
+    expect(find.text('- ₹150'), findsOneWidget);
+    expect(find.text('₹1,701'), findsOneWidget);
+  });
+
+  testWidgets('N5 CancelledBookingCard shows Instant for pending wallet refund',
+      (tester) async {
+    await tester.pumpWidget(wrap(
+      CancelledBookingCard(
+        appointment: sampleAppointment(
+          status: 'cancelled',
+          refundStatus: 'pending',
+        ),
+        onViewDetails: () {},
+        onBookAgain: () {},
+      ),
+    ));
+
+    expect(find.text('Instant'), findsOneWidget);
+    expect(find.text('In 3–5 days'), findsNothing);
   });
 }

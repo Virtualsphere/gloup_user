@@ -58,6 +58,8 @@ class AppointmentModel {
   final double gst;
   final double platformFee;
   final bool isWallet;
+  final double walletUsed;
+  final String? couponCode;
   final String? paymentId;
   final double userRating;
   final double? refundAmount;
@@ -93,6 +95,8 @@ class AppointmentModel {
     this.gst = 0,
     this.platformFee = 3,
     this.isWallet = false,
+    this.walletUsed = 0,
+    this.couponCode,
     this.paymentId,
     this.userRating = 0,
     this.refundAmount,
@@ -140,6 +144,8 @@ class AppointmentModel {
       isWallet: common['is_wallet'] == true ||
           common['is_wallet'] == 1 ||
           common['is_wallet']?.toString() == '1',
+      walletUsed: JsonParse.toDouble(common['wallet_used']),
+      couponCode: common['coupon_code']?.toString(),
       paymentId: common['payment_id']?.toString(),
       userRating: JsonParse.toDouble(common['user_rating']),
       refundAmount: JsonParse.toDoubleOrNull(common['refund_amount']),
@@ -181,6 +187,8 @@ class AppointmentModel {
         gst: gst,
         platformFee: platformFee,
         isWallet: isWallet,
+        walletUsed: walletUsed,
+        couponCode: couponCode,
         paymentId: paymentId,
         userRating: userRating,
         refundAmount: refundAmount,

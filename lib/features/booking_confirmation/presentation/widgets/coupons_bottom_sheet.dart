@@ -222,6 +222,10 @@ class _CouponsSheetContentState extends State<_CouponsSheetContent> {
                               fontSize: 14,
                               color: mutedText.withValues(alpha: 0.8),
                             ),
+                            // The theme's filled input would paint a second shade
+                            // inside this container.
+                            filled: false,
+                            fillColor: Colors.transparent,
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
