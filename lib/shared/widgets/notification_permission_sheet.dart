@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_images.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
@@ -49,11 +50,13 @@ class _NotificationPreview extends StatelessWidget {
         color: PermissionColors.page(isDark),
         borderRadius: BorderRadius.circular(AppSizes.radiusM),
       ),
-      child: const Column(
+      child: Column(
         children: [
           _PreviewCard(
             title: 'Your slot is in 2 hours',
-            subtitle: 'Glamour Studio · 11:30 AM · PIN 8347',
+            subtitle: FeatureFlags.partnerV2Ready
+                ? 'Glamour Studio · 11:30 AM · PIN 8347'
+                : 'Glamour Studio · 11:30 AM',
             time: 'now',
           ),
           SizedBox(height: 8),

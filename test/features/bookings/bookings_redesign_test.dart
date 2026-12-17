@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:provider/provider.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/features/bookings/data/models/appointment_model.dart';
@@ -11,6 +12,10 @@ import 'package:tressy/features/bookings/presentation/widgets/past_booking_card.
 import 'package:tressy/features/bookings/presentation/widgets/upcoming_booking_card.dart';
 
 void main() {
+  // These screens show the Service PIN, which is held back until the new partner app ships.
+  setUp(() => FeatureFlags.setForTest(partnerV2Ready: true));
+  tearDown(FeatureFlags.setForTest);
+
   String futureYmd([int daysAhead = 5]) {
     final d = DateTime.now().add(Duration(days: daysAhead));
     return '${d.year.toString().padLeft(4, '0')}-'
@@ -72,6 +77,29 @@ void main() {
       child: MaterialApp(home: Scaffold(body: child)),
     );
   }
+
+  testWidgets('UpcomingBookingCard and BookingDetailsPage hide the PIN until the new partner app ships',
+      (tester) async {
+    FeatureFlags.setForTest(); // default: off
+    await tester.pumpWidget(wrap(
+      SingleChildScrollView(
+        child: UpcomingBookingCard(
+          appointment: sampleAppointment(),
+          onGetDirections: () {},
+          onCallSalon: () {},
+          onReschedule: () {},
+          onViewDetails: () {},
+        ),
+      ),
+    ));
+    expect(find.text('Service PIN'), findsNothing);
+    expect(find.text('Call salon'), findsOneWidget);
+
+    await tester.pumpWidget(wrap(BookingDetailsPage(appointment: sampleAppointment())));
+    await tester.pump();
+    expect(find.text('Start your service with PIN'), findsNothing);
+    expect(find.text('Share this PIN at the salon reception when you arrive'), findsNothing);
+  });
 
   testWidgets('UpcomingBookingCard renders PIN, actions and handles taps',
       (tester) async {

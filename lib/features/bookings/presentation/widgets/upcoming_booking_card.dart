@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/features/bookings/domain/entities/appointment_entity.dart';
 import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
@@ -331,7 +332,8 @@ class UpcomingBookingCard extends StatelessWidget {
 
           Divider(height: 1, thickness: 1, color: borderColor),
 
-          // Service PIN row
+          // Service PIN row (held back until the new partner app can check PINs)
+          if (FeatureFlags.partnerV2Ready) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
@@ -369,6 +371,8 @@ class UpcomingBookingCard extends StatelessWidget {
               ],
             ),
           ),
+          Divider(height: 1, thickness: 1, color: borderColor),
+          ],
 
           Divider(height: 1, thickness: 1, color: borderColor),
 

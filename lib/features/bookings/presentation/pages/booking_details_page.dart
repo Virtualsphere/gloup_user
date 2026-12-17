@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -304,7 +305,8 @@ class BookingDetailsPage extends StatelessWidget {
               ),
             ),
 
-            if (_isUpcoming) ...[
+            // Service PIN banner: held back until the new partner app can check PINs.
+            if (_isUpcoming && FeatureFlags.partnerV2Ready) ...[
               const SizedBox(height: 12),
               // Card 2: Service PIN Banner
               Container(

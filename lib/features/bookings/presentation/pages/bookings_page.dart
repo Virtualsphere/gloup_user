@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tressy/core/constants/app_colors.dart';
@@ -574,6 +575,9 @@ class _BookingsPageState extends State<BookingsPage>
               ),
             ),
           ),
+          // The salon-cancelled refund + credit promise is not backed by the current
+          // partner app flow yet.
+          if (FeatureFlags.partnerV2Ready)
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(

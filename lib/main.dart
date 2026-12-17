@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
@@ -42,6 +43,8 @@ Future<void> bootstrapApp() async {
   await initializeLocalNotifications();
   await AppVersionService.initialize();
   await initializeDependencies();
+  await FeatureFlags.init();
+  unawaited(FeatureFlags.refresh());
 
   AppLifecycleCoordinator.instance.initialize();
   unawaited(AppLifecycleCoordinator.instance.startBackgroundServices());

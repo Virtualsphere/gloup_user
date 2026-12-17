@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -320,6 +321,8 @@ class _PostBookingSheetBody extends StatelessWidget {
               ),
               const SizedBox(height: 10),
 
+              // Service PIN: held back until the new partner app can check PINs.
+              if (FeatureFlags.partnerV2Ready) ...[
               // Soft-blue Service PIN strip
               Container(
                 width: double.infinity,
@@ -358,6 +361,7 @@ class _PostBookingSheetBody extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
+              ],
               // Directions + View booking buttons
               Row(
                 children: [

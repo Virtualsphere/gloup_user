@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -59,7 +60,8 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
     _slotBloc = sl<SlotBloc>();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final originalDate = BookingFormatters.parseDate(widget.appointment.bookingDate);
+    final originalDate =
+        BookingFormatters.parseDate(widget.appointment.bookingDate);
     final startDate = (originalDate != null && !originalDate.isBefore(today))
         ? originalDate
         : today;
@@ -318,7 +320,8 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                             final key = _ymd(d);
                             final summary = _daySummaries[key];
                             final isClosed = summary?.isClosed == true ||
-                                (summary != null && summary.availableCount == 0);
+                                (summary != null &&
+                                    summary.availableCount == 0);
                             final isSelected = _ymd(_selectedDate) == key;
                             final countLabel = summary == null
                                 ? DateFormat('EEE').format(d)
@@ -465,23 +468,26 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                                             slot.time, slot.salonId),
                                       ),
                                     ),
-                                  const SizedBox(height: 12),
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFE3F5E9),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Text(
-                                      'Free reschedule · You can change the time once, up to 2 hours before your slot',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF15803D),
+                                  // The one-free-reschedule rule is not enforced yet.
+                                  if (FeatureFlags.partnerV2Ready) ...[
+                                    const SizedBox(height: 12),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE3F5E9),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: const Text(
+                                        'Free reschedule · You can change the time once, up to 2 hours before your slot',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF15803D),
+                                        ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -503,7 +509,8 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('New time',
-                            style: TextStyle(fontSize: 12.5, color: mutedColor)),
+                            style:
+                                TextStyle(fontSize: 12.5, color: mutedColor)),
                         Flexible(
                           child: Text(
                             footerValue,
@@ -605,8 +612,7 @@ class _SlotGridSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(subtitle,
-                  style: TextStyle(fontSize: 12, color: mutedColor)),
+              Text(subtitle, style: TextStyle(fontSize: 12, color: mutedColor)),
             ],
           ),
         ),
@@ -843,19 +849,21 @@ class _RescheduleConfirmSheet extends StatelessWidget {
                     'No extra charge · ${BookingFormatters.rupees(appointment.payableAmount)} already paid',
                 textColor: mutedColor,
               ),
-              const SizedBox(height: 6),
-              _BulletLine(
-                color: const Color(0xFF2563EB),
-                text:
-                    'Your service PIN stays the same: ${appointment.effectiveServicePin}',
-                textColor: titleColor,
-              ),
-              const SizedBox(height: 6),
-              _BulletLine(
-                color: const Color(0xFFD97706),
-                text: 'This is your one free reschedule for this booking',
-                textColor: mutedColor,
-              ),
+              if (FeatureFlags.partnerV2Ready) ...[
+                const SizedBox(height: 6),
+                _BulletLine(
+                  color: const Color(0xFF2563EB),
+                  text:
+                      'Your service PIN stays the same: ${appointment.effectiveServicePin}',
+                  textColor: titleColor,
+                ),
+                const SizedBox(height: 6),
+                _BulletLine(
+                  color: const Color(0xFFD97706),
+                  text: 'This is your one free reschedule for this booking',
+                  textColor: mutedColor,
+                ),
+              ],
               const SizedBox(height: 16),
 
               Row(
@@ -983,7 +991,11 @@ class _RescheduleSuccessPage extends StatelessWidget {
       final loaded = await bloc.stream
           .firstWhere((s) => !s.isLoading)
           .timeout(const Duration(seconds: 8));
-      for (final a in [...loaded.upcoming, ...loaded.completed, ...loaded.cancelled]) {
+      for (final a in [
+        ...loaded.upcoming,
+        ...loaded.completed,
+        ...loaded.cancelled
+      ]) {
         if (a.id == appointment.id) fresh = a;
       }
     } catch (_) {
@@ -1149,92 +1161,95 @@ class _RescheduleSuccessPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
 
-                    // Service PIN banner
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAF4FE),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFB3D4F5)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Start your service with PIN',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1B1E23),
+                    // PIN banner and fee note wait for the new partner app (PIN check,
+                    // reschedule fee and salon notice).
+                    if (FeatureFlags.partnerV2Ready) ...[
+                      // Service PIN banner
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAF4FE),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFB3D4F5)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Start your service with PIN',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1B1E23),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              ...pinDigits.map(
-                                (d) => Container(
-                                  width: 38,
-                                  height: 44,
-                                  margin: const EdgeInsets.only(right: 6),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                        color: const Color(0xFFD6E3F3)),
-                                  ),
-                                  child: Text(
-                                    d,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF1B1E23),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                ...pinDigits.map(
+                                  (d) => Container(
+                                    width: 38,
+                                    height: 44,
+                                    margin: const EdgeInsets.only(right: 6),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                          color: const Color(0xFFD6E3F3)),
+                                    ),
+                                    child: Text(
+                                      d,
+                                      style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF1B1E23),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Expanded(
-                                child: Text(
-                                  'Share this PIN at the salon reception when you arrive',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    height: 1.35,
-                                    color: Color(0xFF475569),
+                                const SizedBox(width: 6),
+                                const Expanded(
+                                  child: Text(
+                                    'Share this PIN at the salon reception when you arrive',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      height: 1.35,
+                                      color: Color(0xFF475569),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Amber notice
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFDF0DE),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'Free reschedule used. Further changes will be charged ₹50, '
-                        'or you can cancel free till $freeCancelUntil.',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          color: Color(0xFF92400E),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 12),
+
+                      // Amber notice
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFDF0DE),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'Free reschedule used. Further changes will be charged ₹50, '
+                          'or you can cancel free till $freeCancelUntil.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            height: 1.4,
+                            color: Color(0xFF92400E),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
-
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
               child: Column(

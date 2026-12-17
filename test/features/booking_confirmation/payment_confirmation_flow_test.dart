@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:tressy/features/booking_confirmation/presentation/pages/booking_confirmed_page.dart';
 import 'package:tressy/features/booking_confirmation/presentation/pages/payment_failed_page.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/payment_pending_view.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/post_booking_sheet.dart';
 
 void main() {
+  // These screens show the Service PIN, which is held back until the new partner app ships.
+  setUp(() => FeatureFlags.setForTest(partnerV2Ready: true));
+  tearDown(FeatureFlags.setForTest);
+
   testWidgets('PaymentPendingView shows steps, ref, Check status now and My bookings',
       (tester) async {
     var checked = false;

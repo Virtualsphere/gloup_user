@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
@@ -346,7 +347,9 @@ class BookingConfirmedRouteCard extends StatelessWidget {
                         ),
                         const _MilestoneDash(isGreen: false),
                         _MilestoneNode(
-                          label: 'Share PIN\nat salon',
+                          label: FeatureFlags.partnerV2Ready
+                              ? 'Share PIN\nat salon'
+                              : 'Arrive at\nsalon',
                           isActive: false,
                           titleColor: titleColor,
                           mutedColor: mutedColor,

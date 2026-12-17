@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/api_routes.dart';
@@ -139,7 +140,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
             id: 'upcoming_${appt.id}',
             title: 'Upcoming booking · ${BookingFormatters.startsInLabel(appt)}',
             description:
-                '${appt.salonName} · $slotTime. Show PIN ${appt.effectiveServicePin} at reception.',
+                FeatureFlags.partnerV2Ready
+                    ? '${appt.salonName} · $slotTime. Show PIN ${appt.effectiveServicePin} at reception.'
+                    : '${appt.salonName} · $slotTime.',
             category: 'booking',
             badgeText: _monogram(appt.salonName),
             date: DateTime(

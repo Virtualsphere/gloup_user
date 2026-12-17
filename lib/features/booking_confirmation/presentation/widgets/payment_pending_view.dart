@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 
@@ -224,7 +225,9 @@ class _PaymentPendingViewState extends State<PaymentPendingView>
                                 ),
                                 _TimelineStep(
                                   title: 'Booking confirmed',
-                                  subtitle: "You'll get your service PIN here",
+                                  subtitle: FeatureFlags.partnerV2Ready
+                                      ? "You'll get your service PIN here"
+                                      : "You'll get your booking details here",
                                   titleColor: mutedColor,
                                   subtitleColor: mutedColor,
                                   lineColor: borderColor,

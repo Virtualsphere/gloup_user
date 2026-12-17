@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tressy/core/constants/app_colors.dart';
@@ -41,11 +42,12 @@ class _SupportState extends State<Support> {
   final TextEditingController _searchController = TextEditingController();
   final Set<int> _expandedQuestions = {0};
 
-  static const List<_PopularQuestion> _questions = [
-    _PopularQuestion(
-      'What is the service PIN?',
-      'A 4-digit code you share at the salon reception. It confirms you\'ve arrived and starts your service.',
-    ),
+  static List<_PopularQuestion> get _questions => [
+    if (FeatureFlags.partnerV2Ready)
+      const _PopularQuestion(
+        'What is the service PIN?',
+        'A 4-digit code you share at the salon reception. It confirms you\'ve arrived and starts your service.',
+      ),
     _PopularQuestion(
       'When will I get my refund?',
       'Refunds to GloUp wallet credit instantly on cancellation. Original payment method refunds take 5–7 business days.',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:tressy/features/bookings/domain/entities/appointment_entity.dart';
@@ -24,6 +25,10 @@ class MockProfileBloc extends Mock implements ProfileBloc {}
 class MockFavoritesBloc extends Mock implements FavoritesBloc {}
 
 void main() {
+  // These screens show the Service PIN, which is held back until the new partner app ships.
+  setUp(() => FeatureFlags.setForTest(partnerV2Ready: true));
+  tearDown(FeatureFlags.setForTest);
+
   const sampleProfile = ProfileEntity(
     id: 3516,
     firstname: 'Vikalp',
