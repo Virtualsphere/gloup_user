@@ -114,7 +114,10 @@ class AppointmentModel {
       id: JsonParse.toInt(common['id']),
       bookingDate: common['booking_date']?.toString() ?? '',
       totalAmount: JsonParse.toDouble(common['total_amount']),
-      discountedAmount: JsonParse.toDouble(common['discounted_amount']),
+      // `discounted_amount` / `gst` keep their legacy meaning on the server (price after
+      // coupon, GST percent); the bill lines come from the derived keys.
+      discountedAmount: JsonParse.toDouble(
+          common['coupon_discount'] ?? common['discounted_amount']),
       appointmentStatus: common['appointment_status']?.toString() ?? '',
       slotFrom: common['slot_from']?.toString() ?? '',
       slotTo: common['slot_to']?.toString() ?? '',
@@ -139,7 +142,7 @@ class AppointmentModel {
       storePhone: common['store_phone']?.toString(),
       bookingCode: common['booking_code']?.toString(),
       servicePin: common['service_pin']?.toString(),
-      gst: JsonParse.toDouble(common['gst']),
+      gst: JsonParse.toDouble(common['gst_amount'] ?? common['gst']),
       platformFee: JsonParse.toDouble(common['platform_fee'], fallback: 3),
       isWallet: common['is_wallet'] == true ||
           common['is_wallet'] == 1 ||
