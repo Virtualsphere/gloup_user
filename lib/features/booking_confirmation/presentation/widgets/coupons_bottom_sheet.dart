@@ -30,9 +30,11 @@ Future<String?> showCouponsBottomSheet(
   required String? selectedCouponCode,
   required double serviceAmount,
   Future<bool> Function(String code)? onValidateCode,
+  String heading = 'BEST FOR THIS BOOKING',
 }) {
   return showModalBottomSheet<String>(
     context: context,
+    useRootNavigator: true,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
     builder: (context) => _CouponsSheetContent(
@@ -40,6 +42,7 @@ Future<String?> showCouponsBottomSheet(
       selectedCouponCode: selectedCouponCode,
       serviceAmount: serviceAmount,
       onValidateCode: onValidateCode,
+      heading: heading,
     ),
   );
 }
@@ -49,12 +52,14 @@ class _CouponsSheetContent extends StatefulWidget {
   final String? selectedCouponCode;
   final double serviceAmount;
   final Future<bool> Function(String code)? onValidateCode;
+  final String heading;
 
   const _CouponsSheetContent({
     required this.coupons,
     required this.selectedCouponCode,
     required this.serviceAmount,
     this.onValidateCode,
+    required this.heading,
   });
 
   @override
@@ -252,7 +257,7 @@ class _CouponsSheetContentState extends State<_CouponsSheetContent> {
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.4,
                                   color: _codeController.text.trim().isNotEmpty
-                                      ? const Color(0xFF1D63B8)
+                                      ? const Color(0xFF2E6FA6)
                                       : const Color(0xFF9CA3AF),
                                 ),
                               ),
@@ -277,7 +282,7 @@ class _CouponsSheetContentState extends State<_CouponsSheetContent> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Text(
-                  'BEST FOR THIS BOOKING',
+                  widget.heading,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -392,20 +397,19 @@ class _CouponTicketCard extends StatelessWidget {
         ? (isDarkMode ? const Color(0xFF172536) : const Color(0xFFEAF2FC))
         : (isDarkMode ? AppColors.backgroundDark : const Color(0xFFF3F4F6));
     final stubColor = isEligible
-        ? const Color(0xFF1D63B8)
+        ? const Color(0xFF2E6FA6)
         : (isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF9CA3AF));
     final titleColor = isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF111827);
     final subColor = isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
     final expiry = _expirySuffix();
-    final rightSubtitle = isApplied
-        ? 'You save ₹$savings on this booking'
-        : isEligible
-            ? [
-                "You'll save ₹$savings",
-                if (expiry != null) expiry,
-              ].join(' · ')
-            : 'Add services worth ₹$amountNeeded more to unlock';
+    // Figma 28: the saving in green on every coupon that works here.
+    final rightSubtitle = isApplied || isEligible
+        ? [
+            'You save ₹$savings on this booking',
+            if (!isApplied && expiry != null) expiry,
+          ].join(' · ')
+        : 'Add services worth ₹$amountNeeded more to unlock';
 
     return InkWell(
       onTap: isEligible ? onTap : null,
@@ -463,7 +467,7 @@ class _CouponTicketCard extends StatelessWidget {
                               color: isApplied
                                   ? const Color(0xFF16A34A)
                                   : (isEligible
-                                      ? const Color(0xFF1D63B8)
+                                      ? const Color(0xFF2E6FA6)
                                       : const Color(0xFF9CA3AF)),
                             ),
                           ),
@@ -489,7 +493,7 @@ class _CouponTicketCard extends StatelessWidget {
                                 ? AppColors.backgroundDark
                                 : const Color(0xFFE5E7EB),
                             valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF1D63B8),
+                              Color(0xFF2E6FA6),
                             ),
                           ),
                         ),
@@ -500,7 +504,9 @@ class _CouponTicketCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
-                          color: isApplied ? const Color(0xFF16A34A) : subColor,
+                          color: isApplied || isEligible
+                              ? const Color(0xFF16A34A)
+                              : subColor,
                         ),
                       ),
                     ],

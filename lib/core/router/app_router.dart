@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tressy/core/di/injection_container.dart';
+import 'package:tressy/core/router/root_back_handler.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/services/analytics_route_observer.dart';
@@ -100,10 +101,16 @@ class AppRouter {
     };
   }
 
+  static final GlobalKey<NavigatorState> _rootNavigatorKey =
+      GlobalKey<NavigatorState>();
+  static final RootBackHandler _rootBackHandler =
+      RootBackHandler(_rootNavigatorKey)..attach();
+
   static final GoRouter router = GoRouter(
+    navigatorKey: _rootNavigatorKey,
     initialLocation: RouteNames.splash,
     debugLogDiagnostics: true,
-    observers: [AnalyticsRouteObserver()],
+    observers: [AnalyticsRouteObserver(), _rootBackHandler],
     routes: _routes,
     errorBuilder: (context, state) => _ErrorPage(error: state.error),
     redirect: (context, state) => guardRedirect(
@@ -325,7 +332,9 @@ class AppRouter {
     GoRoute(
         path: RouteNames.salonSearch,
         name: RouteNames.salonSearch,
-        builder: (context, state) => SalonSearchPage()),
+        builder: (context, state) => SalonSearchPage(
+              initialQuery: _extraMap(state.extra)?['query']?.toString(),
+            )),
 
     // Banner Offers route
     GoRoute(

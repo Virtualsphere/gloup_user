@@ -9,6 +9,14 @@ class BookingFormatters {
 
   static String rupees(num value) => '₹${inr.format(value.round())}';
 
+  /// Like [rupees] but keeps the paise ("₹495.95"), for balances that must
+  /// read the same on every screen.
+  static String rupeesExact(num value) {
+    final cents = (value * 100).round();
+    if (cents % 100 == 0) return rupees(cents ~/ 100);
+    return '₹${NumberFormat('#,##,##0.00', 'en_IN').format(cents / 100)}';
+  }
+
   static DateTime? parseDate(String raw) {
     if (raw.trim().isEmpty) return null;
     final clean = raw.split('T').first.trim();
@@ -36,6 +44,16 @@ class BookingFormatters {
       return DateTime(start.year, start.month, start.day, h, m);
     }
     return start.add(const Duration(minutes: 45));
+  }
+
+  /// "4:00 PM – 5:00 PM": the end uses the same length as the details page
+  /// (the services' total), so every screen shows one length for a booking.
+  static String timeRange(AppointmentEntity a) {
+    final end = appointmentEnd(a);
+    final to = end != null
+        ? DateFormat('h:mm a').format(end)
+        : formatTime(a.slotTo);
+    return '${formatTime(a.slotFrom)} – $to';
   }
 
   static String formatTime(String time) {
@@ -134,10 +152,13 @@ class BookingFormatters {
     return Geolocator.distanceBetween(userLat, userLng, sLat, sLng) / 1000.0;
   }
 
-  static String leaveByLabel(AppointmentEntity a) {
+  /// Farther than this is another city, so no drive time is shown.
+  static const double maxDriveKm = 60;
+
+  static String leaveByLabel(AppointmentEntity a, {int driveMins = 0}) {
     final start = appointmentStart(a);
     if (start == null) return 'Arrive 15 min early';
-    final leave = start.subtract(const Duration(minutes: 15));
+    final leave = start.subtract(Duration(minutes: 15 + driveMins));
     return 'leave by ${DateFormat('h:mm a').format(leave)}';
   }
 }

@@ -20,6 +20,7 @@ class SalonDetailModel {
   final List<AmbientModel> ambients;
   final List<TeamMemberModel> teamMembers;
   final List<ReviewModel> reviews;
+  final List<Map<String, dynamic>> reviewTopics; // {key, label, count}
   final Map<String, String> openingHours; // day: hours
   final LocationModel location;
   final String? phone;
@@ -43,6 +44,7 @@ class SalonDetailModel {
     required this.ambients,
     required this.teamMembers,
     required this.reviews,
+    this.reviewTopics = const [],
     required this.openingHours,
     required this.location,
     this.phone,
@@ -100,6 +102,11 @@ class SalonDetailModel {
               ?.map((e) => ReviewModel.fromJson(e, imageBaseUrl: imageBaseUrl))
               .toList() ??
           [],
+      reviewTopics: (data['reviewTopics'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList() ??
+          const [],
       openingHours: (data['openingHours'] as Map<String, dynamic>? ?? {}).map(
         (day, hours) {
           if (hours is Map) {

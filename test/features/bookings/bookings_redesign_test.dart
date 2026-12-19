@@ -337,7 +337,7 @@ void main() {
     expect(find.text('₹1,701'), findsOneWidget);
   });
 
-  testWidgets('N5 CancelledBookingCard shows Instant for pending wallet refund',
+  testWidgets('N5 CancelledBookingCard shows Pending for an open wallet refund',
       (tester) async {
     await tester.pumpWidget(wrap(
       CancelledBookingCard(
@@ -350,7 +350,7 @@ void main() {
       ),
     ));
 
-    expect(find.text('Instant'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
     expect(find.text('In 3–5 days'), findsNothing);
   });
 }

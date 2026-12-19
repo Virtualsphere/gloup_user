@@ -94,7 +94,7 @@ class CustomAlertDialog extends StatelessWidget {
                     onSubmit?.call();
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.primaryButton,
                     foregroundColor: AppColors.onPrimary,
                     padding: EdgeInsets.symmetric(
                       horizontal: AppSizes.paddingXL,

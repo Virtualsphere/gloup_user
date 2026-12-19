@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -556,7 +557,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
       ),
       child: SizedBox(
         width: double.infinity,
-        height: 52,
+        height: AppSizes.buttonHeightMain,
         child: FilledButton(
           onPressed: _canSave ? _save : null,
           style: FilledButton.styleFrom(

@@ -208,7 +208,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Haircut'), findsNWidgets(2)); // Title + circular chip
+    expect(find.text('Haircut'), findsOneWidget); // Title
+    // Figma 5-2: the round chips are sub-types of Haircut, not main categories.
+    expect(find.text("Men's cut"), findsOneWidget);
+    expect(find.text('Kids'), findsOneWidget);
     expect(find.text('86 salons · Anna Nagar'), findsOneWidget);
     expect(find.byType(ClipOval), findsWidgets);
 
@@ -232,16 +235,18 @@ void main() {
     expect(find.text('640 · 1.6 km'), findsOneWidget);
     expect(find.text('Shanti Colony · Unisex'), findsOneWidget);
 
-    // Tapping Gender cycles to Male and forwards gender=male.
+    // Tapping Gender opens a list; picking Male forwards gender=male.
     await tester.ensureVisible(find.byKey(const Key('chip_gender')));
     await tester.tap(find.byKey(const Key('chip_gender')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('gender_option_male')));
     await tester.pumpAndSettle();
     expect(find.text('Male'), findsOneWidget);
     expect(salonRepo.capturedFilters.last?['gender'], 'male');
 
-    // Tapping "All" circular chip sends null category (unfiltered).
-    await tester.tap(find.text('All'));
+    // Tapping a sub-type keeps the main category and narrows by a search word.
+    await tester.tap(find.text('Kids'));
     await tester.pumpAndSettle();
-    expect(salonRepo.capturedCategories.last, isNull);
+    expect(salonRepo.capturedCategories.last, '3');
   });
 }

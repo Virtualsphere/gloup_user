@@ -39,14 +39,17 @@ class BillingSummaryCard extends StatelessWidget {
     const greenColor = Color(0xFF16A34A);
 
     final discountedBase =
-        (serviceAmount - serviceDiscount - (couponDiscount ?? 0) - gloupCash)
+        (serviceAmount - serviceDiscount - (couponDiscount ?? 0))
             .clamp(0.0, double.infinity);
     final gstAmount = discountedBase * (gstPercentage / 100);
     final effectivePlatformFee = isPlatformFeeWaived ? 0.0 : platformFee;
-    final finalTotal = discountedBase + gstAmount + effectivePlatformFee;
+    final billTotal = discountedBase + gstAmount + effectivePlatformFee;
+    // The wallet is a way of paying, not a discount: GST stays on the bill and
+    // the wallet only reduces what is charged.
+    final walletPaid = gloupCash.clamp(0.0, billTotal).toDouble();
+    final finalTotal = billTotal - walletPaid;
 
-    final totalSavings =
-        serviceDiscount + (couponDiscount ?? 0) + gloupCash;
+    final totalSavings = serviceDiscount + (couponDiscount ?? 0);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -104,15 +107,6 @@ class BillingSummaryCard extends StatelessWidget {
               valueColor: greenColor,
             ),
           ],
-          if (gloupCash > 0) ...[
-            const SizedBox(height: 8),
-            _BillRow(
-              label: 'Gloup Cash',
-              value: '− ${_formatRupees(gloupCash)}',
-              labelColor: labelColor,
-              valueColor: greenColor,
-            ),
-          ],
           if (gstAmount > 0) ...[
             const SizedBox(height: 8),
             _BillRow(
@@ -129,6 +123,15 @@ class BillingSummaryCard extends StatelessWidget {
             labelColor: labelColor,
             valueColor: isPlatformFeeWaived ? greenColor : valueColor,
           ),
+          if (walletPaid > 0) ...[
+            const SizedBox(height: 8),
+            _BillRow(
+              label: 'Paid via GloUp Wallet',
+              value: '− ${_formatRupees(walletPaid)}',
+              labelColor: labelColor,
+              valueColor: greenColor,
+            ),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: _DashedHorizontalLine(color: borderColor),
@@ -168,7 +171,7 @@ class BillingSummaryCard extends StatelessWidget {
                   const Icon(
                     Icons.local_offer_outlined,
                     size: 15,
-                    color: Color(0xFF1D63B8),
+                    color: Color(0xFF2E6FA6),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -177,7 +180,7 @@ class BillingSummaryCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF1D63B8),
+                        color: Color(0xFF2E6FA6),
                       ),
                     ),
                   ),

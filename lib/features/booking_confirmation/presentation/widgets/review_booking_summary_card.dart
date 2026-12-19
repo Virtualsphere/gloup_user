@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/utils/duration_utils.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 
@@ -10,6 +11,7 @@ class ReviewBookingSummaryCard extends StatelessWidget {
   final String? salonImage;
   final String? address;
   final double rating;
+  final double? distanceKm;
   final String? selectedDate;
   final String? selectedTime;
   final String? selectedTimeSlot;
@@ -23,6 +25,7 @@ class ReviewBookingSummaryCard extends StatelessWidget {
     this.salonImage,
     this.address,
     required this.rating,
+    this.distanceKm,
     this.selectedDate,
     this.selectedTime,
     this.selectedTimeSlot,
@@ -31,19 +34,14 @@ class ReviewBookingSummaryCard extends StatelessWidget {
     required this.onChangePressed,
   });
 
+  /// Sum of the services' lengths. The salon page sends "1:00:00 hrs", which
+  /// the old parser read as 0, so the minutes were missing.
   static int totalDurationMinutes(List<Map<String, dynamic>> services) {
     var total = 0;
     for (final service in services) {
-      final raw = (service['duration'] ?? '').toString().toLowerCase().trim();
+      final raw = (service['duration'] ?? '').toString().trim();
       if (raw.isEmpty) continue;
-      final hrMatch = RegExp(r'(\d+)\s*(h|hr|hrs|hour|hours)').firstMatch(raw);
-      final minMatch = RegExp(r'(\d+)\s*(m|min|mins|minute|minutes)').firstMatch(raw);
-      if (hrMatch != null || minMatch != null) {
-        total += (int.tryParse(hrMatch?.group(1) ?? '0') ?? 0) * 60;
-        total += int.tryParse(minMatch?.group(1) ?? '0') ?? 0;
-      } else {
-        total += int.tryParse(RegExp(r'\d+').firstMatch(raw)?.group(0) ?? '0') ?? 0;
-      }
+      total += DurationUtils.parseMinutes(raw, fallback: 0);
     }
     return total;
   }
@@ -96,6 +94,9 @@ class ReviewBookingSummaryCard extends StatelessWidget {
     if (cleanAddress.isNotEmpty && cleanAddress != 'N/A') {
       final segments = cleanAddress.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
       parts.add(areaSegment(segments) ?? cleanAddress);
+    }
+    if (distanceKm != null && distanceKm! > 0) {
+      parts.add('${distanceKm!.toStringAsFixed(1)} km');
     }
     if (rating > 0) {
       parts.add('${rating.toStringAsFixed(1)} ★');
@@ -244,7 +245,7 @@ class ReviewBookingSummaryCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1D63B8),
+                      color: Color(0xFF2E6FA6),
                     ),
                   ),
                 ),
@@ -347,7 +348,7 @@ Future<StylistChangeResult?> showStylistAndSlotSheet(
                 icon: const Icon(Icons.schedule_rounded, size: 18),
                 label: const Text('Change date or time slot'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF1D63B8),
+                  foregroundColor: const Color(0xFF2E6FA6),
                   side: const BorderSide(color: Color(0xFF93C5FD)),
                   minimumSize: const Size(double.infinity, 44),
                   shape: RoundedRectangleBorder(
@@ -452,7 +453,7 @@ class _StylistTile extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: isSelected ? const Color(0xFF1D63B8) : primaryText,
+                      color: isSelected ? const Color(0xFF2E6FA6) : primaryText,
                     ),
                   ),
                   if (role.isNotEmpty)
@@ -466,7 +467,7 @@ class _StylistTile extends StatelessWidget {
             Icon(
               isSelected ? Icons.check_circle_rounded : Icons.radio_button_off_rounded,
               size: 20,
-              color: isSelected ? const Color(0xFF1D63B8) : mutedText,
+              color: isSelected ? const Color(0xFF2E6FA6) : mutedText,
             ),
           ],
         ),

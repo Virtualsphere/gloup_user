@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/config/feature_flags.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -104,6 +105,25 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
 
   String _ymd(DateTime dt) => DateFormat('yyyy-MM-dd').format(dt);
 
+  /// Same rule as the booking page: a slot that has already started can't be
+  /// picked.
+  bool _isSlotPast(String time24) {
+    final parts = time24.split(':');
+    final h = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
+    final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    if (h == null) return false;
+    final slot =
+        DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day, h, m);
+    return slot.isBefore(DateTime.now());
+  }
+
+  /// A booking can only be moved up to 2 hours before it starts.
+  bool get _rescheduleClosed {
+    final start = BookingFormatters.appointmentStart(widget.appointment);
+    return start != null &&
+        start.difference(DateTime.now()) < const Duration(hours: 2);
+  }
+
   void _loadSlotsFor(DateTime date) {
     _slotBloc.add(const ClearSelectedSlotEvent());
     _slotBloc.add(
@@ -195,12 +215,12 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final bgColor =
-        isDarkMode ? AppColors.backgroundDark : const Color(0xFFF4F5F7);
+        isDarkMode ? AppColors.backgroundDark : const Color(0xFFF3F4F6);
     final cardBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
     final borderColor =
         isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB);
     final titleColor =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF262A30);
     final mutedColor =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
@@ -220,6 +240,7 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
           final evening = <SlotEntity>[];
 
           for (final s in state.slots) {
+            if (_isSlotPast(s.time)) continue;
             final hour = int.tryParse(s.time.split(':').first) ?? 12;
             if (hour < 12) {
               morning.add(s);
@@ -227,6 +248,14 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
               afternoon.add(s);
             } else {
               evening.add(s);
+            }
+          }
+
+          String? suitableTime;
+          for (final s in [...morning, ...afternoon, ...evening]) {
+            if (s.isAvailable && !s.fillingFast) {
+              suitableTime = s.time;
+              break;
             }
           }
 
@@ -248,6 +277,7 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                     size: 28, color: titleColor),
               ),
               titleSpacing: 0,
+              centerTitle: false,
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -285,7 +315,7 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                         decoration: BoxDecoration(
                           color: isDarkMode
                               ? AppColors.backgroundDark
-                              : const Color(0xFFF4F5F7),
+                              : const Color(0xFFF3F4F6),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(
@@ -342,7 +372,7 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                                 width: 62,
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? const Color(0xFF1B1E23)
+                                      ? const Color(0xFF262A30)
                                       : (isClosed
                                           ? (isDarkMode
                                               ? AppColors.backgroundDark
@@ -387,7 +417,7 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                                             ? Colors.white70
                                             : (isClosed
                                                 ? mutedColor
-                                                : const Color(0xFF2563EB)),
+                                                : const Color(0xFF2E6FA6)),
                                       ),
                                     ),
                                   ],
@@ -406,6 +436,18 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                 Expanded(
                   child: state.isLoading
                       ? const Center(child: CircularProgressIndicator())
+                      : _rescheduleClosed
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Text(
+                                  'Rescheduling closes 2 hours before your booking, so this booking can no longer be moved.',
+                                  key: const Key('reschedule_closed'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: mutedColor),
+                                ),
+                              ),
+                            )
                       : state.isHoliday
                           ? Center(
                               child: Padding(
@@ -426,8 +468,9 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                                   if (morning.isNotEmpty)
                                     _SlotGridSection(
                                       title: 'Morning',
-                                      subtitle: '10 AM – 12 PM',
+                                      subtitle: _rangeLabel(morning),
                                       slots: morning,
+                                      suitableTime: suitableTime,
                                       selectedSlotId: state.selectedSlotId,
                                       titleColor: titleColor,
                                       mutedColor: mutedColor,
@@ -441,8 +484,9 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                                   if (afternoon.isNotEmpty)
                                     _SlotGridSection(
                                       title: 'Afternoon',
-                                      subtitle: '12 – 5 PM',
+                                      subtitle: _rangeLabel(afternoon),
                                       slots: afternoon,
+                                      suitableTime: suitableTime,
                                       selectedSlotId: state.selectedSlotId,
                                       titleColor: titleColor,
                                       mutedColor: mutedColor,
@@ -456,8 +500,9 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                                   if (evening.isNotEmpty)
                                     _SlotGridSection(
                                       title: 'Evening',
-                                      subtitle: '5 – 9 PM',
+                                      subtitle: _rangeLabel(evening),
                                       slots: evening,
+                                      suitableTime: suitableTime,
                                       selectedSlotId: state.selectedSlotId,
                                       titleColor: titleColor,
                                       mutedColor: mutedColor,
@@ -478,11 +523,22 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                                         color: const Color(0xFFE3F5E9),
                                         borderRadius: BorderRadius.circular(12),
                                       ),
-                                      child: const Text(
-                                        'Free reschedule · You can change the time once, up to 2 hours before your slot',
+                                      child: const Text.rich(
+                                        TextSpan(
+                                          children: [
+                                            TextSpan(
+                                              text: 'Free reschedule',
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.w700),
+                                            ),
+                                            TextSpan(
+                                              text:
+                                                  ' · You can change the time once, up to 2 hours before your slot',
+                                            ),
+                                          ],
+                                        ),
                                         style: TextStyle(
                                           fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
                                           color: Color(0xFF15803D),
                                         ),
                                       ),
@@ -528,13 +584,13 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                     const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
-                      height: 48,
+                      height: AppSizes.buttonHeightMain,
                       child: ElevatedButton(
                         onPressed: hasSelection && !_submitting
                             ? () => _openConfirmSheet(state)
                             : null,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1B1E23),
+                          backgroundColor: const Color(0xFF262A30),
                           disabledBackgroundColor: const Color(0xFFCBD5E1),
                           foregroundColor: Colors.white,
                           elevation: 0,
@@ -554,7 +610,7 @@ class _RescheduleBookingPageState extends State<RescheduleBookingPage> {
                             : const Text(
                                 'Confirm new time',
                                 style: TextStyle(
-                                  fontSize: 14.5,
+                                  fontSize: 15.5,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -575,6 +631,7 @@ class _SlotGridSection extends StatelessWidget {
   final String title;
   final String subtitle;
   final List<SlotEntity> slots;
+  final String? suitableTime;
   final int? selectedSlotId;
   final Color titleColor;
   final Color mutedColor;
@@ -586,6 +643,7 @@ class _SlotGridSection extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.slots,
+    required this.suitableTime,
     required this.selectedSlotId,
     required this.titleColor,
     required this.mutedColor,
@@ -619,47 +677,102 @@ class _SlotGridSection extends StatelessWidget {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
+          clipBehavior: Clip.none,
+          // Room above the first row for the Suitable / Filling fast tags.
+          padding: const EdgeInsets.only(top: 16),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 4,
-            mainAxisSpacing: 8,
+            mainAxisSpacing: 22,
             crossAxisSpacing: 8,
-            childAspectRatio: 2.15,
+            childAspectRatio: 1.9,
           ),
           itemCount: slots.length,
           itemBuilder: (context, index) {
             final slot = slots[index];
             final available = slot.isAvailable;
             final selected = selectedSlotId == slot.salonId;
-            return InkWell(
-              onTap: available ? () => onSelect(slot) : null,
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? const Color(0xFF1B1E23)
-                      : (available ? cardBg : const Color(0xFFEAECEF)),
-                  borderRadius: BorderRadius.circular(10),
-                  border: selected
-                      ? null
-                      : Border.all(
-                          color: available ? borderColor : Colors.transparent,
+            final tag = !available
+                ? null
+                : (slot.fillingFast
+                    ? 'Filling fast'
+                    : (slot.time == suitableTime ? 'Suitable' : null));
+            final tagFast = slot.fillingFast;
+            final accent = tagFast
+                ? const Color(0xFFF2C79A)
+                : const Color(0xFF8CCBA6);
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: InkWell(
+                    onTap: available ? () => onSelect(slot) : null,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? const Color(0xFF262A30)
+                            : (available ? cardBg : const Color(0xFFEAECEF)),
+                        borderRadius: BorderRadius.circular(10),
+                        border: selected
+                            ? null
+                            : Border.all(
+                                color: tag != null
+                                    ? accent
+                                    : (available
+                                        ? borderColor
+                                        : Colors.transparent),
+                              ),
+                      ),
+                      child: Text(
+                        // Section headings already say AM / PM.
+                        _clockWithoutPeriod(slot.time),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w600,
+                          color: selected
+                              ? Colors.white
+                              : (available ? titleColor : mutedColor),
+                          decoration: available
+                              ? TextDecoration.none
+                              : TextDecoration.lineThrough,
                         ),
-                ),
-                child: Text(
-                  BookingFormatters.formatTime(slot.time),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: selected
-                        ? Colors.white
-                        : (available ? titleColor : mutedColor),
-                    decoration: available
-                        ? TextDecoration.none
-                        : TextDecoration.lineThrough,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                if (tag != null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: -16,
+                    height: 17,
+                    child: IgnorePointer(
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: tagFast
+                              ? const Color(0xFFFDEBD7)
+                              : const Color(0xFFDDF3E6),
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(8),
+                          ),
+                        ),
+                        child: Text(
+                          tag,
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: tagFast
+                                ? const Color(0xFFB45309)
+                                : const Color(0xFF15803D),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             );
           },
         ),
@@ -687,7 +800,7 @@ class _RescheduleConfirmSheet extends StatelessWidget {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final sheetBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
     final titleColor =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF262A30);
     final mutedColor =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
     final borderColor =
@@ -695,8 +808,7 @@ class _RescheduleConfirmSheet extends StatelessWidget {
 
     final oldDateTime =
         '${BookingFormatters.weekdayDate(appointment.bookingDate)} · ${BookingFormatters.formatTime(appointment.slotFrom)}';
-    final oldSpan =
-        '${BookingFormatters.formatTime(appointment.slotFrom)} – ${BookingFormatters.formatTime(appointment.slotTo)}';
+    final oldSpan = BookingFormatters.timeRange(appointment);
     final newDateStr =
         '${DateFormat('EEE, d MMM').format(newDate)} · ${BookingFormatters.formatTime(newTime)}';
 
@@ -808,7 +920,7 @@ class _RescheduleConfirmSheet extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF2563EB),
+                                color: Color(0xFF2E6FA6),
                               ),
                             ),
                           ),
@@ -852,7 +964,7 @@ class _RescheduleConfirmSheet extends StatelessWidget {
               if (FeatureFlags.partnerV2Ready) ...[
                 const SizedBox(height: 6),
                 _BulletLine(
-                  color: const Color(0xFF2563EB),
+                  color: const Color(0xFF15803D),
                   text:
                       'Your service PIN stays the same: ${appointment.effectiveServicePin}',
                   textColor: titleColor,
@@ -869,8 +981,9 @@ class _RescheduleConfirmSheet extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
+                    flex: 2,
                     child: SizedBox(
-                      height: 48,
+                      height: AppSizes.buttonHeightMain,
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(context, false),
                         style: OutlinedButton.styleFrom(
@@ -892,12 +1005,13 @@ class _RescheduleConfirmSheet extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
+                    flex: 3,
                     child: SizedBox(
-                      height: 48,
+                      height: AppSizes.buttonHeightMain,
                       child: ElevatedButton(
                         onPressed: () => Navigator.pop(context, true),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1B1E23),
+                          backgroundColor: const Color(0xFF262A30),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
@@ -954,6 +1068,23 @@ class _BulletLine extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "9:30" for "09:30:00" / "9:30 AM": the period is in the section heading.
+String _clockWithoutPeriod(String raw) {
+  final formatted = BookingFormatters.formatTime(raw);
+  return formatted.replaceAll(RegExp(r'\s*[AaPp][Mm]\s*$'), '');
+}
+
+/// "9 AM – 12 PM" from the first and last slot of a section.
+String _rangeLabel(List<SlotEntity> slots) {
+  if (slots.isEmpty) return '';
+  String hour(String raw) {
+    final f = BookingFormatters.formatTime(raw);
+    return f.replaceFirst(':00', '');
+  }
+
+  return '${hour(slots.first.time)} – ${hour(slots.last.time)}';
 }
 
 /// "2:00 PM on Fri": the free-cancellation cut-off, 2 hours before the new slot.
@@ -1019,7 +1150,7 @@ class _RescheduleSuccessPage extends StatelessWidget {
     final borderColor =
         isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB);
     final titleColor =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF262A30);
     final mutedColor =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
@@ -1065,9 +1196,9 @@ class _RescheduleSuccessPage extends StatelessWidget {
                       alignment: Alignment.center,
                       child: Container(
                         width: 52,
-                        height: 52,
+                        height: AppSizes.buttonHeightMain,
                         decoration: const BoxDecoration(
-                          color: Color(0xFF1B1E23),
+                          color: Color(0xFF262A30),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -1181,7 +1312,7 @@ class _RescheduleSuccessPage extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF1B1E23),
+                                color: Color(0xFF262A30),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -1204,7 +1335,7 @@ class _RescheduleSuccessPage extends StatelessWidget {
                                       style: const TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w800,
-                                        color: Color(0xFF1B1E23),
+                                        color: Color(0xFF262A30),
                                       ),
                                     ),
                                   ),
@@ -1261,7 +1392,7 @@ class _RescheduleSuccessPage extends StatelessWidget {
                     child: ElevatedButton(
                       onPressed: () => _openUpdatedBooking(context),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1B1E23),
+                        backgroundColor: const Color(0xFF262A30),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(

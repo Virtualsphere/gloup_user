@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/app_colors.dart';
@@ -128,7 +129,7 @@ class PopularServicesRail extends StatelessWidget {
                 key: const Key('service_price'),
                 children: [
                   Text(
-                    '₹${s.discountedAmount}',
+                    BookingFormatters.rupees(s.discountedAmount),
                     style: GoogleFonts.inter(
                       fontSize: 12.sp,
                       height: 16 / 12,
@@ -141,7 +142,7 @@ class PopularServicesRail extends StatelessWidget {
                   if (mrp != null) ...[
                     SizedBox(width: 6.w),
                     Text(
-                      '₹$mrp',
+                      BookingFormatters.rupees(mrp),
                       style: GoogleFonts.inter(
                         fontSize: 12.sp,
                         height: 16 / 12,

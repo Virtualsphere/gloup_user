@@ -105,7 +105,7 @@ void main() {
     expect(find.text('Wallet'), findsOneWidget);
     expect(find.text('₹250'), findsAtLeastNWidgets(1));
     expect(find.text('GloUp Gold'), findsOneWidget);
-    expect(find.text('Join'), findsOneWidget);
+    expect(find.text('Notify me'), findsOneWidget);
     expect(find.text('Invite friends, earn ₹100'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Log out'), 250);
@@ -114,7 +114,7 @@ void main() {
     expect(find.text('Saved guests'), findsOneWidget);
     expect(find.text('GloUp wallet'), findsOneWidget);
     expect(find.text('Coupons & offers'), findsOneWidget);
-    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('Language'), findsNothing);
     expect(find.text('Policies & terms'), findsOneWidget);
     expect(find.text('Log out'), findsOneWidget);
     expect(find.text('gloup'), findsOneWidget);

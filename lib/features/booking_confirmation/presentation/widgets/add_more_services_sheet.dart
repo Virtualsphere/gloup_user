@@ -232,11 +232,11 @@ class _AddMoreServicesContentState extends State<_AddMoreServicesContent> {
                             onPressed: () => _toggleAdded(service),
                             style: TextButton.styleFrom(
                               backgroundColor: isSelected
-                                  ? const Color(0xFF1B1E23)
+                                  ? const Color(0xFF262A30)
                                   : Colors.white,
                               foregroundColor: isSelected
                                   ? Colors.white
-                                  : const Color(0xFF1D63B8),
+                                  : const Color(0xFF2E6FA6),
                               side: isSelected
                                   ? BorderSide.none
                                   : const BorderSide(color: Color(0xFF93C5FD)),
@@ -267,7 +267,7 @@ class _AddMoreServicesContentState extends State<_AddMoreServicesContent> {
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(context, _currentAdded),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1B1E23),
+                    backgroundColor: const Color(0xFF262A30),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

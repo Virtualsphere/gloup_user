@@ -16,6 +16,9 @@ import 'package:tressy/features/bookings/presentation/bloc/appointments_state.da
 import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:tressy/features/coupons/domain/usecases/get_active_coupons_usecase.dart';
 import 'package:tressy/features/favorites/presentation/bloc/favorites_bloc.dart';
+import 'package:tressy/features/favorites/presentation/bloc/favorites_event.dart';
+import 'package:tressy/features/favorites/presentation/bloc/favorites_state.dart';
+import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/features/profile/domain/entities/profile_entity.dart';
 import 'package:tressy/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:tressy/features/profile/presentation/bloc/profile_event.dart';
@@ -53,6 +56,7 @@ class _ProfilePageContent extends StatefulWidget {
 
 class _ProfilePageContentState extends State<_ProfilePageContent> {
   int _pendingReviewCount = 0;
+  static const bool _languageSelectionEnabled = false;
   String _selectedLanguage = 'English';
   String _appVersion = 'v2.4.0';
 
@@ -69,6 +73,18 @@ class _ProfilePageContentState extends State<_ProfilePageContent> {
           bloc.add(const RefreshProfileEvent());
         }
         _loadPendingReviews();
+        // The Favorites tile shows a count: load it here instead of waiting
+        // for the Favorites page to be opened.
+        try {
+          final favorites = context.read<FavoritesBloc>();
+          if (favorites.state.listStatus == FavoritesListStatus.initial) {
+            final location = context.read<LocationProvider>();
+            favorites.add(LoadFavoritesEvent(
+              latitude: location.latitude,
+              longitude: location.longitude,
+            ));
+          }
+        } catch (_) {}
         if (sl.isRegistered<AppointmentsBloc>()) {
           final apptsBloc = sl<AppointmentsBloc>();
           final apptsState = apptsBloc.state;
@@ -126,7 +142,7 @@ class _ProfilePageContentState extends State<_ProfilePageContent> {
 
   String _formatWalletCompact(String raw) {
     final val = double.tryParse(raw.trim()) ?? 0;
-    return BookingFormatters.rupees(val);
+    return BookingFormatters.rupeesExact(val);
   }
 
   Future<void> _openCouponsSheet() async {
@@ -135,7 +151,8 @@ class _ProfilePageContentState extends State<_ProfilePageContent> {
       return;
     }
     final useCase = sl<GetActiveCouponsUseCase>();
-    final result = await useCase();
+    final city = context.read<LocationProvider>().city;
+    final result = await useCase(city: city);
     if (!mounted) return;
     final list = result.fold<List<CouponData>>(
       (_) => const [],
@@ -161,6 +178,7 @@ class _ProfilePageContentState extends State<_ProfilePageContent> {
       coupons: list,
       selectedCouponCode: null,
       serviceAmount: 999,
+      heading: 'AVAILABLE OFFERS',
     );
     if (!mounted || picked == null) return;
     CustomToast.showSuccess(
@@ -173,6 +191,7 @@ class _ProfilePageContentState extends State<_ProfilePageContent> {
     const languages = ['English', 'Hindi', 'Tamil', 'Telugu', 'Kannada'];
     final chosen = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
@@ -252,6 +271,7 @@ class _ProfilePageContentState extends State<_ProfilePageContent> {
   Future<void> _openPoliciesSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
@@ -327,6 +347,7 @@ class _ProfilePageContentState extends State<_ProfilePageContent> {
   Future<void> _openGoldSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
@@ -770,18 +791,21 @@ class _ProfilePageContentState extends State<_ProfilePageContent> {
                                 onTap: () =>
                                     context.pushNamed(RouteNames.notifications),
                               ),
-                              _ProfileMenuRow(
-                                icon: Icons.language_rounded,
-                                label: 'Language',
-                                trailing: Text(
-                                  _selectedLanguage,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: textMuted,
+                              // Hidden until the app has translations: the sheet
+                              // only changed this label, not the app language.
+                              if (_languageSelectionEnabled)
+                                _ProfileMenuRow(
+                                  icon: Icons.language_rounded,
+                                  label: 'Language',
+                                  trailing: Text(
+                                    _selectedLanguage,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: textMuted,
+                                    ),
                                   ),
+                                  onTap: _openLanguageSheet,
                                 ),
-                                onTap: _openLanguageSheet,
-                              ),
                               _ProfileMenuRow(
                                 icon: Icons.settings_outlined,
                                 label: 'Settings',
@@ -1179,7 +1203,7 @@ class _GloUpGoldBanner extends StatelessWidget {
                         vertical: 8,
                       ),
                       child: Text(
-                        'Join',
+                        'Notify me',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,

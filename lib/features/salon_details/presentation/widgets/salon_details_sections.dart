@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
+import 'package:tressy/core/di/injection_container.dart';
+import 'package:tressy/core/network/dio_client.dart';
 import 'package:tressy/core/utils/category_image_resolver.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/ambient_card.dart';
@@ -483,13 +487,6 @@ class SalonDetailsSections extends StatelessWidget {
     final mutedText =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
-    final closedDays = daysOfWeek
-        .where(
-          (d) => (salonDetail.openingHours[d] ?? 'Closed')
-              .toLowerCase()
-              .contains('closed'),
-        )
-        .toList();
 
     return Container(
       width: double.infinity,
@@ -542,45 +539,12 @@ class SalonDetailsSections extends StatelessWidget {
               },
             ),
           ],
-          if (closedDays.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(
-                color: isDarkMode
-                    ? const Color(0xFF3A2D1A)
-                    : const Color(0xFFFDF1DF),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'Holiday  ',
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: isDarkMode
-                            ? const Color(0xFFFBBF24)
-                            : const Color(0xFF92400E),
-                      ),
-                    ),
-                    TextSpan(
-                      text: 'Closed weekly on ${closedDays.join(', ')}',
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w400,
-                        color: isDarkMode
-                            ? const Color(0xFFFDE68A)
-                            : const Color(0xFF92400E),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          // Weekly days off already read "Closed" in the list above; the
+          // holiday row is only for one-off closures (Figma 10).
+          _UpcomingHolidayNote(
+            storeId: salonDetail.id,
+            isDarkMode: isDarkMode,
+          ),
         ],
       ),
     );
@@ -704,6 +668,101 @@ class _RichMarkdownBoldText extends StatelessWidget {
     return Text.rich(
       TextSpan(style: baseStyle, children: spans),
       textAlign: TextAlign.left,
+    );
+  }
+}
+
+/// "Holiday  Tue 22 Dec" note for one-off closures in the next 30 days. The
+/// weekly hours above can't show a single closed date, so the hours said
+/// "Tuesday 9 AM - 9 PM" while the slot page said Closed.
+class _UpcomingHolidayNote extends StatefulWidget {
+  const _UpcomingHolidayNote({
+    required this.storeId,
+    required this.isDarkMode,
+  });
+
+  final int storeId;
+  final bool isDarkMode;
+
+  @override
+  State<_UpcomingHolidayNote> createState() => _UpcomingHolidayNoteState();
+}
+
+class _UpcomingHolidayNoteState extends State<_UpcomingHolidayNote> {
+  List<String> _labels = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final now = DateTime.now();
+      final fmt = DateFormat('yyyy-MM-dd');
+      final response = await sl<DioClient>().get(
+        ApiRoutes.storeHolidays,
+        queryParameters: {
+          'saloon_id': widget.storeId,
+          'from': fmt.format(now),
+          'to': fmt.format(now.add(const Duration(days: 30))),
+        },
+      );
+      final data = response.data is Map ? response.data['data'] : null;
+      final holidays = data is Map ? data['holidays'] : null;
+      if (holidays is! List) return;
+      final labels = <String>[];
+      for (final h in holidays.whereType<Map>()) {
+        final date = DateTime.tryParse(h['date']?.toString() ?? '');
+        if (date == null) continue;
+        final reason = h['reason']?.toString().trim() ?? '';
+        final day = DateFormat('EEE, d MMM').format(date);
+        labels.add(reason.isEmpty ? day : '$day for $reason');
+        if (labels.length == 3) break;
+      }
+      if (mounted) setState(() => _labels = labels);
+    } catch (_) {
+      // The note is a courtesy: no holidays shown if it can't be loaded.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_labels.isEmpty) return const SizedBox.shrink();
+    final dark = widget.isDarkMode;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Container(
+        key: const Key('upcoming_holiday_note'),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF3A2D1A) : const Color(0xFFFDF1DF),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: 'Holiday  ',
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: dark ? const Color(0xFFFBBF24) : const Color(0xFF92400E),
+                ),
+              ),
+              TextSpan(
+                text: 'Closed on ${_labels.join('; ')}',
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  color: dark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

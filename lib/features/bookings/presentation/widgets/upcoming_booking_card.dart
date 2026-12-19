@@ -32,7 +32,7 @@ class UpcomingBookingCard extends StatelessWidget {
     final borderColor =
         isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB);
     final titleColor =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF262A30);
     final mutedColor =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
@@ -41,7 +41,7 @@ class UpcomingBookingCard extends StatelessWidget {
         ? (isDarkMode ? const Color(0xFF172536) : const Color(0xFFEAF4FE))
         : (isDarkMode ? const Color(0xFF2B2012) : const Color(0xFFFDF0DE));
     final stripTextColor =
-        isImminent ? const Color(0xFF2563EB) : const Color(0xFF92400E);
+        isImminent ? const Color(0xFF2E6FA6) : const Color(0xFF92400E);
 
     final distKm = BookingFormatters.distanceKm(
       userLat: userLat,
@@ -49,18 +49,19 @@ class UpcomingBookingCard extends StatelessWidget {
       salonLatStr: appointment.latitude,
       salonLngStr: appointment.longitude,
     );
-    final driveMins = distKm != null ? (distKm * 3.2).round().clamp(3, 90) : null;
+    // A salon in another city is not a drive: no minutes, no distance.
+    final nearby = distKm != null && distKm <= BookingFormatters.maxDriveKm;
+    final driveMins = nearby ? (distKm * 3.2).round().clamp(3, 90) : null;
     final etaTitle = driveMins != null ? '≈ $driveMins min drive' : 'Directions ready';
     final etaSub = [
-      if (distKm != null) '${distKm.toStringAsFixed(1)} km',
-      BookingFormatters.leaveByLabel(appointment),
+      if (nearby) '${distKm.toStringAsFixed(1)} km',
+      BookingFormatters.leaveByLabel(appointment, driveMins: driveMins ?? 0),
     ].join(' · ');
 
     final area = appointment.district.isNotEmpty
         ? appointment.district
         : appointment.city;
-    final timeSpan =
-        '${BookingFormatters.formatTime(appointment.slotFrom)} – ${BookingFormatters.formatTime(appointment.slotTo)}';
+    final timeSpan = BookingFormatters.timeRange(appointment);
     final timeAndArea = area.isNotEmpty ? '$timeSpan · $area' : timeSpan;
     final pinDigits = appointment.effectiveServicePin.split('');
 
@@ -233,7 +234,7 @@ class UpcomingBookingCard extends StatelessWidget {
                             width: 24,
                             height: 24,
                             decoration: const BoxDecoration(
-                              color: Color(0xFF1B1E23),
+                              color: Color(0xFF262A30),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -250,7 +251,7 @@ class UpcomingBookingCard extends StatelessWidget {
                               vertical: 2.5,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1B1E23),
+                              color: const Color(0xFF262A30),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -287,7 +288,7 @@ class UpcomingBookingCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF1B1E23),
+                            color: Color(0xFF262A30),
                           ),
                         ),
                       ),
@@ -312,7 +313,7 @@ class UpcomingBookingCard extends StatelessWidget {
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1B1E23),
+                  backgroundColor: const Color(0xFF262A30),
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -399,7 +400,7 @@ class UpcomingBookingCard extends StatelessWidget {
                 Expanded(
                   child: _FooterActionButton(
                     label: 'View details',
-                    color: const Color(0xFF2563EB),
+                    color: const Color(0xFF2E6FA6),
                     isBold: true,
                     onTap: onViewDetails,
                   ),
@@ -432,7 +433,7 @@ class _DateChipBox extends StatelessWidget {
       width: 48,
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: isDarkMode ? AppColors.backgroundDark : const Color(0xFFF4F5F7),
+        color: isDarkMode ? AppColors.backgroundDark : const Color(0xFFF3F4F6),
         borderRadius: BorderRadius.circular(11),
       ),
       child: Column(
@@ -456,7 +457,7 @@ class _DateChipBox extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: isDarkMode
                   ? AppColors.textPrimaryDark
-                  : const Color(0xFF1B1E23),
+                  : const Color(0xFF262A30),
             ),
           ),
           Text(
@@ -537,7 +538,7 @@ class _MiniRoutePainter extends CustomPainter {
     final end = Offset(size.width * 0.80, size.height * 0.28);
 
     final routePaint = Paint()
-      ..color = const Color(0xFF2563EB)
+      ..color = const Color(0xFF2E6FA6)
       ..strokeWidth = 3.2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
@@ -553,7 +554,7 @@ class _MiniRoutePainter extends CustomPainter {
     );
 
     canvas.drawCircle(start, 7.5, Paint()..color = Colors.white);
-    canvas.drawCircle(start, 4.0, Paint()..color = const Color(0xFF2563EB));
+    canvas.drawCircle(start, 4.0, Paint()..color = const Color(0xFF2E6FA6));
   }
 
   @override

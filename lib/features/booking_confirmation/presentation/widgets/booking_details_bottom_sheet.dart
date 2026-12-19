@@ -445,7 +445,20 @@ class _LabeledTextField extends StatelessWidget {
             controller: controller,
             decoration: InputDecoration(
               hintText: hintText,
-              prefixText: prefixText,
+              // prefixText only shows once the field has focus; the "+91"
+              // must be there before the user types.
+              prefixIcon: prefixText == null
+                  ? null
+                  : Text(
+                      prefixText!,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            color: isDarkMode
+                                ? AppColors.textPrimaryDark
+                                : AppColors.textPrimary,
+                          ),
+                    ),
+              prefixIconConstraints:
+                  const BoxConstraints(minWidth: 0, minHeight: 0),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,

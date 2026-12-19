@@ -42,9 +42,9 @@ void main() {
       expect(DurationUtils.parseMinutes('01:00:00'), 60);
       expect(DurationUtils.parseMinutes('20:00:00'), 20);
       expect(DurationUtils.parseMinutes('1:30:00'), 90);
-      expect('30:00 min'.formattedDuration, '30 mins');
-      expect('1:00:00 hrs'.formattedDuration, '1 hr');
-      expect('01:30:00'.formattedDuration, '1 hr 30 mins');
+      expect('30:00 min'.formattedDuration, '30 min');
+      expect('1:00:00 hrs'.formattedDuration, '60 min');
+      expect('01:30:00'.formattedDuration, '90 min');
     });
 
     test('BUG-22: parses closing time in 24h and 12h formats', () {

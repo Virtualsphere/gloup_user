@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tressy/core/providers/location_provider.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/router/route_names.dart';
@@ -32,7 +35,6 @@ import 'package:tressy/features/booking_confirmation/presentation/widgets/select
 import 'package:tressy/shared/widgets/add_person_bottom_sheet.dart';
 import 'package:tressy/shared/widgets/edit_person_bottom_sheet.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/coupons_bottom_sheet.dart';
-import 'package:tressy/shared/widgets/coupon_applied_dialog.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/add_more_services_sheet.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/billing_summary_card.dart';
@@ -131,6 +133,13 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     return null;
   }
 
+  /// Ids of the services in this booking, so the server can refuse coupons that
+  /// don't apply to them (a hair spa coupon on a haircut).
+  List<int> _selectedServiceIds() => _allSelectedServices
+      .map((s) => int.tryParse('${s['id']}'))
+      .whereType<int>()
+      .toList();
+
   Future<bool> _validateCouponWithBackend(String code) async {
     try {
       final storeId = _resolveStoreId();
@@ -139,6 +148,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
         data: {
           'code': code,
           if (storeId != null) 'store_id': storeId,
+          'service_ids': _selectedServiceIds(),
         },
       );
       if (response.statusCode == 200) {
@@ -196,6 +206,25 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
       return parsed > 0 ? parsed : 0.0;
     } catch (_) {
       return 0.0;
+    }
+  }
+
+  /// Straight-line km from the user's location to the salon, or null.
+  double? _salonDistanceKm(BuildContext context) {
+    try {
+      final data = widget.bookingData;
+      final lat = data?['salonLatitude'];
+      final lng = data?['salonLongitude'];
+      if (lat == null || lng == null) return null;
+      final location = context.read<LocationProvider>();
+      return BookingFormatters.distanceKm(
+        userLat: location.latitude,
+        userLng: location.longitude,
+        salonLatStr: lat.toString(),
+        salonLngStr: lng.toString(),
+      );
+    } catch (_) {
+      return null;
     }
   }
 
@@ -682,7 +711,10 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
       providers: [
         BlocProvider(
           create: (context) => sl<CouponBloc>()
-            ..add(GetActiveCouponsEvent(storeId: _resolveStoreId())),
+            ..add(GetActiveCouponsEvent(
+              storeId: _resolveStoreId(),
+              serviceIds: _selectedServiceIds(),
+            )),
         ),
         BlocProvider<OrderBloc>.value(value: _orderBloc),
       ],
@@ -748,7 +780,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                 child: Scaffold(
                   backgroundColor: isDarkMode
                       ? AppColors.backgroundDark
-                      : const Color(0xFFF5F7FA),
+                      : const Color(0xFFF3F4F6),
                   appBar: AppBar(
                     backgroundColor:
                         isDarkMode ? AppColors.surfaceDark : Colors.white,
@@ -907,6 +939,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                             address: widget.bookingData!['address'] as String?,
                             rating: JsonParse.toDouble(
                                 widget.bookingData!['rating']),
+                            distanceKm: _salonDistanceKm(context),
                             selectedDate:
                                 widget.bookingData!['selectedDate'] as String?,
                             selectedTime:
@@ -1085,21 +1118,11 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                       );
                                       return;
                                     }
+                                    // Figma: no extra "Coupon Applied" pop-up. The sheet marks
+                                    // the coupon Applied and the page shows "<code> applied".
                                     setState(() {
                                       selectedCouponCode = sheetResult;
                                     });
-                                    final matched =
-                                        _findCouponByCode(sheetResult);
-                                    final savings = matched != null
-                                        ? _resolveDiscount(
-                                                matched, discountedAmount)
-                                            .round()
-                                        : 0;
-                                    await CouponAppliedDialog.show(
-                                      context,
-                                      couponCode: sheetResult,
-                                      discountAmount: savings,
-                                    );
                                   },
                                 );
                               },
@@ -1260,7 +1283,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                     Icons.account_balance_wallet_outlined,
                     size: 18,
                     color: useGloupCash && hasBalance
-                        ? const Color(0xFF1D63B8)
+                        ? const Color(0xFF2E6FA6)
                         : const Color(0xFF4B5563),
                   ),
                 ),
@@ -1290,7 +1313,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              '${_formatRupees(balance)} bal',
+                              '${BookingFormatters.rupeesExact(balance)} bal',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -1308,16 +1331,16 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                             ? 'No wallet balance available'
                             : useGloupCash
                                 ? (remaining <= 0
-                                    ? 'Full ${_formatRupees(applied)} covered by wallet'
-                                    : 'Using ${_formatRupees(applied)} · ${_formatRupees(remaining)} via UPI/Card')
-                                : 'Tap to apply up to ${_formatRupees(math.min(balance, payable))}',
+                                    ? 'Full ${BookingFormatters.rupeesExact(applied)} covered by wallet'
+                                    : 'Using ${BookingFormatters.rupeesExact(applied)} · ${BookingFormatters.rupeesExact(remaining)} via UPI/Card')
+                                : 'Tap to apply up to ${BookingFormatters.rupeesExact(math.min(balance, payable))}',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: useGloupCash && hasBalance
                               ? FontWeight.w600
                               : FontWeight.w400,
                           color: useGloupCash && hasBalance
-                              ? const Color(0xFF1D63B8)
+                              ? const Color(0xFF2E6FA6)
                               : subtitleColor,
                         ),
                       ),
@@ -1333,7 +1356,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                           });
                         }
                       : null,
-                  activeColor: const Color(0xFF1D63B8),
+                  activeColor: const Color(0xFF2E6FA6),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(5),
                   ),
@@ -1435,7 +1458,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                               Icons.account_balance_wallet_outlined,
                               size: 20,
                               color: useGloupCash && hasWallet
-                                  ? const Color(0xFF1D63B8)
+                                  ? const Color(0xFF2E6FA6)
                                   : mutedText,
                             ),
                             const SizedBox(width: 10),
@@ -1444,7 +1467,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'GloUp Wallet · Available ${_formatRupees(walletBalance)}',
+                                    'GloUp Wallet · Available ${BookingFormatters.rupeesExact(walletBalance)}',
                                     style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
@@ -1463,7 +1486,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: useGloupCash && hasWallet
-                                          ? const Color(0xFF1D63B8)
+                                          ? const Color(0xFF2E6FA6)
                                           : mutedText,
                                     ),
                                   ),
@@ -1480,7 +1503,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                       setSheetState(() {});
                                     }
                                   : null,
-                              activeColor: const Color(0xFF1D63B8),
+                              activeColor: const Color(0xFF2E6FA6),
                             ),
                           ],
                         ),
@@ -1506,7 +1529,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                             Icons.verified_user_outlined,
                             size: 20,
                             color: remaining > 0
-                                ? const Color(0xFF1D63B8)
+                                ? const Color(0xFF2E6FA6)
                                 : mutedText,
                           ),
                           const SizedBox(width: 10),
@@ -1519,7 +1542,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 color: remaining > 0
-                                    ? const Color(0xFF1D63B8)
+                                    ? const Color(0xFF2E6FA6)
                                     : mutedText,
                               ),
                             ),
@@ -1568,7 +1591,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                               'Edit',
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF1D63B8),
+                                color: Color(0xFF2E6FA6),
                               ),
                             ),
                           ),
@@ -1606,11 +1629,11 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
           top: false,
           child: SizedBox(
             width: double.infinity,
-            height: 52,
+            height: AppSizes.buttonHeightMain,
             child: ElevatedButton(
               onPressed: () => _promptLoginAndRefresh(context),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1B1E23),
+                backgroundColor: const Color(0xFF262A30),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
@@ -1721,7 +1744,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                   final busy =
                       orderState.isLoading || orderState.isVerifyingPayment;
                   return SizedBox(
-                    height: 52,
+                    height: AppSizes.buttonHeightMain,
                     child: ElevatedButton(
                       onPressed: busy
                           ? null
@@ -1835,7 +1858,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                               _initiateOrResumePayment(context, request);
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1B1E23),
+                        backgroundColor: const Color(0xFF262A30),
                         disabledBackgroundColor: const Color(0xFF4B5563),
                         foregroundColor: Colors.white,
                         elevation: 0,

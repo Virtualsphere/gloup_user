@@ -148,7 +148,7 @@ class _LocationWidgetState extends State<LocationWidget> {
               ),
               SizedBox(width: AppSizes.spaceS),
               Text(
-                'Get Direction',
+                'Directions',
                 style: context.textTheme.bodyMedium?.copyWith(
                   color: isDarkMode
                       ? AppColors.textPrimaryDark

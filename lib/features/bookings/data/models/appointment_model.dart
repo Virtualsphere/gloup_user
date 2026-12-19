@@ -6,12 +6,16 @@ class AppointmentItemModel {
   final int serviceId;
   final String serviceName;
   final String serviceDuration;
+  final double? listAmount;
+  final String? serviceFor;
 
   const AppointmentItemModel({
     required this.amount,
     required this.serviceId,
     required this.serviceName,
     required this.serviceDuration,
+    this.listAmount,
+    this.serviceFor,
   });
 
   factory AppointmentItemModel.fromJson(Map<String, dynamic> json) {
@@ -20,6 +24,10 @@ class AppointmentItemModel {
       serviceId: JsonParse.toInt(json['service_id']),
       serviceName: json['service_name']?.toString() ?? '',
       serviceDuration: json['service_duration']?.toString() ?? '',
+      listAmount: json['list_amount'] == null
+          ? null
+          : JsonParse.toDouble(json['list_amount']),
+      serviceFor: json['service_for']?.toString(),
     );
   }
 
@@ -28,6 +36,8 @@ class AppointmentItemModel {
         serviceId: serviceId,
         serviceName: serviceName,
         serviceDuration: serviceDuration,
+        listAmount: listAmount,
+        serviceFor: serviceFor,
       );
 }
 

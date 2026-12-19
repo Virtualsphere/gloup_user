@@ -85,19 +85,27 @@ void main() {
       expect(HomeSalonCard.compactCount(12000), '12k');
     });
 
-    test('servicesLine joins up to 3 distinct names', () {
+    test('servicesLine shows up to 3 main types, not service names', () {
       final line = HomeSalonCard.servicesLine(_salon(services: [
-        {'name': 'Haircut'},
+        {'name': 'Haircut + Shave + Oil Massage'},
         {'name': 'Haircut'},
         {'name': 'Facial'},
-        {'name': 'Spa'},
+        {'name': 'Swedish Massage'},
         {'name': 'Bleach'},
       ]));
-      expect(line, 'Haircut · Facial · Spa');
+      expect(line, 'Hair · Skin · Spa');
     });
 
-    test('servicesLine falls back to the headline service', () {
-      expect(HomeSalonCard.servicesLine(_salon(serviceName: 'Shave')), 'Shave');
+    test('servicesLine ignores categories that are not a type', () {
+      expect(HomeSalonCard.salonType('Combo Offers'), isNull);
+      expect(HomeSalonCard.salonType('Featured'), isNull);
+      expect(HomeSalonCard.salonType('Hair cut -M'), 'Hair');
+      expect(HomeSalonCard.salonType('Clean-Up -F'), 'Skin');
+      expect(HomeSalonCard.salonType('Hair Spa'), 'Hair');
+    });
+
+    test('servicesLine falls back to the headline service type', () {
+      expect(HomeSalonCard.servicesLine(_salon(serviceName: 'Shave')), 'Beard');
       expect(HomeSalonCard.servicesLine(_salon()), '');
     });
 
@@ -137,7 +145,7 @@ void main() {
       expect(find.text('50% OFF'), findsOneWidget);
       expect(find.text('4.5'), findsOneWidget);
       expect(find.text('120 ratings'), findsOneWidget);
-      expect(find.text('Haircut'), findsOneWidget);
+      expect(find.text('Hair'), findsOneWidget);
       expect(find.text('1.2 km · Anna Nagar'), findsOneWidget);
       expect(find.byKey(const Key('next_slot_row')), findsNothing);
     });
@@ -175,7 +183,7 @@ void main() {
       expect(find.text("The Barber's Room"), findsOneWidget);
       expect(find.text('FLAT ₹150 OFF'), findsOneWidget);
       expect(find.byIcon(Icons.local_offer_outlined), findsOneWidget);
-      expect(find.text('Haircut · Beard · Hair colour'), findsOneWidget);
+      expect(find.text('Hair · Beard'), findsOneWidget);
       expect(find.text('2.1k ratings'), findsOneWidget);
       expect(find.text('0.8 km · Anna Nagar West · Men'), findsOneWidget);
       expect(find.byKey(const Key('next_slot_row')), findsOneWidget);

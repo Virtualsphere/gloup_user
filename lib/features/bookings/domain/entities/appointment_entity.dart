@@ -4,11 +4,19 @@ class AppointmentItemEntity {
   final String serviceName;
   final String serviceDuration;
 
+  /// Price before the salon's own discount (null when the server doesn't send it).
+  final double? listAmount;
+
+  /// 'male' / 'female' / 'unisex' when known.
+  final String? serviceFor;
+
   const AppointmentItemEntity({
     required this.amount,
     required this.serviceId,
     required this.serviceName,
     required this.serviceDuration,
+    this.listAmount,
+    this.serviceFor,
   });
 }
 
@@ -111,6 +119,12 @@ class AppointmentEntity {
     for (final item in items) {
       final raw = item.serviceDuration.toLowerCase().trim();
       if (raw.isEmpty) continue;
+      // The server sends "HH:MM:SS" (e.g. "02:00:00"): read as hours and minutes.
+      final clock = RegExp(r'^(\d+):(\d{1,2})(?::\d{1,2})?$').firstMatch(raw);
+      if (clock != null) {
+        total += (int.parse(clock.group(1)!) * 60) + int.parse(clock.group(2)!);
+        continue;
+      }
       final hrMatch = RegExp(r'(\d+)\s*(h|hr|hrs|hour|hours)').firstMatch(raw);
       final minMatch = RegExp(r'(\d+)\s*(m|min|mins|minute|minutes)').firstMatch(raw);
       if (hrMatch != null || minMatch != null) {

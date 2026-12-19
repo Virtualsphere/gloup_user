@@ -74,6 +74,7 @@ class SalonDetailsPageWrapper extends StatelessWidget {
 class _SalonDetailsPageState extends State<SalonDetailsPage>
     with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<String> _servicesGender = ValueNotifier<String>('all');
   final GlobalKey _tabsAnchorKey = GlobalKey();
   final ValueNotifier<bool> _tabsPinnedNotifier = ValueNotifier<bool>(false);
   late AnimationController _bottomNavController;
@@ -141,8 +142,8 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
     final flashEndTime = todayEvening.isAfter(now)
         ? todayEvening
         : now.add(const Duration(hours: 2, minutes: 30));
-    final flashService =
-        discounted.isNotEmpty ? discounted.first : (salon.services.isNotEmpty ? salon.services.first : null);
+    // Only a service that really has a lower price can be a flash deal.
+    final flashService = discounted.isNotEmpty ? discounted.first : null;
 
     return ColoredBox(
       color: isDarkMode
@@ -276,8 +277,6 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
               salonDetail: salon,
               flashService: flashService,
               flashEndTime: flashEndTime,
-              bookedSlots: 7,
-              totalSlots: 10,
               isAdded: selectedServices.containsKey(flashService.id),
               onBookFlash: _toggleService,
             ),
@@ -287,8 +286,24 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
   }
 
   void _openMenuSheet(BuildContext context, SalonDetailEntity salon) {
-    final categories = SalonDetailsPageCubit.getUniqueCategories(salon.services);
-    final allCats = ['Featured', ...categories];
+    // Same services as the page: only the chosen gender, and no empty types.
+    final gender = _servicesGender.value;
+    final shown = salon.services.where((s) {
+      if (gender == 'all') return true;
+      final g = resolveServiceGender(s, salon.gender);
+      return g == 'unisex' || g == gender;
+    }).toList();
+    // Keep the page's own category order so the tapped row maps to its index.
+    final allCats = [
+      'Featured',
+      ...SalonDetailsPageCubit.getUniqueCategories(salon.services),
+    ];
+    final rows = <int>[
+      for (var i = 0; i < allCats.length; i++)
+        if (allCats[i] == 'Featured' ||
+            shown.any((s) => s.category == allCats[i]))
+          i,
+    ];
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -314,18 +329,19 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
-                itemCount: allCats.length,
+                itemCount: rows.length,
                 separatorBuilder: (_, __) =>
                     const Divider(height: 1, color: HomeDesignTokens.border),
-                itemBuilder: (_, idx) {
+                itemBuilder: (_, row) {
+                  final idx = rows[row];
                   final cat = allCats[idx];
                   final count = cat == 'Featured'
-                      ? salon.services.length
-                      : salon.services.where((s) => s.category == cat).length;
+                      ? shown.length
+                      : shown.where((s) => s.category == cat).length;
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      cat,
+                      cat == 'Featured' ? 'All services' : cat,
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -403,6 +419,7 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _tabsPinnedNotifier.dispose();
+    _servicesGender.dispose();
     _bottomNavController.dispose();
     super.dispose();
   }
@@ -502,9 +519,11 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
           (_scrollController.position.maxScrollExtent -
                   _scrollController.offset) <=
               8;
+      // A section counts as "on screen" once its heading reaches the top
+      // third, so a short section above it (Photos) does not keep the tab.
       final thresholdY = atBottom
           ? screenHeight * 0.65
-          : actionBarH + 44.0 + 24.0;
+          : actionBarH + 44.0 + screenHeight * 0.3;
       var matchedIndex = 0;
       var bestDy = double.negativeInfinity;
       for (var i = 0; i < pageCubit.tabs.length; i++) {
@@ -555,7 +574,7 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
       child: SafeArea(
         top: false,
         child: Material(
-          color: const Color(0xFF1F2937),
+          color: const Color(0xFF262A30),
           elevation: 6,
           shadowColor: Colors.black.withValues(alpha: 0.25),
           borderRadius: BorderRadius.circular(999),
@@ -771,9 +790,18 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                         ? () => SalonShare.shareSalon(detailState.salonDetail!)
                         : null,
                   ),
-                  _buildFloatingMenuButton(
-                    context,
-                    salon: detailState.salonDetail,
+                  // Hidden at the top of an empty cart (it sat on the flash
+                  // card's "Book at" button); once a service is added it
+                  // stays above the cart bar, as in Figma.
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _tabsPinnedNotifier,
+                    builder: (context, pinned, _) =>
+                        pinned || pageState.selectedServices.isNotEmpty
+                        ? _buildFloatingMenuButton(
+                            context,
+                            salon: detailState.salonDetail,
+                          )
+                        : const SizedBox.shrink(),
                   ),
                 ],
               ),
@@ -836,6 +864,7 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
       },
       onToggleService: _toggleService,
       nearbyUnisexSalons: _nearbyUnisexSalons,
+      genderNotifier: _servicesGender,
     );
     final teamSection = SalonTeamSection(
       isDarkMode: isDarkMode,

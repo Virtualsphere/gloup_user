@@ -88,6 +88,28 @@ void main() {
     expect(changed, isTrue);
   });
 
+  testWidgets('ReviewBookingSummaryCard shows area, distance, rating and HH:MM:SS minutes',
+      (tester) async {
+    await tester.pumpWidget(wrap(
+      ReviewBookingSummaryCard(
+        salonName: 'Glamour Studio',
+        address: '2nd Ave, Anna Nagar, Chennai',
+        rating: 4.5,
+        distanceKm: 1.2,
+        selectedDate: '2026-11-05',
+        selectedTime: '11:30 AM',
+        services: const [
+          {'name': 'Haircut', 'duration': '00:45:00', 'price': 349},
+          {'name': 'Colour', 'duration': '02:00:00', 'price': 1499},
+        ],
+        onChangePressed: () {},
+      ),
+    ));
+
+    expect(find.text('2nd Ave · 1.2 km · 4.5 ★'), findsOneWidget);
+    expect(find.text('165 min · Stylist: any available'), findsOneWidget);
+  });
+
   testWidgets('SelectedServicesCard shows SERVICES count, prices and + Add more',
       (tester) async {
     var addMoreTapped = false;
@@ -120,6 +142,26 @@ void main() {
 
     await tester.tap(find.text('+ Add more'));
     expect(addMoreTapped, isTrue);
+  });
+
+  testWidgets('BillingSummaryCard treats the wallet as payment, not a saving',
+      (tester) async {
+    await tester.pumpWidget(wrap(
+      const BillingSummaryCard(
+        serviceAmount: 600,
+        serviceDiscount: 50,
+        couponDiscount: 100,
+        gstPercentage: 5.0,
+        platformFee: 3.0,
+        gloupCash: 500,
+      ),
+    ));
+
+    // Base 450 + GST 23 (22.5 rounds up) + fee 3 = 476 → wallet covers it all.
+    expect(find.text('GST (5%)'), findsOneWidget);
+    expect(find.text('Paid via GloUp Wallet'), findsOneWidget);
+    expect(find.text('₹0'), findsOneWidget);
+    expect(find.text("You're saving ₹150 on this booking"), findsOneWidget);
   });
 
   testWidgets('BillingSummaryCard shows BILL DETAILS and exact To pay + savings pill',

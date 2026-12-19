@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/cancellation_policy.dart';
 import 'package:tressy/core/di/injection_container.dart';
@@ -64,11 +65,11 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
     final bgColor = isDarkMode ? AppColors.backgroundDark : Colors.white;
     final cardBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
     final stripBg =
-        isDarkMode ? AppColors.surfaceDark : const Color(0xFFF4F5F7);
+        isDarkMode ? AppColors.surfaceDark : const Color(0xFFF3F4F6);
     final borderColor =
         isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB);
     final titleColor =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF262A30);
     final mutedColor =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
@@ -94,6 +95,7 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
           icon: Icon(Icons.chevron_left_rounded, size: 28, color: titleColor),
         ),
         titleSpacing: 0,
+        centerTitle: false,
         title: Text(
           'Cancel booking',
           style: TextStyle(
@@ -219,7 +221,8 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
                                 fontWeight: selected
                                     ? FontWeight.w600
                                     : FontWeight.w400,
-                                color: titleColor,
+                                // Figma: grey reasons, dark once chosen.
+                                color: selected ? titleColor : mutedColor,
                               ),
                             ),
                           ),
@@ -348,7 +351,7 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
             children: [
               Expanded(
                 child: SizedBox(
-                  height: 48,
+                  height: AppSizes.buttonHeightMain,
                   child: OutlinedButton(
                     onPressed:
                         _submitting ? null : () => Navigator.of(context).pop(),
@@ -370,7 +373,7 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
               const SizedBox(width: 12),
               Expanded(
                 child: SizedBox(
-                  height: 48,
+                  height: AppSizes.buttonHeightMain,
                   child: ElevatedButton(
                     onPressed: _submitting ? null : _submitCancellation,
                     style: ElevatedButton.styleFrom(
@@ -423,7 +426,7 @@ class _RadioCircle extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: selected ? const Color(0xFF1B1E23) : borderColor,
+          color: selected ? const Color(0xFF262A30) : borderColor,
           width: selected ? 2 : 1.5,
         ),
       ),
@@ -433,7 +436,7 @@ class _RadioCircle extends StatelessWidget {
               width: 10,
               height: 10,
               decoration: const BoxDecoration(
-                color: Color(0xFF1B1E23),
+                color: Color(0xFF262A30),
                 shape: BoxShape.circle,
               ),
             )
@@ -478,7 +481,7 @@ class _RefundMethodOption extends StatelessWidget {
               : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? const Color(0xFF1B1E23) : borderColor,
+            color: selected ? const Color(0xFF262A30) : borderColor,
             width: selected ? 1.3 : 1,
           ),
         ),

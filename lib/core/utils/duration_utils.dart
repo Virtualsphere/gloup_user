@@ -55,24 +55,13 @@ class DurationUtils {
     return mins > 0 ? mins : fallback;
   }
 
-  /// Formats [totalMinutes] as `"30 mins"`, `"1 hr"`, or `"1 hr 30 mins"`.
-  static String formatMinutes(int totalMinutes) {
-    if (totalMinutes <= 0) return '0 mins';
-    final h = totalMinutes ~/ 60;
-    final m = totalMinutes % 60;
-    if (h > 0 && m == 0) {
-      return h == 1 ? '1 hr' : '$h hrs';
-    }
-    if (h > 0) {
-      final hPart = h == 1 ? '1 hr' : '$h hrs';
-      final mPart = m == 1 ? '1 min' : '$m mins';
-      return '$hPart $mPart';
-    }
-    return m == 1 ? '1 min' : '$m mins';
-  }
+  /// Formats [totalMinutes] as `"45 min"` / `"120 min"`: Figma always shows
+  /// minutes, so the salon page and search read the same.
+  static String formatMinutes(int totalMinutes) =>
+      '${totalMinutes <= 0 ? 0 : totalMinutes} min';
 
-  /// Parses [raw] and formats it cleanly (e.g. `"30:00 min"` -> `"30 mins"`,
-  /// `"1:00:00 hrs"` -> `"1 hr"`). Returns [raw] when nothing numeric is found.
+  /// Parses [raw] and formats it cleanly (e.g. `"30:00 min"` -> `"30 min"`,
+  /// `"1:00:00 hrs"` -> `"60 min"`). Returns [raw] when nothing numeric is found.
   static String formatRaw(String raw) {
     if (raw.trim().isEmpty) return raw;
     if (!RegExp(r'\d').hasMatch(raw)) return raw;

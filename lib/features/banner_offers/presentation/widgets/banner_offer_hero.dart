@@ -87,20 +87,22 @@ class _BannerOfferHeroState extends State<BannerOfferHero> {
           child: Stack(
             children: [
               Positioned(
-                top: 18.h,
-                right: -30.w,
+                top: -10.h,
+                right: -60.w,
                 child: Container(
-                  width: 260.w,
-                  height: 260.w,
+                  // Figma: a soft blue-white glow behind the photos, much
+                  // stronger than the faint one this used to be.
+                  width: 340.w,
+                  height: 340.w,
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        Color(0x5260A5FA),
-                        Color(0x2893C5FD),
+                        Color(0xA67DB8FF),
+                        Color(0x5593C5FD),
                         Color(0x00172436),
                       ],
-                      stops: [0.0, 0.45, 1.0],
+                      stops: [0.0, 0.5, 1.0],
                     ),
                   ),
                 ),
@@ -168,7 +170,7 @@ class _BannerOfferHeroState extends State<BannerOfferHero> {
                               ],
                             ),
                           ),
-                          SizedBox(width: 10.w),
+                          SizedBox(width: 14.w),
                           _PhotoCollage(images: c.collageImages),
                         ],
                       ),
@@ -183,7 +185,7 @@ class _BannerOfferHeroState extends State<BannerOfferHero> {
                               color: const Color(0xFF94A3B8),
                             ),
                           ),
-                          SizedBox(width: 10.w),
+                          SizedBox(width: 14.w),
                           _CountdownBox(
                             value: days.toString().padLeft(2, '0'),
                             unit: 'DAYS',
@@ -386,8 +388,8 @@ class _PhotoCollage extends StatelessWidget {
     final String img3 = images.length > 2 ? images[2] : img1;
 
     return SizedBox(
-      width: 168.w,
-      height: 186.h,
+      width: 196.w,
+      height: 230.h,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,
@@ -397,7 +399,7 @@ class _PhotoCollage extends StatelessWidget {
             left: 0,
             child: Transform.rotate(
               angle: -0.12,
-              child: _CollageFrame(url: img1, size: 86.w),
+              child: _CollageFrame(url: img1, size: 112.w),
             ),
           ),
           Positioned(
@@ -405,12 +407,12 @@ class _PhotoCollage extends StatelessWidget {
             right: 0,
             child: Transform.rotate(
               angle: 0.11,
-              child: _CollageFrame(url: img2, size: 86.w),
+              child: _CollageFrame(url: img2, size: 112.w),
             ),
           ),
           Positioned(
             bottom: 0,
-            child: _CollageFrame(url: img3, size: 100.w),
+            child: _CollageFrame(url: img3, size: 128.w),
           ),
         ],
       ),
@@ -509,7 +511,7 @@ class _CountdownColon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 6.w),
+      padding: EdgeInsets.symmetric(horizontal: 10.w),
       child: Text(
         ':',
         style: GoogleFonts.inter(

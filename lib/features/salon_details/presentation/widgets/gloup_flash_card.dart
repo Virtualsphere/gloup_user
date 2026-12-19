@@ -1,20 +1,24 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/shared/extensions/string_extensions.dart';
-import 'package:tressy/shared/widgets/salon_network_image.dart';
+import 'package:tressy/core/utils/category_image_resolver.dart';
+import 'package:tressy/shared/widgets/category_image.dart';
 
 /// 116-2 / 117-2 GloUp Flash deal card for Salon Details.
 class GloUpFlashCard extends StatefulWidget {
   final SalonDetailEntity salonDetail;
   final ServiceEntity flashService;
   final DateTime flashEndTime;
-  final int bookedSlots;
-  final int totalSlots;
+  /// Real flash-slot counts. The backend has no flash inventory yet, so these
+  /// stay null and the progress row is not shown (it used to be a fake 7/10).
+  final int? bookedSlots;
+  final int? totalSlots;
   final bool isAdded;
   final ValueChanged<ServiceEntity> onBookFlash;
 
@@ -23,8 +27,8 @@ class GloUpFlashCard extends StatefulWidget {
     required this.salonDetail,
     required this.flashService,
     required this.flashEndTime,
-    this.bookedSlots = 7,
-    this.totalSlots = 10,
+    this.bookedSlots,
+    this.totalSlots,
     required this.isAdded,
     required this.onBookFlash,
   });
@@ -85,8 +89,10 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
     final image = widget.salonDetail.images.isNotEmpty
         ? widget.salonDetail.images.first
         : '';
-    final progress =
-        (widget.bookedSlots / widget.totalSlots).clamp(0.0, 1.0);
+    final booked = widget.bookedSlots;
+    final total = widget.totalSlots;
+    final hasSlotCount = booked != null && total != null && total > 0;
+    final progress = hasSlotCount ? (booked / total).clamp(0.0, 1.0) : 0.0;
 
     final h = _remaining.inHours.toString().padLeft(2, '0');
     final m = (_remaining.inMinutes % 60).toString().padLeft(2, '0');
@@ -172,12 +178,21 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
               if (image.isNotEmpty) ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14.r),
-                  child: SalonNetworkImage(
-                    imageUrl: image,
+                  // Same picture as this service in the list below.
+                  child: CategoryImage(
+                    categoryName: CategoryImageResolver.localAssetForCategory(
+                                service.name) !=
+                            null
+                        ? service.name
+                        : (service.category.isNotEmpty
+                            ? service.category
+                            : service.name),
+                    imageUrl: (service.categoryImage ?? '').isNotEmpty
+                        ? service.categoryImage!
+                        : image,
                     width: 76.w,
                     height: 76.w,
-                    showErrorLabel: false,
-                    logTag: 'FlashService',
+                    fit: BoxFit.cover,
                   ),
                 ),
                 SizedBox(width: 12.w),
@@ -199,7 +214,14 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                     ),
                     SizedBox(height: 3.h),
                     Text(
-                      service.duration.formattedDuration,
+                      // Figma: "45 min · Aroma oil" — time, then what it is.
+                      [
+                        service.duration.formattedDuration,
+                        if (service.category.trim().isNotEmpty)
+                          service.category.trim(),
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: 12.sp,
                         height: 16 / 12,
@@ -210,7 +232,7 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                     Row(
                       children: [
                         Text(
-                          '₹${service.price.toInt()}',
+                          BookingFormatters.rupees(service.price),
                           style: GoogleFonts.inter(
                             fontSize: 15.sp,
                             height: 21 / 15,
@@ -221,7 +243,7 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                         if (hasOriginal) ...[
                           SizedBox(width: 6.w),
                           Text(
-                            '₹${service.originalPrice!.toInt()}',
+                            BookingFormatters.rupees(service.originalPrice!),
                             style: GoogleFonts.inter(
                               fontSize: 12.sp,
                               height: 16 / 12,
@@ -256,26 +278,28 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(2.r),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 4.h,
-                        backgroundColor: Colors.white.withValues(alpha: 0.14),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          HomeDesignTokens.accentBlueBorder,
+                    if (hasSlotCount) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2.r),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 4.h,
+                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            HomeDesignTokens.accentBlueBorder,
+                          ),
                         ),
                       ),
-                    ),
-                    SizedBox(height: 6.h),
-                    Text(
-                      '${widget.bookedSlots} of ${widget.totalSlots} flash slots booked',
-                      style: GoogleFonts.inter(
-                        fontSize: 11.sp,
-                        height: 14 / 11,
-                        color: HomeDesignTokens.textHint,
+                      SizedBox(height: 6.h),
+                      Text(
+                        '$booked of $total flash slots booked',
+                        style: GoogleFonts.inter(
+                          fontSize: 11.sp,
+                          height: 14 / 11,
+                          color: HomeDesignTokens.textHint,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -300,7 +324,7 @@ class _GloUpFlashCardState extends State<GloUpFlashCard> {
                   child: Text(
                     widget.isAdded
                         ? 'Added ✓'
-                        : 'Book at ₹${service.price.toInt()}',
+                        : 'Book at ${BookingFormatters.rupees(service.price)}',
                     style: GoogleFonts.inter(
                       fontSize: 14.sp,
                       fontWeight: FontWeight.w800,
@@ -501,7 +525,7 @@ class FlashPriceUpdatedToast extends StatelessWidget {
                 ),
                 SizedBox(height: 2.h),
                 Text(
-                  '$serviceName is now ₹${updatedPrice.toInt()}. Your total has been updated.',
+                  '$serviceName is now ${BookingFormatters.rupees(updatedPrice)}. Your total has been updated.',
                   style: GoogleFonts.inter(
                     fontSize: 11.sp,
                     color: Colors.white70,

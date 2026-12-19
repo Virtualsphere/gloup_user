@@ -447,7 +447,7 @@ class _GenderCard extends StatelessWidget {
     // When unselected: subtle soft cool gray #F4F5F7.
     final Color topBgColor = isSelected
         ? const Color(0xFFE6EDF3)
-        : const Color(0xFFF4F5F7);
+        : const Color(0xFFF3F4F6);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,

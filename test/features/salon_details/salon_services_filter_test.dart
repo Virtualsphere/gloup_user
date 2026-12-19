@@ -125,7 +125,7 @@ void main() {
 
   group('SalonServicesSection inline filter bar', () {
     testWidgets(
-        'renders Highly booked, Top offers, Under ₹49, Under ₹99 and filters services',
+        'renders With offers, Under 30 min, Under ₹500 and filters services',
         (tester) async {
       setWidgetTestScreenSize(tester, size: const Size(420, 900));
       final salon = _buildSalonDetail();
@@ -148,10 +148,11 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Highly booked'), findsOneWidget);
-      expect(find.text('Top offers'), findsOneWidget);
-      expect(find.text('Under ₹49'), findsOneWidget);
-      expect(find.text('Under ₹99'), findsOneWidget);
+      // Figma 10 quick picks.
+      expect(find.text('With offers'), findsOneWidget);
+      expect(find.text('Under 30 min'), findsOneWidget);
+      expect(find.text('Under ₹500'), findsOneWidget);
+      expect(find.text('Highly booked'), findsNothing);
 
       // Male selector is active by default (#3): male + unisex services are shown.
       expect(find.text('Quick Beard Trim'), findsOneWidget);
@@ -163,44 +164,29 @@ void main() {
       await tester.pump();
       expect(find.text('Quick Beard Trim'), findsOneWidget);
 
-      // Tap Under ₹49 -> only Quick Beard Trim (₹49) remains.
-      await tester.ensureVisible(find.text('Under ₹49'));
-      await tester.tap(find.text('Under ₹49'));
+      // Under 30 min -> only the 15 min beard trim.
+      await tester.ensureVisible(find.text('Under 30 min'));
+      await tester.tap(find.text('Under 30 min'));
       await tester.pump();
-
       expect(find.text('Quick Beard Trim'), findsOneWidget);
-      expect(find.text('Global Hair Colour'), findsNothing);
-
-      // Clear Under ₹49, tap Female · 3 and check Under ₹99 -> Express Eyebrow Shaping (₹89).
-      await tester.tap(find.text('Under ₹49'));
-      await tester.pump();
-      await tester.tap(find.text('Female · 3'));
-      await tester.pump();
-      await tester.ensureVisible(find.text('Under ₹99'));
-      await tester.tap(find.text('Under ₹99'));
-      await tester.pump();
-
-      expect(find.text('Express Eyebrow Shaping'), findsOneWidget);
       expect(find.text('Head & Shoulder Massage'), findsNothing);
-
-      // Switch back to Male, clear Under ₹99 and tap Highly booked -> Quick Beard Trim + Head & Shoulder Massage.
-      await tester.tap(find.text('Under ₹99'));
-      await tester.tap(find.text('Male · 3'));
-      await tester.ensureVisible(find.text('Highly booked'));
-      await tester.tap(find.text('Highly booked'));
-      await tester.pump();
-
-      expect(find.text('Quick Beard Trim'), findsOneWidget);
-      expect(find.text('Head & Shoulder Massage'), findsOneWidget);
-      expect(find.text('Express Eyebrow Shaping'), findsNothing);
       expect(find.text('Global Hair Colour'), findsNothing);
-
-      // Combine with Top offers -> non-discounted excluded.
-      await tester.tap(find.text('Highly booked'));
-      await tester.ensureVisible(find.text('Top offers'));
-      await tester.tap(find.text('Top offers'));
+      await tester.tap(find.text('Under 30 min'));
       await tester.pump();
 
+      // Under ₹500 -> drops the ₹1,499 colour.
+      await tester.ensureVisible(find.text('Under ₹500'));
+      await tester.tap(find.text('Under ₹500'));
+      await tester.pump();
+      expect(find.text('Head & Shoulder Massage'), findsOneWidget);
+      expect(find.text('Global Hair Colour'), findsNothing);
+      await tester.tap(find.text('Under ₹500'));
+      await tester.pump();
+
+      // With offers -> non-discounted excluded.
+      await tester.ensureVisible(find.text('With offers'));
+      await tester.tap(find.text('With offers'));
+      await tester.pump();
       expect(find.text('Global Hair Colour'), findsNothing);
       expect(find.text('Head & Shoulder Massage'), findsOneWidget);
     });
@@ -233,8 +219,8 @@ void main() {
 
       expect(find.text('Sort & filter'), findsOneWidget);
       // Quick picks in sheet
-      expect(find.text('Highly booked'), findsNWidgets(2));
-      expect(find.text('Top offers'), findsNWidgets(2));
+      expect(find.text('Highly booked'), findsOneWidget);
+      expect(find.text('Top offers'), findsOneWidget);
 
       // Switch to Price pane and confirm Under ₹49 / Under ₹99 options.
       await tester.tap(find.text('Price'));

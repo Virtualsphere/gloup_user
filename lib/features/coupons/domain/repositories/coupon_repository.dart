@@ -6,5 +6,6 @@ abstract class CouponRepository {
   Future<Either<Failure, List<CouponEntity>>> getActiveCoupons({
     int? storeId,
     String? city,
+    List<int>? serviceIds,
   });
 }

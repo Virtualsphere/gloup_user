@@ -17,6 +17,7 @@ class CouponRepositoryImpl implements CouponRepository {
   Future<Either<Failure, List<CouponEntity>>> getActiveCoupons({
     int? storeId,
     String? city,
+    List<int>? serviceIds,
   }) async {
     final disconnected =
         await leftIfDisconnected<List<CouponEntity>>(networkInfo);
@@ -26,6 +27,7 @@ class CouponRepositoryImpl implements CouponRepository {
       final coupons = await dataSource.getActiveCoupons(
         storeId: storeId,
         city: city,
+        serviceIds: serviceIds,
       );
       return Right(coupons);
     } on NetworkException catch (e) {

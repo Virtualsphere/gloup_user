@@ -35,6 +35,30 @@ class WalletTransactionItem {
 
   bool get isCredit => type.toLowerCase() == 'credit';
 
+  static final _ref = RegExp(r'GLU-\d+$');
+
+  /// "Paid · Kutz & Kurls", without the booking number.
+  String get title {
+    final old = RegExp(r'^Paid via GloUp Wallet for booking GLU-\d+$');
+    if (old.hasMatch(description)) return 'Paid · GloUp Wallet';
+    if (RegExp(r'^Refund for booking #\d+$').hasMatch(description)) {
+      return 'Refund';
+    }
+    final parts = description.split(' · ');
+    if (parts.length > 1 && _ref.hasMatch(parts.last)) {
+      return parts.sublist(0, parts.length - 1).join(' · ');
+    }
+    return description;
+  }
+
+  /// "GLU-5622" for a booking line, shown on the second line.
+  String? get bookingRef {
+    final match = RegExp(r'GLU-\d+|#(\d+)$').firstMatch(description);
+    if (match == null) return null;
+    final id = match.group(1);
+    return id != null ? 'GLU-$id' : match.group(0);
+  }
+
   factory WalletTransactionItem.fromJson(Map<String, dynamic> json) {
     final rawDate = (json['raw_date'] ?? json['date'])?.toString() ?? '';
     return WalletTransactionItem(
@@ -972,7 +996,7 @@ class _WalletState extends State<Wallet> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      tx.description,
+                                      tx.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -984,7 +1008,11 @@ class _WalletState extends State<Wallet> {
                                     if (tx.formattedDate.isNotEmpty) ...[
                                       const SizedBox(height: 2),
                                       Text(
-                                        tx.formattedDate,
+                                        [
+                                          if (tx.bookingRef != null)
+                                            tx.bookingRef!,
+                                          tx.formattedDate,
+                                        ].join(' · '),
                                         style: TextStyle(
                                           fontSize: 11.5,
                                           color: textMuted,

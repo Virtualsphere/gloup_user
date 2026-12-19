@@ -38,7 +38,8 @@ class FiltersSheet extends StatefulWidget {
   });
 
   static const sortOptions = <SalonSort, String>{
-    SalonSort.relevance: 'Relevance',
+    // Relevance is already ordered nearest-first, so the page says "Nearest";
+    // it is shown as this option instead of a separate "Relevance" one.
     SalonSort.distance: 'Distance: nearest first',
     SalonSort.rating: 'Rating: high to low',
     SalonSort.priceLowToHigh: 'Price: low to high',
@@ -108,6 +109,7 @@ class FiltersSheet extends StatefulWidget {
   }) {
     return showModalBottomSheet<FilterState>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: HomeDesignTokens.surface,
       shape: RoundedRectangleBorder(
@@ -346,7 +348,10 @@ class _FiltersSheetState extends State<FiltersSheet> {
             _Option(
               key: Key('sort_${e.key.name}'),
               label: e.value,
-              selected: _draft.sort == e.key,
+              selected: (_draft.sort == SalonSort.relevance
+                      ? SalonSort.distance
+                      : _draft.sort) ==
+                  e.key,
               radioBorderColor: _unselectedRadioBorder,
               onTap: () => _update(_draft.copyWith(sort: e.key)),
             ),

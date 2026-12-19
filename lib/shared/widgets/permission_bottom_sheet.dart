@@ -54,6 +54,7 @@ class PermissionBottomSheet extends StatelessWidget {
   }) {
     return showModalBottomSheet<T>(
       context: context,
+      useRootNavigator: true,
       isDismissible: false,
       enableDrag: false,
       isScrollControlled: true,
@@ -162,7 +163,7 @@ class PermissionPrimaryButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.height = 48,
+    this.height = 52,
   });
 
   @override
@@ -207,7 +208,7 @@ class PermissionSecondaryButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.height = 48,
+    this.height = 52,
   });
 
   @override

@@ -12,7 +12,6 @@ class HomeSortSheet extends StatelessWidget {
 
   /// Options the list endpoint can honour today (no earliest-slot data yet).
   static const options = <SalonSort, String>{
-    SalonSort.relevance: 'Relevance',
     SalonSort.distance: 'Nearest first',
     SalonSort.rating: 'Highest rated',
     SalonSort.priceLowToHigh: 'Price: low to high',
@@ -22,6 +21,7 @@ class HomeSortSheet extends StatelessWidget {
   static Future<SalonSort?> show(BuildContext context, SalonSort selected) {
     return showModalBottomSheet<SalonSort>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: HomeDesignTokens.surface,
       shape: RoundedRectangleBorder(
@@ -32,6 +32,10 @@ class HomeSortSheet extends StatelessWidget {
       builder: (_) => HomeSortSheet(selected: selected),
     );
   }
+
+  /// Relevance is ordered nearest-first, so it shows as "Nearest first".
+  SalonSort get _shown =>
+      selected == SalonSort.relevance ? SalonSort.distance : selected;
 
   @override
   Widget build(BuildContext context) {
@@ -59,13 +63,13 @@ class HomeSortSheet extends StatelessWidget {
                   entry.value,
                   style: GoogleFonts.inter(
                     fontSize: 15.sp,
-                    fontWeight: entry.key == selected
+                    fontWeight: entry.key == _shown
                         ? FontWeight.w700
                         : FontWeight.w500,
                     color: HomeDesignTokens.textPrimary,
                   ),
                 ),
-                trailing: entry.key == selected
+                trailing: entry.key == _shown
                     ? const Icon(Icons.check_rounded,
                         color: HomeDesignTokens.accentBlue)
                     : null,

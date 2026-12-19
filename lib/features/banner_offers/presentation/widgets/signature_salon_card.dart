@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -326,7 +327,7 @@ class _DealMiniBox extends StatelessWidget {
           Row(
             children: [
               Text(
-                '₹${deal.discountedPrice}',
+                BookingFormatters.rupees(deal.discountedPrice),
                 style: GoogleFonts.inter(
                   fontSize: 13.sp,
                   fontWeight: FontWeight.w700,
@@ -337,7 +338,7 @@ class _DealMiniBox extends StatelessWidget {
                 SizedBox(width: 5.w),
                 Flexible(
                   child: Text(
-                    '₹${deal.originalPrice}',
+                    BookingFormatters.rupees(deal.originalPrice!),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(

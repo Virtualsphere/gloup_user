@@ -70,6 +70,10 @@ class LocalStorageService {
   // Authentication
   static bool get isLoggedIn => _prefs.getBool(_keyIsLoggedIn) ?? false;
 
+  /// Set when the user skips login; launches then go straight to Home.
+  static const String guestModeKey = 'guest_mode_chosen';
+  static bool get choseGuestMode => _prefs.getBool(guestModeKey) ?? false;
+
   static Future<void> setLoggedIn(bool value) async {
     await _prefs.setBool(_keyIsLoggedIn, value);
     _notifyAuthChanged();
@@ -110,6 +114,7 @@ class LocalStorageService {
     _accessTokenCacheReady = true;
     await _prefs.remove(_legacyAccessTokenKey);
     await _prefs.remove(_keyIsLoggedIn);
+    await _prefs.remove(guestModeKey);
     await _prefs.remove(Keys.userName);
     await _prefs.remove('selected_gender');
     await _prefs.remove(_keyDismissedPendingReviews);

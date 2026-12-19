@@ -1,7 +1,10 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
+import 'package:tressy/shared/widgets/voice_search_sheet.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
@@ -123,7 +126,7 @@ class _SearchServiceItem {
     SalonEntity salon,
     Map<String, dynamic> map,
   ) {
-    final name = map['name']?.toString() ?? '';
+    final name = (map['name']?.toString() ?? '').trim();
     final parsedId = JsonParse.toInt(map['id']);
     final serviceId =
         parsedId > 0 ? parsedId : syntheticIdForSalonService(salon.id, name);
@@ -176,8 +179,10 @@ class _SearchServiceItem {
     final distM = JsonParse.toDouble(json['distance_m']);
     return _SearchServiceItem(
       serviceId: JsonParse.toInt(json['service_id']),
-      serviceName: json['service_name']?.toString() ?? '',
-      amount: JsonParse.toDouble(json['amount']),
+      serviceName: (json['service_name']?.toString() ?? '').trim(),
+      // Struck price as on the salon page: the "fake" MRP when it is higher.
+      amount: math.max(JsonParse.toDouble(json['amount']),
+          JsonParse.toDouble(json['fake_price'])),
       discountedAmount: JsonParse.toDouble(json['discounted_amount']),
       duration: json['duration'] is num
           ? (json['duration'] as num).toInt()
@@ -196,19 +201,24 @@ class _SearchServiceItem {
 }
 
 class SalonSearchPage extends StatelessWidget {
-  const SalonSearchPage({super.key});
+  /// Text to search for as soon as the page opens (from voice search on Home).
+  final String? initialQuery;
+
+  const SalonSearchPage({super.key, this.initialQuery});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<SearchBloc>(
       create: (_) => sl<SearchBloc>(),
-      child: const _SalonSearchView(),
+      child: _SalonSearchView(initialQuery: initialQuery),
     );
   }
 }
 
 class _SalonSearchView extends StatefulWidget {
-  const _SalonSearchView();
+  final String? initialQuery;
+
+  const _SalonSearchView({this.initialQuery});
 
   @override
   State<_SalonSearchView> createState() => _SalonSearchViewState();
@@ -223,6 +233,35 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
     'Facial',
     'Massage',
   ];
+
+  /// Figma 07d: suggestions near what was searched ("hydra" -> Hydrafacial,
+  /// Facial, Skin clean-up), not the same four every time.
+  static List<String> relatedSuggestions(String query) {
+    final q = query.toLowerCase();
+    bool has(List<String> words) => words.any(q.contains);
+    if (has(['hydra', 'facial', 'skin', 'clean', 'glow', 'tan', 'bleach'])) {
+      return ['Hydrafacial', 'Facial', 'Skin clean-up', 'De-tan'];
+    }
+    if (has(['beard', 'shave', 'trim', 'moustache'])) {
+      return ['Beard trim', 'Shave', 'Haircut', 'Beard styling'];
+    }
+    if (has(['nail', 'mani', 'pedi'])) {
+      return ['Manicure', 'Pedicure', 'Nail art', 'Gel nails'];
+    }
+    if (has(['massage', 'spa', 'relax'])) {
+      return ['Head massage', 'Body massage', 'Hair spa', 'Foot massage'];
+    }
+    if (has(['makeup', 'make up', 'bridal', 'party'])) {
+      return ['Bridal makeup', 'Party makeup', 'Engagement makeup', 'Facial'];
+    }
+    if (has(['wax', 'thread', 'brow', 'lip'])) {
+      return ['Eyebrow threading', 'Waxing', 'Upper lip', 'Facial'];
+    }
+    if (has(['hair', 'cut', 'colou', 'color', 'keratin', 'smooth', 'blow'])) {
+      return ['Haircut', 'Hair spa', 'Hair colour', 'Keratin'];
+    }
+    return _fallbackSuggestions;
+  }
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
@@ -256,8 +295,23 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
     _loadNearbySalons();
     // Typing should work immediately, without tapping the field first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNode.requestFocus();
+      if (!mounted) return;
+      final initial = widget.initialQuery?.trim() ?? '';
+      if (initial.isNotEmpty) {
+        // Opened from voice search on Home: search what was said.
+        _searchController.text = initial;
+        _runSearch(initial);
+      } else {
+        _focusNode.requestFocus();
+      }
     });
+  }
+
+  Future<void> _searchByVoice() async {
+    final spoken = await showVoiceSearch(context);
+    if (!mounted || spoken == null || spoken.trim().isEmpty) return;
+    _searchController.text = spoken.trim();
+    _runSearch(spoken.trim());
   }
 
   @override
@@ -591,12 +645,17 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
                       return _buildNoResults();
                     }
                     if (state is SearchLoaded) {
-                      return _buildResults(state.salons, isLoadingMore: false);
+                      return _buildResults(
+                        state.salons,
+                        isLoadingMore: false,
+                        hasMore: state.hasMore,
+                      );
                     }
                     if (state is SearchLoadingMore) {
                       return _buildResults(
                         state.currentSalons,
                         isLoadingMore: true,
+                        hasMore: true,
                       );
                     }
                     if (_serviceResults.isNotEmpty) {
@@ -688,7 +747,16 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
                             _onQueryChanged('');
                           },
                         )
-                      : null,
+                      : IconButton(
+                          key: const Key('search_mic'),
+                          tooltip: 'Search by voice',
+                          icon: Icon(
+                            Icons.mic_none_rounded,
+                            size: 20.w,
+                            color: HomeDesignTokens.textSecondary,
+                          ),
+                          onPressed: _searchByVoice,
+                        ),
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -853,7 +921,7 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
                       if (price > 0) ...[
                         SizedBox(height: 2.h),
                         Text(
-                          'from ₹$price',
+                          'from ${BookingFormatters.rupees(price)}',
                           style: GoogleFonts.inter(
                             fontSize: 12.sp,
                             color: HomeDesignTokens.textSecondary,
@@ -1016,7 +1084,7 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
                             '${s.salonCount} ${s.salonCount == 1 ? 'salon' : 'salons'}'
                           else
                             s.storeName,
-                          'from ₹${s.effectivePrice.toInt()}',
+                          'from ${BookingFormatters.rupees(s.effectivePrice)}',
                         ].join(' · '),
                         onTap: () => _pickServiceTerm(s.serviceName),
                         onPopulate: () => _fillInputOnly(s.serviceName),
@@ -1134,7 +1202,14 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
   }
 
   /// 07c / 08 Search — results with Services/Salons tabs + promoted + cards
-  Widget _buildResults(List<SalonEntity> salons, {required bool isLoadingMore}) {
+  Widget _buildResults(
+    List<SalonEntity> salons, {
+    required bool isLoadingMore,
+    bool hasMore = false,
+  }) {
+    // Only the first page is loaded while more can be scrolled in: "20+" until
+    // the end, so the tab doesn't claim 20 when the filter sheet says 182.
+    final countLabel = '${salons.length}${hasMore ? '+' : ''}';
     final promotedIndex = salons.indexWhere((s) => s.isPremium);
     final promoted = promotedIndex >= 0 ? salons[promotedIndex] : null;
     final rest = promoted != null
@@ -1160,7 +1235,7 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
                       setState(() => _resultTab = _SearchResultTab.services),
                 ),
                 _buildTabButton(
-                  label: 'Salons (${salons.length})',
+                  label: 'Salons ($countLabel)',
                   active: _resultTab == _SearchResultTab.salons,
                   onTap: () =>
                       setState(() => _resultTab = _SearchResultTab.salons),
@@ -1202,7 +1277,7 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
                   ),
                   children: [
                     Text(
-                      '${salons.length} ${salons.length == 1 ? 'salon matches' : 'salons match'} "$_query"',
+                      '$countLabel ${salons.length == 1 && !hasMore ? 'salon matches' : 'salons match'} "$_query"',
                       style: GoogleFonts.inter(
                         fontSize: 12.sp,
                         color: HomeDesignTokens.textSecondary,
@@ -1339,7 +1414,7 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
                   ),
                   SizedBox(height: 2.h),
                   Text(
-                    '₹${total.toInt()}',
+                    BookingFormatters.rupees(total),
                     style: GoogleFonts.inter(
                       fontSize: 16.sp,
                       fontWeight: FontWeight.w700,
@@ -1431,7 +1506,7 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
           Wrap(
             spacing: 8.w,
             runSpacing: 8.h,
-            children: _fallbackSuggestions
+            children: relatedSuggestions(_query)
                 .map(
                   (term) => GestureDetector(
                     onTap: () => _pickTerm(term),
@@ -1466,7 +1541,7 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
               ),
               icon: Icon(Icons.location_city_rounded, size: 18.w),
               label: Text(
-                'Explore salons in ${context.read<LocationProvider>().city}',
+                'Search in ${context.read<LocationProvider>().city}',
                 style: GoogleFonts.inter(
                   fontSize: 14.sp,
                   fontWeight: FontWeight.w600,
@@ -1534,20 +1609,19 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
           Container(
             padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF2F2),
+              color: const Color(0xFFF3F4F6),
               borderRadius: BorderRadius.circular(10.r),
-              border: Border.all(color: const Color(0xFFFECACA)),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
             ),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    message.isNotEmpty
-                        ? message
-                        : "You're offline · results may be out of date",
+                    // Figma: one calm message, not the raw "No internet connection".
+                    "You're offline · results may be out of date",
                     style: GoogleFonts.inter(
                       fontSize: 12.sp,
-                      color: const Color(0xFFB91C1C),
+                      color: const Color(0xFF4B5563),
                     ),
                   ),
                 ),
@@ -1558,7 +1632,7 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
                     style: GoogleFonts.inter(
                       fontSize: 12.sp,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFFB91C1C),
+                      color: const Color(0xFF4B5563),
                     ),
                   ),
                 ),
@@ -1570,7 +1644,7 @@ class _SalonSearchViewState extends State<_SalonSearchView> {
             child: Icon(
               Icons.wifi_off_rounded,
               size: 48.w,
-              color: const Color(0xFFDC2626),
+              color: const Color(0xFF9CA3AF),
             ),
           ),
           SizedBox(height: 16.h),
@@ -1680,7 +1754,7 @@ class _TrendingSalonRow extends StatelessWidget {
     final meta = [
       HomeSalonCard.formatGenderLabel(salon.salonType),
       if (salon.distance > 0) '${salon.distance.toStringAsFixed(1)} km',
-      if (salon.rating > 0) salon.rating.toStringAsFixed(1),
+      if (salon.rating > 0) '${salon.rating.toStringAsFixed(1)} ★',
     ].whereType<String>().join(' · ');
 
     return InkWell(
@@ -2023,7 +2097,7 @@ class _PromotedSearchCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                effective > 0 ? '₹${effective.toInt()}' : '',
+                effective > 0 ? BookingFormatters.rupees(effective) : '',
                 style: GoogleFonts.inter(
                   fontSize: 12.sp,
                   fontWeight: FontWeight.w700,
@@ -2034,7 +2108,7 @@ class _PromotedSearchCard extends StatelessWidget {
                 SizedBox(width: 4.w),
                 Flexible(
                   child: Text(
-                    '₹${mrpPrice.toInt()}',
+                    BookingFormatters.rupees(mrpPrice),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
@@ -2159,7 +2233,7 @@ class _StandardSearchCard extends StatelessWidget {
                     SizedBox(height: 4.h),
                     Text(
                       salon.servicePrice != null
-                          ? '${salon.serviceName ?? services} from ₹${salon.servicePrice!.toInt()}'
+                          ? '${salon.serviceName ?? services} from ${BookingFormatters.rupees(salon.servicePrice!)}'
                           : services,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -2422,7 +2496,7 @@ class _ServiceSearchResultCard extends StatelessWidget {
                   Row(
                     children: [
                       Text(
-                        '₹${item.effectivePrice.toInt()}',
+                        BookingFormatters.rupees(item.effectivePrice),
                         style: GoogleFonts.inter(
                           fontSize: 15.sp,
                           fontWeight: FontWeight.w700,
@@ -2432,7 +2506,7 @@ class _ServiceSearchResultCard extends StatelessWidget {
                       if (hasStrike) ...[
                         SizedBox(width: 6.w),
                         Text(
-                          '₹${item.amount.toInt()}',
+                          BookingFormatters.rupees(item.amount),
                           style: GoogleFonts.inter(
                             fontSize: 12.sp,
                             color: HomeDesignTokens.textHint,

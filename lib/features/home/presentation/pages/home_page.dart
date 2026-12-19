@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:tressy/shared/widgets/voice_search_sheet.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
@@ -76,6 +79,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// Location permission is permanently denied (Figma 39 banner).
   bool _locationBlocked = false;
+  bool _locationRequestInFlight = false;
 
   /// Re-check location when the user returns from device settings.
   bool _recheckLocationOnResume = false;
@@ -91,10 +95,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _pendingReviewChecked = false;
   PendingReview? _pendingRateVisit;
   LocationProvider? _locationProvider;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  bool _offline = false;
 
   @override
   void initState() {
     super.initState();
+    _watchConnectivity();
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
     _loadPopularServices();
@@ -230,6 +237,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (picked != null) _onFiltersChanged(_filters.copyWith(sort: picked));
   }
 
+  /// Shows "You're offline" and reloads the page when the internet is back.
+  void _watchConnectivity() {
+    void apply(List<ConnectivityResult> results) {
+      final offline = results.every((r) => r == ConnectivityResult.none);
+      if (!mounted || offline == _offline) return;
+      final wasOffline = _offline;
+      setState(() => _offline = offline);
+      if (wasOffline && !offline) unawaited(_refresh());
+    }
+
+    Connectivity().checkConnectivity().then(apply).catchError((_) {});
+    _connectivitySub = Connectivity().onConnectivityChanged.listen(apply);
+  }
+
   Future<void> _refresh() async {
     final location = context.read<LocationProvider>();
     _homeBloc.add(LoadAllHomeDataEvent(
@@ -267,10 +288,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (!mounted || sex != _servicesSex) return;
       setState(() => _popularServiceItems = items);
     } catch (e) {
+      // Keep what is already on screen (e.g. an offline pull-to-refresh).
       debugPrint('Error fetching popular services: $e');
-      if (mounted && sex == _servicesSex) {
-        setState(() => _popularServiceItems = const []);
-      }
     } finally {
       if (mounted && sex == _servicesSex) {
         setState(() => _popularServicesLoading = false);
@@ -399,11 +418,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   /// Opens the location picker and applies the picked location, if any.
-  Future<void> _openLocationPicker() async {
+  /// [askForGps] is false when the user just chose "Enter area manually": the
+  /// page opens straight to search and does not ask for location access.
+  Future<void> _openLocationPicker({bool askForGps = true}) async {
     final locationProvider = context.read<LocationProvider>();
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const LocationPage()),
+    // Root navigator: Select a location covers the bottom menu (Figma 21b).
+    final result = await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (context) =>
+            LocationPage(autoFetchCurrentLocation: askForGps),
+      ),
     );
 
     // Update location if user selected one
@@ -519,6 +543,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _getCurrentLocation({bool forceGps = false}) async {
+    // The system permission dialog pauses and resumes the app. Without this
+    // guard every resume started another request, so a blocked location asked
+    // again and again.
+    if (_locationRequestInFlight) return;
+    _locationRequestInFlight = true;
+    try {
+      await _fetchCurrentLocation(forceGps: forceGps);
+    } finally {
+      _locationRequestInFlight = false;
+    }
+  }
+
+  Future<void> _fetchCurrentLocation({bool forceGps = false}) async {
     final locationProvider = context.read<LocationProvider>();
     if (!forceGps &&
         locationProvider.isManualSelection &&
@@ -574,7 +611,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               'location_permission_dialog_shown', true);
           if (!userAllowed) {
             await _setChennaiDefault();
-            if (enterManually && mounted) await _openLocationPicker();
+            if (enterManually && mounted) {
+              await _openLocationPicker(askForGps: false);
+            }
             return;
           }
         }
@@ -684,10 +723,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    if (_recheckLocationOnResume || _locationBlocked) {
+    if (_recheckLocationOnResume) {
       _recheckLocationOnResume = false;
       _getCurrentLocation();
+    } else if (_locationBlocked) {
+      _retryIfPermissionGranted();
     }
+  }
+
+  /// Blocked location is only re-tried once the user has actually granted it
+  /// (for example from the system settings); it never asks again by itself.
+  Future<void> _retryIfPermissionGranted() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always) {
+        await _getCurrentLocation();
+      }
+    } catch (_) {}
   }
 
   Future<void> _fixBlockedLocation() async {
@@ -827,6 +880,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _locationProvider?.removeListener(_onLocationToastChanged);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _connectivitySub?.cancel();
     super.dispose();
   }
 
@@ -880,6 +934,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ? AppColors.surfaceDark
                     : HomeDesignTokens.surface,
               ),
+              if (_offline)
+                Container(
+                  key: const Key('home_offline_strip'),
+                  width: double.infinity,
+                  color: const Color(0xFFF3F4F6),
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+                  child: Text(
+                    "You're offline · Reconnecting…",
+                    style: GoogleFonts.inter(
+                      fontSize: 12.sp,
+                      color: const Color(0xFF4B5563),
+                    ),
+                  ),
+                ),
               Expanded(
                 child: MediaQuery.removePadding(
                   context: context,
@@ -932,6 +1001,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 avatar: const HomeProfileAvatar(),
                                 onSearchTap: () => GoRouter.of(context)
                                     .push(RouteNames.salonSearch),
+                                onMicTap: () async {
+                                  final spoken = await showVoiceSearch(context);
+                                  if (!context.mounted ||
+                                      spoken == null ||
+                                      spoken.trim().isEmpty) {
+                                    return;
+                                  }
+                                  GoRouter.of(context).push(
+                                    RouteNames.salonSearch,
+                                    extra: {'query': spoken.trim()},
+                                  );
+                                },
                                 gender: _gender,
                                 onGenderChanged: _onGenderChanged,
                                 banner: _locationBlocked
@@ -972,8 +1053,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           onRetry: () => context
                               .read<CategoryBloc>()
                               .add(const LoadCategoriesEvent()),
-                          onSeeAll: () =>
-                              GoRouter.of(context).push(RouteNames.explore),
+                          onSeeAll: () => GoRouter.of(context).push(
+                            RouteNames.category,
+                            extra: const {
+                              'categoryName': 'All',
+                              'categoryIndex': 0,
+                            },
+                          ),
                           onCategoryTap: (category, index) {
                             GoRouter.of(context).push(
                               RouteNames.category,
@@ -1004,6 +1090,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       child: SalonListHeader(
                         key: _salonListKey,
                         totalRecords: state.recommendedTotalRecords,
+                        // One "Sort: Nearest" button, as on Category and Search.
+                        showNearestChip: false,
                         filters: _filters,
                         onChanged: _onFiltersChanged,
                         onSortTap: _openSort,
@@ -1095,7 +1183,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     // Bottom spacing
                     SliverToBoxAdapter(
                       child: SizedBox(
-                        height: _pendingRateVisit != null ? 92.h : 24.h,
+                        height: _pendingRateVisit != null ? 84.h : 24.h,
                       ),
                     ),
                   ],

@@ -49,7 +49,7 @@ class PrimaryButton extends StatelessWidget {
         ? (disabledBackgroundColor ??
             (isDarkMode ? AppColors.borderDark : AppColors.border))
         : (backgroundColor ??
-            (isDarkMode ? AppColors.onPrimary : AppColors.primary));
+            (isDarkMode ? AppColors.onPrimary : AppColors.primaryButton));
 
     // Determine text color
     final txtColor = isButtonDisabled
@@ -61,7 +61,7 @@ class PrimaryButton extends StatelessWidget {
 
     return SizedBox(
       width: width ?? double.infinity,
-      height: height ?? 56,
+      height: height ?? AppSizes.buttonHeightMain,
       child: ElevatedButton(
         onPressed: isButtonDisabled ? null : onPressed,
         style: ElevatedButton.styleFrom(

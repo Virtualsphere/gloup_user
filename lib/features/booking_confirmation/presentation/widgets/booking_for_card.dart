@@ -137,7 +137,7 @@ class _SelectionChip extends StatelessWidget {
         ? const Color(0xFF93C5FD)
         : (isDarkMode ? AppColors.borderDark : const Color(0xFFD1D5DB));
     final fgColor = isSelected
-        ? const Color(0xFF1D63B8)
+        ? const Color(0xFF2E6FA6)
         : (isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF374151));
 
     return GestureDetector(

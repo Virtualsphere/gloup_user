@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/shared/domain/entities/salon_entity.dart';
+import 'package:tressy/features/home/presentation/widgets/home_salon_card.dart';
+import 'package:tressy/features/home/presentation/bloc/home_bloc.dart';
 import 'package:tressy/core/config/feature_flags.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -64,12 +67,25 @@ class _BookingsPageState extends State<BookingsPage>
   }
 
   Future<void> _loadPendingReviews() async {
-    final pending = await ReviewService.fetchPendingReviews();
+    // My reviews too: a visit the user already rated shows "You rated ★N"
+    // (Figma 22b) instead of a bare "Completed".
+    final results = await Future.wait([
+      ReviewService.fetchPendingReviews(),
+      ReviewService.fetchMyReviews(limit: 50),
+    ]);
     if (!mounted) return;
+    final pending = results[0] as List<PendingReview>;
+    final mine = results[1] as MyReviewsResult?;
     setState(() {
       _pendingReviewStoreIds
         ..clear()
         ..addAll(pending.map((e) => e.storeId));
+      for (final review in mine?.reviews ?? const <UserReview>[]) {
+        if (review.rating > 0) {
+          _reviewedStoreIds.add(review.storeId);
+          _localRatings.putIfAbsent(review.storeId, () => review.rating);
+        }
+      }
       _pendingReviewsLoaded = true;
     });
   }
@@ -233,12 +249,12 @@ class _BookingsPageState extends State<BookingsPage>
   Widget _buildContent(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final bgColor =
-        isDarkMode ? AppColors.backgroundDark : const Color(0xFFF4F5F7);
+        isDarkMode ? AppColors.backgroundDark : const Color(0xFFF3F4F6);
     final headerBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
     final borderColor =
         isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB);
     final titleColor =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF262A30);
     final mutedColor =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
@@ -381,11 +397,48 @@ class _BookingsPageState extends State<BookingsPage>
     Color mutedColor,
   ) {
     if (upcoming.isEmpty) {
-      return _EmptyBookingsView(
-        label: 'No upcoming bookings',
-        subtitle: 'Book a salon visit and track it live here.',
-        mutedColor: mutedColor,
-        onExplore: () => GoRouter.of(context).go(RouteNames.home),
+      // Figma 37: the empty state plus a few salons to book from.
+      final popular = context
+          .select<HomeBloc, List<SalonEntity>>((b) => b.state.recommendedSalons)
+          .take(3)
+          .toList();
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+        children: [
+          _EmptyBookingsView(
+            label: 'No upcoming bookings',
+            subtitle: 'Your next glow-up is just a few taps away.',
+            mutedColor: mutedColor,
+            actionLabel: 'Find salons',
+            onExplore: () => GoRouter.of(context).go(RouteNames.home),
+          ),
+          if (popular.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Popular near you',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: titleColor,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final salon in popular)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: HomeSalonCard(
+                  salon: salon,
+                  onTap: () => GoRouter.of(context).push(
+                    RouteNames.salonDetails,
+                    extra: {
+                      'salonId': salon.id,
+                      'salonName': salon.salonName,
+                    },
+                  ),
+                ),
+              ),
+          ],
+        ],
       );
     }
 
@@ -601,12 +654,14 @@ class _EmptyBookingsView extends StatelessWidget {
   final String subtitle;
   final Color mutedColor;
   final VoidCallback? onExplore;
+  final String actionLabel;
 
   const _EmptyBookingsView({
     required this.label,
     required this.subtitle,
     required this.mutedColor,
     this.onExplore,
+    this.actionLabel = 'Explore salons',
   });
 
   @override
@@ -638,13 +693,13 @@ class _EmptyBookingsView extends StatelessWidget {
               ElevatedButton(
                 onPressed: onExplore,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1B1E23),
+                  backgroundColor: const Color(0xFF262A30),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text('Explore salons'),
+                child: Text(actionLabel),
               ),
             ],
           ],

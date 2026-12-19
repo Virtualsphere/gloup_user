@@ -38,6 +38,7 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
   final PageController _controller =
       PageController(viewportFraction: _pageFraction);
   Timer? _timer;
+  Offset? _tapStart;
   int _index = 0;
 
   @override
@@ -119,11 +120,22 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
                 final banner = widget.banners[i];
                 return Padding(
                   padding: EdgeInsets.only(right: _gap.w),
-                  child: GestureDetector(
+                  // A Listener, not onTap: touching a page that is still
+                  // sliding makes the PageView take the gesture, so onTap was
+                  // dropped in about a quarter of the taps.
+                  child: Listener(
                     key: Key('hero_banner_$i'),
-                    onTap: widget.onBannerTap == null
-                        ? null
-                        : () => widget.onBannerTap!(banner),
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (e) => _tapStart = e.position,
+                    onPointerUp: (e) {
+                      final start = _tapStart;
+                      _tapStart = null;
+                      if (start == null || widget.onBannerTap == null) return;
+                      if ((e.position - start).distance <= 12) {
+                        widget.onBannerTap!(banner);
+                      }
+                    },
+                    onPointerCancel: (_) => _tapStart = null,
                     child: Container(
                       decoration: BoxDecoration(
                         color: isDark ? AppColors.surfaceDark : Colors.white,

@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
@@ -289,7 +290,7 @@ class _RateVisitPageState extends State<RateVisitPage> {
           children: [
             // Top bar: Rate your visit + Skip
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+              padding: EdgeInsets.fromLTRB(AppSizes.pageGutter, 12, AppSizes.pageGutter, 12),
               child: Row(
                 children: [
                   Expanded(
@@ -330,7 +331,7 @@ class _RateVisitPageState extends State<RateVisitPage> {
             // Scrollable form body
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                padding: EdgeInsets.fromLTRB(AppSizes.pageGutter, 4, AppSizes.pageGutter, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -721,7 +722,7 @@ class _RateVisitPageState extends State<RateVisitPage> {
 
             // Pinned Submit Feedback CTA
             Container(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              padding: EdgeInsets.fromLTRB(AppSizes.pageGutter, 12, AppSizes.pageGutter, 16),
               decoration: BoxDecoration(
                 color: bgColor,
                 border: Border(top: BorderSide(color: borderColor, width: 0.6)),
@@ -730,7 +731,7 @@ class _RateVisitPageState extends State<RateVisitPage> {
                 top: false,
                 child: SizedBox(
                   width: double.infinity,
-                  height: 50,
+                  height: AppSizes.buttonHeightMain,
                   child: ElevatedButton(
                     onPressed:
                         (_overallRating < 1 || _isSubmitting) ? null : _submit,

@@ -20,6 +20,7 @@ class CouponBloc extends Bloc<CouponEvent, CouponState> {
     final result = await getActiveCouponsUseCase(
       storeId: event.storeId,
       city: event.city,
+      serviceIds: event.serviceIds,
     );
 
     result.fold(

@@ -9,7 +9,7 @@ import 'package:tressy/shared/extensions/context_extensions.dart';
 import 'package:tressy/shared/widgets/review_card.dart';
 import 'package:tressy/shared/widgets/review_summary_widget.dart';
 
-class SalonReviewsSection extends StatelessWidget {
+class SalonReviewsSection extends StatefulWidget {
   final bool isDarkMode;
   final SalonDetailEntity salonDetail;
   final int activeReviewFilterIndex;
@@ -25,9 +25,78 @@ class SalonReviewsSection extends StatelessWidget {
     this.onSeeAll,
   });
 
+  /// Words that put a review under a topic (same lists the server counts with).
+  static const Map<String, List<String>> topicWords = {
+    'hygiene': ['clean', 'hygien', 'sanit'],
+    'on_time': ['punctual', 'on time', 'on-time', 'zero waiting', 'no wait', 'quick'],
+    'staff': ['staff', 'stylist', 'team', 'courteous', 'polite', 'welcoming', 'friendly', 'skilled'],
+    'value': ['pricing', 'price', 'rupee', 'worth', 'value', 'afford'],
+    'ambience': ['ambiance', 'ambience', 'lounge', 'music', 'decor'],
+  };
+
+  static bool mentionsTopic(String text, String key) {
+    final lower = text.toLowerCase();
+    return (topicWords[key] ?? const []).any(lower.contains);
+  }
+
+  @override
+  State<SalonReviewsSection> createState() => _SalonReviewsSectionState();
+}
+
+class _SalonReviewsSectionState extends State<SalonReviewsSection> {
+  /// null = "Most relevant" (all reviews); otherwise a topic key.
+  String? _topic;
+
+  bool get isDarkMode => widget.isDarkMode;
+  SalonDetailEntity get salonDetail => widget.salonDetail;
+  int get activeReviewFilterIndex => widget.activeReviewFilterIndex;
+  ValueChanged<int> get onReviewFilterChanged => widget.onReviewFilterChanged;
+
   @override
   Widget build(BuildContext context) {
     return _buildReviewsSection(context, isDarkMode, salonDetail);
+  }
+
+  Widget _chip(String label, bool isActive, VoidCallback onTap, {bool last = false}) {
+    return Padding(
+      padding: EdgeInsets.only(right: last ? 0 : 8),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isActive
+                ? (isDarkMode
+                    ? const Color(0xFF1E3A5F)
+                    : HomeDesignTokens.accentBlueBg)
+                : (isDarkMode
+                    ? AppColors.surfaceDark
+                    : HomeDesignTokens.surface),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: isActive
+                  ? (isDarkMode ? Colors.white : HomeDesignTokens.textPrimary)
+                  : (isDarkMode
+                      ? AppColors.borderDark
+                      : HomeDesignTokens.border),
+              width: isActive ? 1.2 : 1,
+            ),
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              color: isDarkMode
+                  ? AppColors.textPrimaryDark
+                  : HomeDesignTokens.textPrimary,
+              fontSize: 13,
+              fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildReviewsSection(
@@ -75,11 +144,19 @@ class SalonReviewsSection extends StatelessWidget {
       salonDetail.reviews,
     );
     final totalReviews = salonDetail.reviewCount;
-    final filteredReviews = activeReviewFilterIndex == 0
-        ? salonDetail.reviews
-        : salonDetail.reviews
-            .where((r) => r.rating.round() == (6 - activeReviewFilterIndex))
-            .toList();
+    final topics = salonDetail.reviewTopics;
+    final useTopics = topics.isNotEmpty;
+    final filteredReviews = useTopics
+        ? (_topic == null
+            ? salonDetail.reviews
+            : salonDetail.reviews
+                .where((r) => SalonReviewsSection.mentionsTopic(r.reviewText, _topic!))
+                .toList())
+        : (activeReviewFilterIndex == 0
+            ? salonDetail.reviews
+            : salonDetail.reviews
+                .where((r) => r.rating.round() == (6 - activeReviewFilterIndex))
+                .toList());
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,55 +176,29 @@ class SalonReviewsSection extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: List.generate(6, (index) {
-                final isActive = activeReviewFilterIndex == index;
-                final label = index == 0
-                    ? 'Most relevant'
-                    : '${6 - index} ★ · ${starCounts[6 - index] ?? 0}';
-
-                return Padding(
-                  padding: EdgeInsets.only(right: index < 5 ? 8 : 0),
-                  child: GestureDetector(
-                    onTap: () => onReviewFilterChanged(index),
-                    child: Container(
-                      height: 36,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isActive
-                            ? (isDarkMode
-                                ? const Color(0xFF1E3A5F)
-                                : HomeDesignTokens.accentBlueBg)
-                            : (isDarkMode
-                                ? AppColors.surfaceDark
-                                : HomeDesignTokens.surface),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: isActive
-                              ? (isDarkMode
-                                  ? Colors.white
-                                  : HomeDesignTokens.textPrimary)
-                              : (isDarkMode
-                                  ? AppColors.borderDark
-                                  : HomeDesignTokens.border),
-                          width: isActive ? 1.2 : 1,
+              children: useTopics
+                  // Figma: topic buttons such as "Hygiene · 212", "On time · 180".
+                  ? [
+                      _chip('Most relevant', _topic == null,
+                          () => setState(() => _topic = null)),
+                      for (var i = 0; i < topics.length; i++)
+                        _chip(
+                          '${topics[i].label} · ${topics[i].count}',
+                          _topic == topics[i].key,
+                          () => setState(() => _topic =
+                              _topic == topics[i].key ? null : topics[i].key),
+                          last: i == topics.length - 1,
                         ),
-                      ),
-                      child: Text(
-                        label,
-                        style: GoogleFonts.inter(
-                          color: isDarkMode
-                              ? AppColors.textPrimaryDark
-                              : HomeDesignTokens.textPrimary,
-                          fontSize: 13,
-                          fontWeight:
-                              isActive ? FontWeight.w600 : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
+                    ]
+                  : List.generate(6, (index) {
+                      final isActive = activeReviewFilterIndex == index;
+                      final label = index == 0
+                          ? 'Most relevant'
+                          : '${6 - index} ★ · ${starCounts[6 - index] ?? 0}';
+                      return _chip(label, isActive,
+                          () => onReviewFilterChanged(index),
+                          last: index == 5);
+                    }),
             ),
           ),
         ),
@@ -156,7 +207,9 @@ class SalonReviewsSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Text(
-              'No ${6 - activeReviewFilterIndex}-star reviews yet.',
+              useTopics
+                  ? 'No reviews mention this yet.'
+                  : 'No ${6 - activeReviewFilterIndex}-star reviews yet.',
               style: GoogleFonts.inter(
                 color: HomeDesignTokens.textSecondary,
                 fontSize: 13,

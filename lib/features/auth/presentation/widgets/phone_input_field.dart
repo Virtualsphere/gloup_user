@@ -21,7 +21,9 @@ class PhoneInputField extends StatefulWidget {
     required this.controller,
     this.hintText = 'Mobile Number',
     this.maxLength = 10,
-    this.showSimSelector = true,
+    // Off by default: reading the SIM needs the phone-call permission, and the
+    // Login page only asks for the number (no permission prompt).
+    this.showSimSelector = false,
     this.validator,
   });
 

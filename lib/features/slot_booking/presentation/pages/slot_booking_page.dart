@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
@@ -1310,7 +1311,7 @@ class _SlotBookingPageState extends State<SlotBookingPage> {
               SizedBox(height: 10.h),
               SizedBox(
                 width: double.infinity,
-                height: 48.h,
+                height: AppSizes.buttonHeightMain,
                 child: ElevatedButton(
                   onPressed: hasSlot && !_submitting
                       ? () => _onContinue(

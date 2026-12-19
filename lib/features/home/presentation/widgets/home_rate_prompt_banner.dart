@@ -59,12 +59,11 @@ class HomeRatePromptBanner extends StatelessWidget {
     );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: surfaceBg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borderColor, width: 1),
-        boxShadow: HomeDesignTokens.salonCardShadow,
       ),
       child: Row(
         children: [
@@ -110,7 +109,7 @@ class HomeRatePromptBanner extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                 child: Text(
                   'RATE',
                   style: TextStyle(
@@ -154,8 +153,8 @@ class _SalonThumbnail extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        width: 40,
-        height: 40,
+        width: 34,
+        height: 34,
         color: fallbackBg,
         child: imageUrl.isNotEmpty
             ? CachedNetworkImage(

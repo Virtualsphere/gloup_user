@@ -7,6 +7,7 @@ import 'package:tressy/core/utils/validators.dart';
 import 'package:tressy/features/booking_confirmation/presentation/bloc/guest_bloc.dart';
 import 'package:tressy/features/booking_confirmation/presentation/bloc/guest_event.dart';
 import 'package:tressy/shared/widgets/custom_toast.dart';
+import 'package:tressy/features/profile/presentation/widgets/account_ui_components.dart';
 import 'package:tressy/shared/widgets/primary_button.dart';
 
 class AddPersonResult {
@@ -194,17 +195,7 @@ class _AddPersonBottomSheetState extends State<_AddPersonBottomSheet> {
                     ),
                     SizedBox(height: AppSizes.space),
 
-                    // gender selector
-                    Text(
-                      'Gender',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: isDarkMode
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                    ),
-                    SizedBox(height: AppSizes.spaceS),
+                    // Gender
                     Row(
                       children: [
                         Expanded(
@@ -227,130 +218,39 @@ class _AddPersonBottomSheetState extends State<_AddPersonBottomSheet> {
                     SizedBox(height: AppSizes.space),
 
                     // Phone number
-                    Text(
-                      'Phone number',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: isDarkMode
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                    ),
-                    SizedBox(height: AppSizes.spaceS),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: isDarkMode
-                            ? AppColors.surfaceDark
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                        border: Border.all(
-                          color: isDarkMode
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _phoneCtrl,
+                      builder: (context, value, _) {
+                        final t = value.text.trim();
+                        final err = !_showErrors
+                            ? null
+                            : (t.isEmpty
+                                ? 'Phone number is required'
+                                : (!Validators.isValidIndianMobile(t)
+                                    ? 'Enter a valid 10-digit mobile number'
+                                    : null));
+                        return AccountFloatingField(
+                          label: 'Phone number',
+                          controller: _phoneCtrl,
+                          hintText: '10-digit mobile number',
+                          prefixText: '+91  ',
+                          keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.done,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(10),
+                          ],
+                          errorText: err,
+                          borderColor: isDarkMode
                               ? AppColors.borderDark
-                              : AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppSizes.paddingM,
-                        vertical: AppSizes.paddingM,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: AppSizes.paddingS,
-                                vertical: AppSizes.paddingS,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.06),
-                              borderRadius:
-                                  BorderRadius.circular(AppSizes.radiusS),
-                            ),
-                            child: Text(
-                              '+91',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(
-                                    color: isDarkMode
-                                        ? AppColors.textPrimaryDark
-                                        : AppColors.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                          ),
-                          SizedBox(width: AppSizes.spaceS),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                TextFormField(
-                                  controller: _phoneCtrl,
-                                  decoration: const InputDecoration(
-                                    hintText: '10-digit mobile number',
-                                    border: InputBorder.none,
-                                    enabledBorder: InputBorder.none,
-                                    focusedBorder: InputBorder.none,
-                                    errorBorder: InputBorder.none,
-                                    focusedErrorBorder: InputBorder.none,
-                                    contentPadding: EdgeInsets.zero,
-                                    isDense: true,
-                                    errorStyle: TextStyle(
-                                        height: 0,
-                                        fontSize: 0), // Hide error inside
-                                  ),
-                                  keyboardType: TextInputType.phone,
-                                  textInputAction: TextInputAction.done,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    LengthLimitingTextInputFormatter(10),
-                                  ],
-                                  validator: (v) {
-                                    final t = (v ?? '').trim();
-                                    if (t.isEmpty) {
-                                      return 'Phone number is required';
-                                    }
-                                    if (!Validators.isValidIndianMobile(t)) {
-                                      return 'Enter a valid 10-digit mobile number';
-                                    }
-                                    return null;
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                              : const Color(0xFFDDE2EA),
+                          textPrimary: isDarkMode
+                              ? AppColors.textPrimaryDark
+                              : AccountTokens.darkCard,
+                          textMuted: AccountTokens.mutedText,
+                        );
+                      },
                     ),
-                    // Show phone error message outside border
-                    if (_showErrors)
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _phoneCtrl,
-                        builder: (context, value, child) {
-                          final t = value.text.trim();
-                          final err = t.isEmpty
-                              ? 'Phone number is required'
-                              : (!Validators.isValidIndianMobile(t)
-                                  ? 'Enter a valid 10-digit mobile number'
-                                  : null);
-                          if (err == null) return const SizedBox.shrink();
-                          return Padding(
-                            padding: EdgeInsets.only(
-                                top: AppSizes.spaceXS,
-                                left: AppSizes.paddingS),
-                            child: Text(
-                              err,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    color: AppColors.error,
-                                    fontSize: 12,
-                                  ),
-                            ),
-                          );
-                        },
-                      ),
                   ],
                 ),
 
@@ -391,75 +291,25 @@ class _LabeledTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: isDarkMode
-                    ? AppColors.textSecondaryDark
-                    : AppColors.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
-        ),
-        SizedBox(height: AppSizes.spaceS),
-        Container(
-          decoration: BoxDecoration(
-            color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
-            borderRadius: BorderRadius.circular(AppSizes.radiusM),
-            border: Border.all(
-              color: isDarkMode ? AppColors.borderDark : AppColors.border,
-              width: 1,
-            ),
-          ),
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSizes.paddingM,
-            vertical: AppSizes.paddingM,
-          ),
-          child: TextFormField(
-            controller: controller,
-            decoration: InputDecoration(
-              hintText: hintText,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              errorBorder: InputBorder.none,
-              focusedErrorBorder: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
-              isDense: true,
-              errorStyle:
-                  const TextStyle(height: 0, fontSize: 0), // Hide error inside
-            ),
-            keyboardType: keyboardType,
-            textInputAction: textInputAction,
-            validator: validator,
-          ),
-        ),
-        // Show error message outside border
-        if (showErrors)
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, child) {
-              final error = validator?.call(value.text);
-              if (error != null && error.isNotEmpty) {
-                return Padding(
-                  padding: EdgeInsets.only(
-                      top: AppSizes.spaceXS, left: AppSizes.paddingS),
-                  child: Text(
-                    error,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.error,
-                          fontSize: 12,
-                        ),
-                  ),
-                );
-              }
-              return const SizedBox.shrink();
-            },
-          ),
-      ],
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final error = showErrors ? validator?.call(value.text) : null;
+        return AccountFloatingField(
+          label: label,
+          controller: controller,
+          hintText: hintText ?? '',
+          keyboardType: keyboardType,
+          textInputAction: textInputAction,
+          errorText: (error != null && error.isNotEmpty) ? error : null,
+          borderColor:
+              isDarkMode ? AppColors.borderDark : const Color(0xFFDDE2EA),
+          textPrimary: isDarkMode
+              ? AppColors.textPrimaryDark
+              : AccountTokens.darkCard,
+          textMuted: AccountTokens.mutedText,
+        );
+      },
     );
   }
 }
@@ -477,47 +327,11 @@ class _GenderChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-
-    final Color activeColor =
-        isDarkMode ? AppColors.primaryDarkTheme : AppColors.primary;
-    final Color textColor = selected
-        ? activeColor
-        : (isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimary);
-    final Color borderColor = selected
-        ? activeColor
-        : (isDarkMode ? AppColors.borderDark : AppColors.border);
-    final double borderWidth =
-        selected ? AppSizes.borderWidthThick : AppSizes.borderWidth;
-
-    final unselectedAlpha = selected ? 1.0 : 0.5;
-
-    return GestureDetector(
+    return AccountGenderPill(
+      label: label,
+      icon: label == 'Male' ? Icons.male_rounded : Icons.female_rounded,
+      selected: selected,
       onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSizes.paddingL,
-          vertical: AppSizes.paddingM,
-        ),
-        decoration: BoxDecoration(
-          color: (isDarkMode ? AppColors.surfaceDark : AppColors.surface)
-              .withValues(alpha: unselectedAlpha),
-          borderRadius: BorderRadius.circular(AppSizes.radiusM),
-          border: Border.all(
-            color: borderColor.withValues(alpha: unselectedAlpha),
-            width: borderWidth,
-          ),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: textColor.withValues(alpha: unselectedAlpha),
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ),
-      ),
     );
   }
 }

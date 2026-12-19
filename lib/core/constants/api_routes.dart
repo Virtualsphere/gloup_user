@@ -107,7 +107,13 @@ class ApiRoutes {
       '$baseUrl/user/app/v2/cancel-pending-order';
 
   // Razorpay
-  static const String razorpayKey = 'rzp_live_T01AE9lLGbNxLd';
+  /// Razorpay key id used by checkout. It must match the backend's key: the
+  /// default is the live key; UAT builds pass the test key with
+  /// `--dart-define=RAZORPAY_KEY=rzp_test_...` (the secret never goes in the app).
+  static const String razorpayKey = String.fromEnvironment(
+    'RAZORPAY_KEY',
+    defaultValue: 'rzp_live_T01AE9lLGbNxLd',
+  );
 
   // Coupons
   static const String getActiveCoupons =

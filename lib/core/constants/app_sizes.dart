@@ -57,6 +57,21 @@ class AppSizes {
   static double get buttonHeightS => 36.0.h;
   static double get buttonHeight => 48.0.h;
   static double get buttonHeightL => 56.0.h;
+  /// Main buttons: 52 on the 390-wide Figma screen, whatever the phone width.
+  static double get buttonHeightMain => scaled(52);
+
+  /// Side space of a page: 16 on the 390-wide Figma screen.
+  static double get pageGutter => scaled(16);
+
+  /// [value] scaled to the screen width; unscaled where ScreenUtil is not set
+  /// up (plain widget tests).
+  static double scaled(double value) {
+    try {
+      return value.w;
+    } catch (_) {
+      return value;
+    }
+  }
 
   // AppBar
   static double get appBarHeight => 64.0.h;

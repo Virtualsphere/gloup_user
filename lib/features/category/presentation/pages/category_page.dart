@@ -9,6 +9,8 @@ import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/router/route_names.dart';
+import 'package:tressy/features/category/domain/category_subtypes.dart';
+import 'package:tressy/features/category/domain/entities/category_entity.dart';
 import 'package:tressy/features/category/presentation/bloc/category_bloc.dart';
 import 'package:tressy/features/category/presentation/bloc/category_event.dart';
 import 'package:tressy/features/category/presentation/bloc/category_state.dart';
@@ -51,6 +53,11 @@ class _CategoryPageState extends State<CategoryPage> {
 
   FilterState _filters = FilterState.empty;
 
+  /// 0 = "All" (no sub-type); n = the nth sub-type of the main category.
+  int _subtypeIndex = 0;
+  List<CategorySubtype> _subtypes = const [];
+  String? _subtypeSearch;
+
   /// Salons in this category with an offer, for the "N salons have offers" strip.
   int? _offerCount;
 
@@ -68,6 +75,7 @@ class _CategoryPageState extends State<CategoryPage> {
     _scrollController.addListener(_onScroll);
 
     // Use LocationProvider's current location; don't fetch GPS here.
+    _subtypes = CategorySubtypes.forCategory(_selectedCategoryName);
     _resolveCategoryId();
     _loadSalons();
   }
@@ -170,6 +178,7 @@ class _CategoryPageState extends State<CategoryPage> {
           limit: _pageSize,
           page: loadMore ? null : 1,
           isLoadMore: loadMore,
+          search: _subtypeSearch,
           filters: _filters.toRequest(),
         ));
     if (!loadMore) _loadOfferCount();
@@ -196,6 +205,7 @@ class _CategoryPageState extends State<CategoryPage> {
       latitude: location.latitude,
       longitude: location.longitude,
       category: id == 'all' || id.isEmpty ? null : id,
+      search: _subtypeSearch,
       limit: 1,
       page: 1,
       filters: draft.toRequest(),
@@ -208,6 +218,23 @@ class _CategoryPageState extends State<CategoryPage> {
     final remaining = _scrollController.position.maxScrollExtent -
         _scrollController.position.pixels;
     if (remaining <= 200) _loadSalons(loadMore: true);
+  }
+
+  /// Round sub-type chip: keeps the main category and narrows it by a search
+  /// word and/or gender.
+  void _onSubtypeTap(String label, int index, String id) {
+    final subtype = index == 0 ? null : _subtypes[index - 1];
+    setState(() {
+      _subtypeIndex = index;
+      _subtypeSearch = subtype?.search;
+      _filters = subtype?.gender != null
+          ? _filters.copyWith(gender: subtype!.gender)
+          : (index == 0 || subtype?.search != null
+              ? _filters.copyWith(clearGender: true)
+              : _filters);
+      _offerCount = null;
+    });
+    _loadSalons();
   }
 
   void _onCategoryTap(
@@ -379,7 +406,8 @@ class _CategoryPageState extends State<CategoryPage> {
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           titleSpacing: 0,
-          leadingWidth: 44,
+          centerTitle: false,
+          leadingWidth: 52.w,
           leading: IconButton(
             icon: Icon(
               Icons.arrow_back_ios_new_rounded,
@@ -408,8 +436,23 @@ class _CategoryPageState extends State<CategoryPage> {
             SliverPersistentHeader(
               pinned: true,
               delegate: _CategorySectionDelegate(
-                selectedCategoryIndex: _selectedCategoryIndex,
-                onCategoryTap: _onCategoryTap,
+                selectedCategoryIndex:
+                    _subtypes.isEmpty ? _selectedCategoryIndex : _subtypeIndex,
+                allImageUrl: _subtypes.isEmpty
+                    ? null
+                    : 'assets/images/png/salon_chair.png',
+                onCategoryTap:
+                    _subtypes.isEmpty ? _onCategoryTap : _onSubtypeTap,
+                categories: _subtypes.isEmpty
+                    ? null
+                    : [
+                        for (var i = 0; i < _subtypes.length; i++)
+                          CategoryEntity(
+                            id: 'sub_$i',
+                            label: _subtypes[i].label,
+                            imageUrl: _subtypes[i].image,
+                          ),
+                      ],
               ),
             ),
 
@@ -556,10 +599,14 @@ class _CategorySectionDelegate extends SliverPersistentHeaderDelegate {
   final int selectedCategoryIndex;
   final Function(String categoryName, int categoryIndex, String categoryId)
       onCategoryTap;
+  final List<CategoryEntity>? categories;
+  final String? allImageUrl;
 
   _CategorySectionDelegate({
     required this.selectedCategoryIndex,
     required this.onCategoryTap,
+    this.categories,
+    this.allImageUrl,
   });
 
   @override
@@ -571,6 +618,8 @@ class _CategorySectionDelegate extends SliverPersistentHeaderDelegate {
     return CategorySection(
       selectedCategoryIndex: selectedCategoryIndex,
       onCategoryTap: onCategoryTap,
+      categories: categories,
+      allImageUrl: allImageUrl,
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/app_colors.dart';
@@ -27,28 +28,27 @@ class CategoryServicePrice {
     'threading': ['threading', 'eyebrow', 'wax', 'waxing'],
   };
 
-  static bool _matchesCategory(
+  /// 2 when the service name itself is the category ("Men's haircut"), 1 when
+  /// only its partner category matches ("Hair wash" filed under Haircut), 0
+  /// when unrelated.
+  static int _matchScore(
     String serviceName,
     String serviceCatName,
     String wanted,
   ) {
-    if (wanted.isEmpty || wanted == 'all') return true;
+    if (wanted.isEmpty || wanted == 'all') return 2;
     final cleanSvc = serviceName.toLowerCase().replaceAll(RegExp(r'\s+'), '');
     final cleanCat = serviceCatName.toLowerCase().replaceAll(RegExp(r'\s+'), '');
-    if (cleanCat.contains(wanted) ||
-        wanted.contains(cleanCat) && cleanCat.isNotEmpty ||
-        cleanSvc.contains(wanted)) {
-      return true;
+    final aliases = _categoryAliases[wanted] ?? const <String>[];
+    final rawSvc = serviceName.toLowerCase();
+    if (cleanSvc.contains(wanted) || aliases.any(rawSvc.contains)) return 2;
+    final rawCat = serviceCatName.toLowerCase();
+    if (cleanCat.isNotEmpty &&
+            (cleanCat.contains(wanted) || wanted.contains(cleanCat)) ||
+        aliases.any(rawCat.contains)) {
+      return 1;
     }
-    final aliases = _categoryAliases[wanted];
-    if (aliases != null) {
-      final rawSvc = serviceName.toLowerCase();
-      final rawCat = serviceCatName.toLowerCase();
-      for (final a in aliases) {
-        if (rawCat.contains(a) || rawSvc.contains(a)) return true;
-      }
-    }
-    return false;
+    return 0;
   }
 
   /// Finds the salon's service matching [categoryName]; falls back to the
@@ -60,17 +60,20 @@ class CategoryServicePrice {
     final wanted = categoryName.toLowerCase().replaceAll(RegExp(r'\s+'), '');
     num? asNum(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}');
 
+    // Cheapest service that is the category itself; only if there is none,
+    // the cheapest filed under it.
     CategoryServicePrice? best;
+    var bestScore = 0;
     for (final s in salon.dynamicServices ?? const <Map<String, dynamic>>[]) {
-      final name = s['name']?.toString() ?? '';
+      final name = (s['name']?.toString() ?? '').trim();
       final catName = s['categoryName']?.toString() ?? '';
-      if (!_matchesCategory(name, catName, wanted)) {
-        continue;
-      }
+      final score = _matchScore(name, catName, wanted);
+      if (score == 0 || score < bestScore) continue;
       final list = asNum(s['price']);
       final offer = asNum(s['discountedPrice']) ?? list;
       if (offer == null) continue;
-      if (best == null || offer < best.price) {
+      if (best == null || score > bestScore || offer < best.price) {
+        bestScore = score;
         best = CategoryServicePrice(
           name,
           offer,
@@ -106,8 +109,7 @@ class CategorySalonRow extends StatelessWidget {
     required this.onBook,
   });
 
-  static String _rupees(num v) =>
-      '₹${v == v.roundToDouble() ? v.toInt() : v.toStringAsFixed(2)}';
+  static String _rupees(num v) => BookingFormatters.rupees(v);
 
   static String _compactReviews(int count) {
     if (count >= 1000) {
@@ -298,7 +300,9 @@ class CategorySalonRow extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    '${price.name} from',
+                                    // Figma 05: "Haircut from", the category,
+                                    // not the partner's long service name.
+                                    '${categoryName.trim().isEmpty || categoryName.toLowerCase() == 'all' ? price.name : categoryName.trim()} from',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.inter(

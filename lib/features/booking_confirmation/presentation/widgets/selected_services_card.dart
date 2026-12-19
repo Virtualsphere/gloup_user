@@ -69,7 +69,7 @@ class SelectedServicesCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1D63B8),
+                      color: Color(0xFF2E6FA6),
                     ),
                   ),
                 ),

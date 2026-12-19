@@ -14,7 +14,7 @@ class ServiceFilterState {
   final bool popularOnly;
 
   const ServiceFilterState({
-    this.sortBy = 'recommended',
+    this.sortBy = 'popular',
     this.category,
     this.maxPrice,
     this.maxDurationMinutes,
@@ -26,7 +26,7 @@ class ServiceFilterState {
 
   int get activeCount {
     var count = 0;
-    if (sortBy != 'recommended') count++;
+    if (sortBy != 'popular') count++;
     if (category != null) count++;
     if (maxPrice != null) count++;
     if (maxDurationMinutes != null) count++;
@@ -234,7 +234,7 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
   bool _paneHasValue(_ServiceFilterPane pane) {
     switch (pane) {
       case _ServiceFilterPane.sortBy:
-        return _draft.sortBy != 'recommended';
+        return _draft.sortBy != 'popular';
       case _ServiceFilterPane.category:
         return _draft.category != null;
       case _ServiceFilterPane.price:
@@ -413,6 +413,14 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
                                 )),
                           ),
                           _quickPickChip(
+                            'Under ₹500',
+                            _draft.maxPrice == 500,
+                            () => setState(() => _draft = _draft.copyWith(
+                                  maxPrice: _draft.maxPrice == 500 ? null : 500,
+                                  clearMaxPrice: _draft.maxPrice == 500,
+                                )),
+                          ),
+                          _quickPickChip(
                             'Under 30 min',
                             _draft.maxDurationMinutes == 30,
                             () => setState(() => _draft = _draft.copyWith(
@@ -471,7 +479,7 @@ class _ServicesFilterSheetState extends State<ServicesFilterSheet> {
                     child: ElevatedButton(
                       onPressed: () => Navigator.of(context).pop(_draft),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1F2937),
+                        backgroundColor: const Color(0xFF262A30),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         minimumSize: Size.zero,

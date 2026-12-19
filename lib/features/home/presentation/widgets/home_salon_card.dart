@@ -33,19 +33,58 @@ class HomeSalonCard extends StatelessWidget {
         : '${k.toStringAsFixed(1)}k';
   }
 
-  /// "Haircut · Facial · Spa" from `dynamicServices`, falling back to the
-  /// single headline service. Empty when the salon lists nothing.
+  /// Main type for a partner category or service name ("Hair cut -M" -> Hair),
+  /// or null for things that are not a type ("Combo Offers", "Featured").
+  static String? salonType(String raw) {
+    final n = raw.toLowerCase();
+    bool has(List<String> words) => words.any(n.contains);
+    if (has(['makeup', 'make-up', 'bridal'])) return 'Makeup';
+    if (has(['nail', 'manicure', 'pedicure'])) return 'Nails';
+    if (has(['massage', 'spa'])) {
+      // "Hair spa" is a hair service.
+      return n.contains('hair') ? 'Hair' : 'Spa';
+    }
+    if (has(['facial', 'clean', 'bleach', 'tan', 'skin', 'glow'])) {
+      return 'Skin';
+    }
+    if (has(['shave', 'beard', 'trim'])) return 'Beard';
+    if (has(['wax', 'thread'])) return 'Waxing';
+    if (has(['hair', 'cut', 'styl', 'colour', 'color', 'keratin'])) {
+      return 'Hair';
+    }
+    return null;
+  }
+
+  /// Fixed order, so a salon reads the same on Home, Search and its own page.
+  static const List<String> typeOrder = [
+    'Hair',
+    'Beard',
+    'Skin',
+    'Spa',
+    'Makeup',
+    'Nails',
+    'Waxing',
+  ];
+
+  /// "Hair · Skin · Spa" from partner category or service names, in
+  /// [typeOrder]; anything that is not a type is dropped.
+  static String typesLine(Iterable<String> raw, {int max = maxServicesShown}) {
+    final found = raw.map(salonType).whereType<String>().toSet();
+    return typeOrder.where(found.contains).take(max).join(' · ');
+  }
+
+  /// "Hair · Skin · Spa": the salon's main types, never long service names.
+  /// Empty when the salon lists nothing recognisable.
   static String servicesLine(SalonEntity salon) {
-    final names = <String>[];
-    for (final s in salon.dynamicServices ?? const <Map<String, dynamic>>[]) {
-      final name = s['name']?.toString().trim() ?? '';
-      if (name.isNotEmpty && !names.contains(name)) names.add(name);
-      if (names.length == maxServicesShown) break;
+    var line = typesLine(salon.categories);
+    if (line.isEmpty) {
+      line = typesLine([
+        for (final s in salon.dynamicServices ?? const <Map<String, dynamic>>[])
+          ...[s['categoryName']?.toString() ?? '', s['name']?.toString() ?? ''],
+      ]);
     }
-    if (names.isEmpty && (salon.serviceName?.trim().isNotEmpty ?? false)) {
-      names.add(salon.serviceName!.trim());
-    }
-    return names.join(' · ');
+    if (line.isEmpty) line = typesLine([salon.serviceName ?? '']);
+    return line;
   }
 
   /// Formats raw backend `store_type` values (`Male only`, `female`, etc.).

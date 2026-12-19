@@ -23,7 +23,7 @@ class CancelledBookingCard extends StatelessWidget {
     final borderColor =
         isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB);
     final titleColor =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF262A30);
     final mutedColor =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
     final chipBg =
@@ -161,7 +161,7 @@ class CancelledBookingCard extends StatelessWidget {
             ),
           ),
 
-          Divider(height: 1, thickness: 1, color: borderColor),
+          _DottedDivider(color: borderColor),
 
           // Refund status row
           Padding(
@@ -176,13 +176,15 @@ class CancelledBookingCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
+                  // "Refunded" only once the refund is really paid: a wallet
+                  // refund that is still open isn't in the wallet yet.
                   isRefunded
                       ? 'Refunded'
-                      : (toWallet ? 'Instant' : 'In 3–5 days'),
+                      : (toWallet ? 'Pending' : 'In 3–5 days'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: (isRefunded || toWallet)
+                    color: isRefunded
                         ? const Color(0xFF15803D)
                         : const Color(0xFFB45309),
                   ),
@@ -227,7 +229,7 @@ class CancelledBookingCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF2563EB),
+                            color: Color(0xFF2E6FA6),
                           ),
                         ),
                       ),
@@ -241,4 +243,39 @@ class CancelledBookingCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dotted 1px line above the refund row (Figma 22c).
+class _DottedDivider extends StatelessWidget {
+  final Color color;
+
+  const _DottedDivider({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 1,
+      width: double.infinity,
+      child: CustomPaint(painter: _DottedLinePainter(color)),
+    );
+  }
+}
+
+class _DottedLinePainter extends CustomPainter {
+  final Color color;
+
+  _DottedLinePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    for (double x = 0; x < size.width; x += 5) {
+      canvas.drawLine(Offset(x, 0.5), Offset(x + 2, 0.5), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DottedLinePainter old) => old.color != color;
 }

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/home/presentation/widgets/home_salon_card.dart';
+import 'package:intl/intl.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -173,12 +176,17 @@ class SalonHeaderSection extends StatelessWidget {
 
   Widget _buildTitleAndCrownSection(
       BuildContext context, bool isDarkMode, SalonDetailEntity salonDetail) {
-    final categoriesLine = salonDetail.services
-        .map((s) => s.category.trim())
-        .where((c) => c.isNotEmpty)
-        .toSet()
-        .take(5)
-        .join(' · ');
+    // Same types and order as the Home card, never "Featured" or "Mens".
+    var categoriesLine = HomeSalonCard.typesLine(
+      salonDetail.services.map((s) => s.category),
+      max: 5,
+    );
+    if (categoriesLine.isEmpty) {
+      categoriesLine = HomeSalonCard.typesLine(
+        salonDetail.services.map((s) => s.name),
+        max: 5,
+      );
+    }
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,7 +213,7 @@ class SalonHeaderSection extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (salonDetail.isNew) ...[
+                  if (salonDetail.isNew && salonDetail.reviewCount == 0) ...[
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -411,9 +419,13 @@ class SalonHeaderSection extends StatelessWidget {
         salonDetail.location.longitude,
       );
       final km = meters / 1000.0;
-      if (km > 500) return null;
+      final kmText = km >= 100
+          ? '${NumberFormat('#,##,##0', 'en_IN').format(km.round())} km'
+          : '${km.toStringAsFixed(1)} km';
+      // Another city is not a drive: distance only, as on Favorites.
+      if (km > BookingFormatters.maxDriveKm) return kmText;
       final mins = (km * 4).round().clamp(2, 90);
-      return '${km.toStringAsFixed(1)} km · $mins min';
+      return '$kmText · $mins min';
     } catch (_) {
       return null;
     }
@@ -481,62 +493,14 @@ class SalonHeaderSection extends StatelessWidget {
             if (closedSummary != null) closedSummary,
           ].join(' · ');
 
-    var isAddressExpanded = false;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        StatefulBuilder(
-          builder: (context, setAddrState) => GestureDetector(
-            onTap: () => setAddrState(() => isAddressExpanded = !isAddressExpanded),
-            behavior: HitTestBehavior.opaque,
-            child: Row(
-              crossAxisAlignment: isAddressExpanded
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.center,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(top: isAddressExpanded ? 2 : 0),
-                  child: Icon(Icons.location_on_outlined,
-                      size: 15, color: iconColor),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    salonDetail.address,
-                    style: GoogleFonts.inter(
-                      color: secondaryColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w400,
-                      height: 18 / 13,
-                    ),
-                    maxLines: isAddressExpanded ? 3 : 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  isAddressExpanded
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                  size: 16,
-                  color: secondaryColor,
-                ),
-                if (distanceLabel != null) ...[
-                  const SizedBox(width: 6),
-                  Text(
-                    distanceLabel,
-                    style: GoogleFonts.inter(
-                      color: iconColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      height: 18 / 13,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+        _AddressRow(
+          address: salonDetail.address,
+          distanceLabel: distanceLabel,
+          iconColor: iconColor,
+          secondaryColor: secondaryColor,
         ),
         const SizedBox(height: 8),
         Row(
@@ -805,4 +769,68 @@ class _DashedLinePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DashedLinePainter oldDelegate) =>
       oldDelegate.color != color;
+}
+
+/// Address line with a chevron. Keeps its own expanded state so a parent
+/// rebuild (for example while scrolling) doesn't collapse it again.
+class _AddressRow extends StatelessWidget {
+  const _AddressRow({
+    required this.address,
+    required this.distanceLabel,
+    required this.iconColor,
+    required this.secondaryColor,
+  });
+
+  final String address;
+  final String? distanceLabel;
+  final Color iconColor;
+  final Color secondaryColor;
+
+  /// "12, 2nd Avenue, Anna Nagar, Chennai 600040" -> "2nd Avenue, Anna Nagar,
+  /// Chennai": no door number or PIN code; the full address is in Location.
+  static String shortAddress(String full) {
+    final parts = full
+        .split(',')
+        .map((p) => p.replaceAll(RegExp(r'\b\d{6}\b'), '').trim())
+        .where((p) => p.isNotEmpty && !RegExp(r'^[\d/\-\s]+$').hasMatch(p))
+        .toList();
+    if (parts.isEmpty) return full.trim();
+    return parts.skip(parts.length > 3 ? parts.length - 3 : 0).join(', ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      key: const Key('salon_address_row'),
+      children: [
+        Icon(Icons.location_on_outlined, size: 15, color: iconColor),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            shortAddress(address),
+            style: GoogleFonts.inter(
+              color: secondaryColor,
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              height: 18 / 13,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (distanceLabel != null) ...[
+          const SizedBox(width: 6),
+          Text(
+            distanceLabel!,
+            style: GoogleFonts.inter(
+              color: iconColor,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              height: 18 / 13,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }

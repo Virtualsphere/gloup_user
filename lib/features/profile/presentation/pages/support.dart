@@ -50,7 +50,7 @@ class _SupportState extends State<Support> {
       ),
     _PopularQuestion(
       'When will I get my refund?',
-      'Refunds to GloUp wallet credit instantly on cancellation. Original payment method refunds take 5–7 business days.',
+      'Refunds to GloUp wallet credit instantly on cancellation. Original payment method refunds take 3–5 working days.',
     ),
     _PopularQuestion(
       'How do I reschedule a booking?',
@@ -78,6 +78,18 @@ class _SupportState extends State<Support> {
     if (state.completed.isNotEmpty) return state.completed.first;
     if (state.cancelled.isNotEmpty) return state.cancelled.first;
     return null;
+  }
+
+  /// "9821597226" -> "+91 98215 97226"; landlines and other formats as given.
+  static String _displayPhone(String raw) {
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    final local = digits.length == 12 && digits.startsWith('91')
+        ? digits.substring(2)
+        : digits;
+    if (local.length == 10 && RegExp(r'^[6-9]').hasMatch(local)) {
+      return '+91 ${local.substring(0, 5)} ${local.substring(5)}';
+    }
+    return raw;
   }
 
   Future<void> _launchPhone(String phone) async {
@@ -434,7 +446,7 @@ class _SupportState extends State<Support> {
                         recent!.storePhone!.trim().isNotEmpty)
                       _ContactRow(
                         overline: '${recent.salonName} · your salon',
-                        value: recent.storePhone!.trim(),
+                        value: _displayPhone(recent.storePhone!.trim()),
                         helper: 'For directions, timing or service questions',
                         actionLabel: 'Call',
                         onPressed: () =>

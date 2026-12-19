@@ -326,6 +326,11 @@ void main() {
 
     // Figma tabs are Services, Reviews, Photos, About with floating bottom-right Menu.
     expect(cubit.tabs, ['Services', 'Reviews', 'Photos', 'About']);
+    // The floating Menu is hidden at the top so it never covers "Book at".
+    expect(find.byKey(const Key('salon_floating_menu_btn')), findsNothing);
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -1500));
+    await tester.pump();
+    await tester.pump();
     expect(find.byKey(const Key('salon_floating_menu_btn')), findsOneWidget);
     // Opening Hours Figma card assertions.
     expect(find.text('Opening Hours'), findsOneWidget);

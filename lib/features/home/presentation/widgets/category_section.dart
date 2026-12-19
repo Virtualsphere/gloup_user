@@ -22,6 +22,9 @@ class CategorySection extends StatefulWidget {
   final bool? isLoading; // Optional loading state
   final String? error; // Optional error message
 
+  /// Picture for the "All" chip; by default it borrows the first category's.
+  final String? allImageUrl;
+
   const CategorySection({
     super.key,
     this.onCategoryTap,
@@ -30,6 +33,7 @@ class CategorySection extends StatefulWidget {
     this.categories,
     this.isLoading,
     this.error,
+    this.allImageUrl,
   });
 
   @override
@@ -108,9 +112,10 @@ class _CategorySectionState extends State<CategorySection> {
                     CategoryEntity(
                       id: 'all',
                       label: 'All',
-                      imageUrl: categories
-                          .map((c) => c.imageUrl)
-                          .firstWhere((u) => u.isNotEmpty, orElse: () => ''),
+                      imageUrl: widget.allImageUrl ??
+                          categories
+                              .map((c) => c.imageUrl)
+                              .firstWhere((u) => u.isNotEmpty, orElse: () => ''),
                     ),
                     ...categories,
                   ];

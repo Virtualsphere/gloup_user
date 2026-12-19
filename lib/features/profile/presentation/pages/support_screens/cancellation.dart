@@ -45,7 +45,7 @@ class _CancellationContent extends StatelessWidget {
                 CancellationPolicy.moreThanBeforeAppointmentTitle),
             const LegalBulletList(items: [
               '100% refund.',
-              'Refund processed within 5–7 business days.',
+              'Refund processed within 3–5 working days.',
             ]),
             LegalSubSectionTitle(
                 CancellationPolicy.lessThanBeforeAppointmentTitle),

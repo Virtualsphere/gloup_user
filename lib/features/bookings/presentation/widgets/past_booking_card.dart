@@ -32,7 +32,7 @@ class PastBookingCard extends StatelessWidget {
     final borderColor =
         isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB);
     final titleColor =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF262A30);
     final mutedColor =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
@@ -93,7 +93,7 @@ class PastBookingCard extends StatelessWidget {
                           height: 52,
                           color: isDarkMode
                               ? AppColors.backgroundDark
-                              : const Color(0xFFF4F5F7),
+                              : const Color(0xFFF3F4F6),
                           child: Icon(
                             Icons.storefront_outlined,
                             color: mutedColor,
@@ -166,7 +166,7 @@ class PastBookingCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1B1E23),
+                      color: const Color(0xFF262A30),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
@@ -198,11 +198,8 @@ class PastBookingCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                ] else
-                  Text(
-                    'Completed',
-                    style: TextStyle(fontSize: 12.5, color: mutedColor),
-                  ),
+                ],
+                // "Completed" is already in the line above (Figma 22b).
                 const Spacer(),
                 if (effectiveRating <= 0 && canRate) ...[
                   GestureDetector(
@@ -235,7 +232,7 @@ class PastBookingCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF2563EB),
+                        color: Color(0xFF2E6FA6),
                       ),
                     ),
                   ),

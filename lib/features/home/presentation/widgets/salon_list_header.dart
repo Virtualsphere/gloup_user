@@ -59,12 +59,67 @@ class SalonListHeader extends StatelessWidget {
         null => 'Gender',
       };
 
-  static FilterState _cycleGender(FilterState f) => switch (f.gender) {
-        null => f.copyWith(gender: GenderFilter.male),
-        GenderFilter.male => f.copyWith(gender: GenderFilter.female),
-        GenderFilter.female => f.copyWith(gender: GenderFilter.unisex),
-        GenderFilter.unisex => f.copyWith(clearGender: true),
-      };
+  /// The chip has a chevron, so it opens a list instead of silently cycling.
+  Future<void> _pickGender(BuildContext context) async {
+    const any = Object();
+    final picked = await showModalBottomSheet<Object>(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: HomeDesignTokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(HomeDesignTokens.sheetTopRadius.r),
+        ),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 8.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Salons for',
+                style: GoogleFonts.inter(
+                  fontSize: 18.sp,
+                  fontWeight: FontWeight.w700,
+                  color: HomeDesignTokens.textPrimary,
+                ),
+              ),
+              SizedBox(height: 8.h),
+              for (final option in <(String, Object)>[
+                ('Everyone', any),
+                for (final g in GenderFilter.values) (_genderLabel(g), g),
+              ])
+                ListTile(
+                  key: Key('gender_option_${option.$2 == any ? 'any' : (option.$2 as GenderFilter).name}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    option.$1,
+                    style: GoogleFonts.inter(
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w500,
+                      color: HomeDesignTokens.textPrimary,
+                    ),
+                  ),
+                  trailing: (option.$2 == any
+                              ? filters.gender == null
+                              : filters.gender == option.$2)
+                      ? const Icon(Icons.check_rounded,
+                          color: HomeDesignTokens.accentBlue)
+                      : null,
+                  onTap: () => Navigator.of(sheetContext).pop(option.$2),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null) return;
+    onChanged(picked == any
+        ? filters.copyWith(clearGender: true)
+        : filters.copyWith(gender: picked as GenderFilter));
+  }
 
   static String countLabel(int total) =>
       total == 1 ? '1 salon around you' : '$total salons around you';
@@ -152,11 +207,9 @@ class SalonListHeader extends StatelessWidget {
                 _Chip(
                   key: const Key('chip_gender'),
                   label: _genderLabel(filters.gender),
-                  trailingIcon: filters.gender == null
-                      ? Icons.keyboard_arrow_down_rounded
-                      : null,
+                  trailingIcon: Icons.keyboard_arrow_down_rounded,
                   selected: filters.gender != null,
-                  onTap: onGenderTap ?? () => onChanged(_cycleGender(filters)),
+                  onTap: onGenderTap ?? () => _pickGender(context),
                 ),
               if (showNearestChip)
                 _Chip(

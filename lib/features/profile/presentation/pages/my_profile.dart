@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
@@ -333,7 +334,7 @@ class _MyProfileState extends State<MyProfile> {
               const AccountTopBar(title: 'Edit profile'),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                  padding: EdgeInsets.fromLTRB(AppSizes.pageGutter, AppSizes.pageGutter, 20, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -391,7 +392,7 @@ class _MyProfileState extends State<MyProfile> {
                       const SizedBox(height: 20),
 
                       // Full name
-                      _FloatingLabelField(
+                      AccountFloatingField(
                         label: 'Full name',
                         controller: _fullNameController,
                         hintText: 'Enter your full name',
@@ -406,7 +407,7 @@ class _MyProfileState extends State<MyProfile> {
 
                       // Mobile number + inline CHANGE
                       _mobileEditable
-                          ? _FloatingLabelField(
+                          ? AccountFloatingField(
                               label: 'Mobile number',
                               controller: _mobileController,
                               focusNode: _mobileFocus,
@@ -507,7 +508,7 @@ class _MyProfileState extends State<MyProfile> {
                       Row(
                         children: [
                           Expanded(
-                            child: _GenderRadioPill(
+                            child: AccountGenderPill(
                               label: 'Male',
                               icon: Icons.male_rounded,
                               selected: _selectedGender == 'Male',
@@ -517,7 +518,7 @@ class _MyProfileState extends State<MyProfile> {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: _GenderRadioPill(
+                            child: AccountGenderPill(
                               label: 'Female',
                               icon: Icons.female_rounded,
                               selected: _selectedGender == 'Female',
@@ -558,7 +559,7 @@ class _MyProfileState extends State<MyProfile> {
                       const SizedBox(height: 16),
 
                       // Email address + inline ADD / CHANGE
-                      _FloatingLabelField(
+                      AccountFloatingField(
                         label: 'Email address',
                         controller: _emailController,
                         focusNode: _emailFocus,
@@ -592,7 +593,7 @@ class _MyProfileState extends State<MyProfile> {
                       const SizedBox(height: 16),
 
                       // Date of birth
-                      _FloatingLabelField(
+                      AccountFloatingField(
                         label: 'Date of birth',
                         controller: _dobController,
                         hintText: 'Date of birth',
@@ -611,7 +612,7 @@ class _MyProfileState extends State<MyProfile> {
                       const SizedBox(height: 16),
 
                       // Anniversary
-                      _FloatingLabelField(
+                      AccountFloatingField(
                         label: 'Anniversary',
                         controller: _anniversaryController,
                         hintText: 'Anniversary',
@@ -633,7 +634,7 @@ class _MyProfileState extends State<MyProfile> {
 
               // Bottom Primary CTA
               Container(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                padding: EdgeInsets.fromLTRB(AppSizes.pageGutter, 12, AppSizes.pageGutter, 16),
                 decoration: BoxDecoration(
                   color: bg,
                   border: Border(
@@ -649,7 +650,7 @@ class _MyProfileState extends State<MyProfile> {
                   top: false,
                   child: SizedBox(
                     width: double.infinity,
-                    height: 50,
+                    height: AppSizes.buttonHeightMain,
                     child: ElevatedButton(
                       onPressed: canSubmit
                           ? () => _onUpdateProfile(profile)
@@ -725,178 +726,6 @@ class _MyProfileState extends State<MyProfile> {
         borderRadius: BorderRadius.circular(12),
         borderSide:
             const BorderSide(color: AccountTokens.darkCard, width: 1.4),
-      ),
-    );
-  }
-}
-
-class _FloatingLabelField extends StatelessWidget {
-  final String label;
-  final TextEditingController controller;
-  final String hintText;
-  final Color borderColor;
-  final Color textPrimary;
-  final Color textMuted;
-  final FocusNode? focusNode;
-  final bool readOnly;
-  final TextInputType? keyboardType;
-  final List<TextInputFormatter>? inputFormatters;
-  final Widget? suffix;
-  final VoidCallback? onTap;
-  final ValueChanged<String>? onChanged;
-
-  const _FloatingLabelField({
-    required this.label,
-    required this.controller,
-    required this.hintText,
-    required this.borderColor,
-    required this.textPrimary,
-    required this.textMuted,
-    this.focusNode,
-    this.readOnly = false,
-    this.keyboardType,
-    this.inputFormatters,
-    this.suffix,
-    this.onTap,
-    this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      readOnly: readOnly,
-      onTap: onTap,
-      onChanged: onChanged,
-      keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
-      style: TextStyle(
-        fontSize: 14.5,
-        fontWeight: FontWeight.w500,
-        color: textPrimary,
-      ),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hintText,
-        floatingLabelBehavior: FloatingLabelBehavior.always,
-        labelStyle: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: textMuted,
-        ),
-        hintStyle: TextStyle(
-          fontSize: 14,
-          color: textMuted.withValues(alpha: 0.7),
-        ),
-        suffixIcon: suffix != null
-            ? Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [suffix!],
-                ),
-              )
-            : null,
-        suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: borderColor, width: 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide:
-              const BorderSide(color: AccountTokens.darkCard, width: 1.4),
-        ),
-      ),
-    );
-  }
-}
-
-class _GenderRadioPill extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _GenderRadioPill({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fill = selected
-        ? (isDark ? const Color(0xFF1F2D3D) : AccountTokens.iceBg)
-        : (isDark ? AppColors.surfaceDark : Colors.white);
-    final border = selected
-        ? (isDark ? Colors.white : AccountTokens.darkCard)
-        : (isDark ? AppColors.borderDark : const Color(0xFFDDE2EA));
-    final textColor =
-        isDark ? AppColors.textPrimaryDark : AccountTokens.darkCard;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: border,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 18,
-              color: selected ? textColor : AccountTokens.linkBlue,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: textColor,
-                ),
-              ),
-            ),
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected
-                      ? (isDark ? Colors.white : AccountTokens.darkCard)
-                      : const Color(0xFFB5BEC9),
-                  width: selected ? 1.6 : 1.2,
-                ),
-              ),
-              padding: const EdgeInsets.all(3.5),
-              child: selected
-                  ? Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color:
-                            isDark ? Colors.white : AccountTokens.darkCard,
-                      ),
-                    )
-                  : null,
-            ),
-          ],
-        ),
       ),
     );
   }
