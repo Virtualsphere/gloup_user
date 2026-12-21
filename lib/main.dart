@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:tressy/core/router/root_back_handler.dart';
 import 'package:tressy/core/config/feature_flags.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -123,6 +124,8 @@ class _MyAppState extends State<MyApp> {
                   darkTheme: AppTheme.darkTheme,
                   themeMode: themeProvider.themeMode,
                   routerConfig: AppRouter.router,
+                  onNavigationNotification:
+                      RootBackHandler.onNavigationNotification,
                   builder: (context, child) {
                     final content = child ?? const SizedBox.shrink();
                     // Dart-only forced update dialog. Required for older Play
