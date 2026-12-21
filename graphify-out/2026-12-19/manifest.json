@@ -222,9 +222,9 @@
     "semantic_hash": "776859850425c0322568afbc2d07d15b"
   },
   "lib/core/utils/local_storage_service.dart": {
-    "mtime": 1797362672.2213748,
-    "seen": 1797364396.5776267,
-    "ast_hash": "65482fdd682203e979e6b46fe7b6d495",
+    "mtime": 1797696940.4785583,
+    "seen": 1797698227.6260204,
+    "ast_hash": "ba8372659eab62c3ee22cecc50d73225",
     "semantic_hash": ""
   },
   "lib/core/utils/salon_address_formatter.dart": {
@@ -300,9 +300,9 @@
     "semantic_hash": "056f92e6685834b22973d8cb287c030a"
   },
   "lib/features/auth/presentation/pages/login_page.dart": {
-    "mtime": 1797538511.8422523,
-    "seen": 1797571438.4418318,
-    "ast_hash": "780da153a677e3bef800874fa8efb8f1",
+    "mtime": 1797696976.2769437,
+    "seen": 1797698227.6260738,
+    "ast_hash": "cd826c4684cc867a365ee62c34052573",
     "semantic_hash": ""
   },
   "lib/features/auth/presentation/pages/otp_page.dart": {
@@ -474,9 +474,9 @@
     "semantic_hash": ""
   },
   "lib/features/booking_confirmation/presentation/pages/review_confirm_page.dart": {
-    "mtime": 1797538898.2437143,
-    "seen": 1797571438.4418817,
-    "ast_hash": "27f3ca15e9174565e7933fa1e15cf0e0",
+    "mtime": 1797696886.62778,
+    "seen": 1797698227.626126,
+    "ast_hash": "61e5ab7d5ba09a949daee2fe585683df",
     "semantic_hash": ""
   },
   "lib/features/booking_confirmation/presentation/widgets/billing_summary_card.dart": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "lib/features/booking_confirmation/presentation/widgets/booking_details_bottom_sheet.dart": {
-    "mtime": 1797362672.2243416,
-    "seen": 1797364396.577762,
-    "ast_hash": "337eb635fba113bd3606e4827edb5853",
+    "mtime": 1797696913.6695917,
+    "seen": 1797698227.626132,
+    "ast_hash": "39425b2ce569270f35bbd14a92907ebb",
     "semantic_hash": ""
   },
   "lib/features/booking_confirmation/presentation/widgets/coupon_card.dart": {
@@ -498,9 +498,9 @@
     "semantic_hash": "231b3bc2fa0ad5bdd923ca819de2db62"
   },
   "lib/features/booking_confirmation/presentation/widgets/coupons_bottom_sheet.dart": {
-    "mtime": 1797538471.598877,
-    "seen": 1797571438.4418924,
-    "ast_hash": "034db14b6219b77d6099cd9a0482c6cb",
+    "mtime": 1797697605.501999,
+    "seen": 1797698227.6261368,
+    "ast_hash": "ca96004283e7d07420f7048784195dcf",
     "semantic_hash": ""
   },
   "lib/features/booking_confirmation/presentation/widgets/guest_shimmers.dart": {
@@ -582,9 +582,9 @@
     "semantic_hash": "1e01c7fdc88386da253872a3d6a424fa"
   },
   "lib/features/bookings/presentation/pages/bookings_page.dart": {
-    "mtime": 1797538566.5187328,
-    "seen": 1797571438.4419138,
-    "ast_hash": "75c94dfa48b3972320fb4edaa14330a5",
+    "mtime": 1797697054.1007555,
+    "seen": 1797698227.6261675,
+    "ast_hash": "74f62c43bdc779ab70f3257e8a766a60",
     "semantic_hash": ""
   },
   "lib/features/bookings/presentation/widgets/bookings_shimmer.dart": {
@@ -900,9 +900,9 @@
     "semantic_hash": ""
   },
   "lib/features/home/presentation/pages/home_page.dart": {
-    "mtime": 1797538650.3855782,
-    "seen": 1797571438.4419923,
-    "ast_hash": "13149d6c3e4c53606cd9bb57b4f6ff95",
+    "mtime": 1797696864.1371617,
+    "seen": 1797698227.6262555,
+    "ast_hash": "ff4fdfd9d93404b6592b02952efb560f",
     "semantic_hash": ""
   },
   "lib/features/home/presentation/pages/services_at_49_page.dart": {
@@ -1086,15 +1086,15 @@
     "semantic_hash": ""
   },
   "lib/features/profile/presentation/pages/support.dart": {
-    "mtime": 1797492789.0253732,
-    "seen": 1797498066.834679,
-    "ast_hash": "f96eb860514bef0456179445e1d468f3",
+    "mtime": 1797697560.698573,
+    "seen": 1797698227.626316,
+    "ast_hash": "59c865a24c033b1ac70ad9fa552c1149",
     "semantic_hash": ""
   },
   "lib/features/profile/presentation/pages/support_screens/cancellation.dart": {
-    "mtime": 1797362672.2393417,
-    "seen": 1797364396.5780385,
-    "ast_hash": "b596ba1af3480e0f829430fd68225e19",
+    "mtime": 1797697566.942098,
+    "seen": 1797698227.6263185,
+    "ast_hash": "dcd165e8b727846a56142342bb4d23ef",
     "semantic_hash": ""
   },
   "lib/features/profile/presentation/pages/support_screens/dev_info.dart": {
@@ -1200,9 +1200,9 @@
     "semantic_hash": "e3a23ddd4aa0fb2fde4b36e7d0df52ef"
   },
   "lib/features/salon_details/presentation/pages/salon_details_page.dart": {
-    "mtime": 1797538785.456905,
-    "seen": 1797571438.442072,
-    "ast_hash": "1ddc1034ede3c66a523e56a1705314af",
+    "mtime": 1797696700.0974414,
+    "seen": 1797698227.6263516,
+    "ast_hash": "0eb37631e6be79bb5badc77ed98c232e",
     "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/utils/salon_share.dart": {
@@ -1218,10 +1218,10 @@
     "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/widgets/location_widget.dart": {
-    "mtime": 1797362514.308529,
-    "seen": 1797364396.5780942,
-    "ast_hash": "7e32592844d9b5669139f863d8627534",
-    "semantic_hash": "7e32592844d9b5669139f863d8627534"
+    "mtime": 1797696678.4538674,
+    "seen": 1797698227.6263587,
+    "ast_hash": "7df47235bdd2dbd607b428d58d96f665",
+    "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/widgets/salon_all_reviews_sheet.dart": {
     "mtime": 1797362514.308529,
@@ -1242,9 +1242,9 @@
     "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/widgets/salon_details_sections.dart": {
-    "mtime": 1797499660.1682794,
-    "seen": 1797509197.5601888,
-    "ast_hash": "1fd0c1c336d6bfb695f8b703d08fd157",
+    "mtime": 1797696678.453503,
+    "seen": 1797698227.6263638,
+    "ast_hash": "2343bc8ad749b23caf942040c7cb69ea",
     "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/widgets/salon_details_shimmers.dart": {
@@ -1260,9 +1260,9 @@
     "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/widgets/salon_header_section.dart": {
-    "mtime": 1797497914.7834206,
-    "seen": 1797498066.8347108,
-    "ast_hash": "050b4dfcd39fe63df2949a2032711c69",
+    "mtime": 1797696720.5240262,
+    "seen": 1797698227.6263673,
+    "ast_hash": "02903604e3b5c496fa13fef697039d05",
     "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/widgets/salon_reviews_section.dart": {
@@ -1272,9 +1272,9 @@
     "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/widgets/salon_services_section.dart": {
-    "mtime": 1797538785.4572814,
-    "seen": 1797571438.4420836,
-    "ast_hash": "96b089d19db2b0264fabfbb9944708a2",
+    "mtime": 1797696608.446221,
+    "seen": 1797698227.626371,
+    "ast_hash": "a88ad6409172d32316da383a46f6d296",
     "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/widgets/salon_team_section.dart": {
@@ -1362,9 +1362,9 @@
     "semantic_hash": "6c400774bcefddb7bd46ba3e7438682e"
   },
   "lib/features/salon_search/presentation/pages/salon_search_page.dart": {
-    "mtime": 1797507583.664989,
-    "seen": 1797509197.5602121,
-    "ast_hash": "234f2ae459183310da3c47b78dc133ad",
+    "mtime": 1797697579.3419569,
+    "seen": 1797698227.6263862,
+    "ast_hash": "10eabc2851a24fef9f2c587cb629d820",
     "semantic_hash": ""
   },
   "lib/features/salon_search/presentation/widgets/map_marker_manager.dart": {
@@ -1452,10 +1452,10 @@
     "semantic_hash": "846e2e044e4272970d8b9ec2cf045919"
   },
   "lib/features/splash/presentation/pages/splash_page.dart": {
-    "mtime": 1797362514.3141246,
-    "seen": 1797364396.578187,
-    "ast_hash": "07a37c8094b273bf16474a595c6bb862",
-    "semantic_hash": "07a37c8094b273bf16474a595c6bb862"
+    "mtime": 1797696944.394429,
+    "seen": 1797698227.6264074,
+    "ast_hash": "bf8d8ebcf9f263a412c02b0c99110ea4",
+    "semantic_hash": ""
   },
   "lib/features/widgets/add_rating_dialogue.dart": {
     "mtime": 1797362514.3141246,
@@ -1614,10 +1614,10 @@
     "semantic_hash": "e82c732ed011fb8c6e0fdf4b80e835f3"
   },
   "lib/shared/widgets/category_image.dart": {
-    "mtime": 1797362514.3171654,
-    "seen": 1797364396.5782473,
-    "ast_hash": "8eb4690c5795b3ab20462981ab377575",
-    "semantic_hash": "8eb4690c5795b3ab20462981ab377575"
+    "mtime": 1797696743.6012938,
+    "seen": 1797698227.6264408,
+    "ast_hash": "7fe73b22a4308ed04dfda19f2d437ef7",
+    "semantic_hash": ""
   },
   "lib/shared/widgets/coupon_applied_dialog.dart": {
     "mtime": 1797362514.3171654,
@@ -2046,10 +2046,10 @@
     "semantic_hash": "f4fe986a40661a0c48cf3d8ef96061d3"
   },
   "lib/features/app_launch/presentation/pages/app_launch_flow_page.dart": {
-    "mtime": 1797362672.222288,
-    "seen": 1797364396.577655,
-    "ast_hash": "493aed225932d895ec2a7fe87ba18214",
-    "semantic_hash": "493aed225932d895ec2a7fe87ba18214"
+    "mtime": 1797696940.478709,
+    "seen": 1797698227.6260455,
+    "ast_hash": "f64dab74b9e8b52e9c223e3a35c0e324",
+    "semantic_hash": ""
   },
   "lib/features/app_launch/presentation/pages/app_launch_home_skeleton_view.dart": {
     "mtime": 1797362672.222288,
@@ -2664,9 +2664,9 @@
     "semantic_hash": ""
   },
   "lib/features/booking_confirmation/presentation/widgets/review_booking_summary_card.dart": {
-    "mtime": 1797506563.7790647,
-    "seen": 1797509197.5599856,
-    "ast_hash": "6699be1c8be8b4383f2cb5d275c71f65",
+    "mtime": 1797696892.541377,
+    "seen": 1797698227.626144,
+    "ast_hash": "dcdba9211b7f797d7df88c8096129410",
     "semantic_hash": ""
   },
   "lib/features/booking_confirmation/presentation/widgets/review_coupon_section.dart": {
@@ -2676,9 +2676,9 @@
     "semantic_hash": ""
   },
   "lib/features/bookings/presentation/pages/booking_details_page.dart": {
-    "mtime": 1797538566.519165,
-    "seen": 1797571438.4419112,
-    "ast_hash": "4be32e313b0e2c159eb0830cd1dfb4eb",
+    "mtime": 1797697078.2502613,
+    "seen": 1797698227.6261652,
+    "ast_hash": "88e37ff46d3be2b905c0dc6d5ef31e81",
     "semantic_hash": ""
   },
   "lib/features/bookings/presentation/pages/cancel_booking_page.dart": {
@@ -2706,9 +2706,9 @@
     "semantic_hash": ""
   },
   "lib/features/bookings/presentation/widgets/past_booking_card.dart": {
-    "mtime": 1797538566.5189252,
-    "seen": 1797571438.441927,
-    "ast_hash": "106b56fc4409f86e46bbe8b99f0fc7fa",
+    "mtime": 1797697060.1151826,
+    "seen": 1797698227.6261747,
+    "ast_hash": "266931471b28950f57c939e29eb78b94",
     "semantic_hash": ""
   },
   "lib/features/bookings/presentation/widgets/upcoming_booking_card.dart": {
@@ -2718,9 +2718,9 @@
     "semantic_hash": ""
   },
   "lib/features/category/presentation/widgets/category_salon_row.dart": {
-    "mtime": 1797447515.4228761,
-    "seen": 1797449009.2650027,
-    "ast_hash": "cffcaa03192973e0d68ababb008bc0b9",
+    "mtime": 1797696838.338981,
+    "seen": 1797698227.6261961,
+    "ast_hash": "23d33b35ef7a482c6822907eaf681965",
     "semantic_hash": ""
   },
   "lib/features/favorites/favorites_feature_flags.dart": {
@@ -2730,9 +2730,9 @@
     "semantic_hash": ""
   },
   "lib/features/favorites/presentation/widgets/favorite_salon_card.dart": {
-    "mtime": 1797539011.2020557,
-    "seen": 1797571438.441972,
-    "ast_hash": "480b1150f1afd87b30d3a78c7583143b",
+    "mtime": 1797696855.965123,
+    "seen": 1797698227.626232,
+    "ast_hash": "cf978c82d9fedbe7f9e7feaefc837f0a",
     "semantic_hash": ""
   },
   "lib/features/home/data/datasources/welcome_offer_datasource.dart": {
@@ -2748,9 +2748,9 @@
     "semantic_hash": ""
   },
   "lib/features/home/presentation/widgets/filters_sheet.dart": {
-    "mtime": 1797499816.9789445,
-    "seen": 1797509197.5601008,
-    "ast_hash": "4c9f3ee1d8df6fb888f193522791533a",
+    "mtime": 1797696873.2292912,
+    "seen": 1797698227.6262615,
+    "ast_hash": "f5af480611974c7550eede3969e7cf88",
     "semantic_hash": ""
   },
   "lib/features/home/presentation/widgets/home_category_grid.dart": {
@@ -2772,27 +2772,27 @@
     "semantic_hash": ""
   },
   "lib/features/home/presentation/widgets/home_salon_card.dart": {
-    "mtime": 1797539004.787227,
-    "seen": 1797571438.4420063,
-    "ast_hash": "32734e86efbe638a50fd09d7d35ed015",
+    "mtime": 1797696720.5238078,
+    "seen": 1797698227.6262686,
+    "ast_hash": "2f1dae9bb420c7bb52d7799aa7f74735",
     "semantic_hash": ""
   },
   "lib/features/home/presentation/widgets/home_sort_sheet.dart": {
-    "mtime": 1797499816.9845924,
-    "seen": 1797509197.5601149,
-    "ast_hash": "64616ab0f1aeff6c5760b9a51399de3b",
+    "mtime": 1797696873.2294514,
+    "seen": 1797698227.6262722,
+    "ast_hash": "6f9ae1ed538a66196c21597a1f3ecf97",
     "semantic_hash": ""
   },
   "lib/features/home/presentation/widgets/popular_services_rail.dart": {
-    "mtime": 1797362672.2353415,
-    "seen": 1797364396.5779543,
-    "ast_hash": "7e27614701c14ab501c979b145203c9c",
+    "mtime": 1797696608.4459553,
+    "seen": 1797698227.6262746,
+    "ast_hash": "1bd5a404e788067cd080cb045433cca9",
     "semantic_hash": ""
   },
   "lib/features/home/presentation/widgets/salon_list_header.dart": {
-    "mtime": 1797499845.638828,
-    "seen": 1797509197.5601199,
-    "ast_hash": "6c6e7f6b5ac17f32aebf820dbac73da4",
+    "mtime": 1797696873.2297363,
+    "seen": 1797698227.626277,
+    "ast_hash": "c66a1d11608ba7b9925c8ba348c5e752",
     "semantic_hash": ""
   },
   "lib/features/home/presentation/widgets/welcome_offer_dialog.dart": {
@@ -2826,9 +2826,9 @@
     "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/widgets/gloup_flash_card.dart": {
-    "mtime": 1797507463.9183438,
-    "seen": 1797509197.5601828,
-    "ast_hash": "4cb4de813d7503c82907e8c1ed5d9f2d",
+    "mtime": 1797696608.4451418,
+    "seen": 1797698227.6263564,
+    "ast_hash": "467f61154fc37196f17472d20605fe88",
     "semantic_hash": ""
   },
   "lib/features/salon_details/presentation/widgets/services_filter_sheet.dart": {
@@ -2898,9 +2898,9 @@
     "semantic_hash": ""
   },
   "pubspec.yaml": {
-    "mtime": 1797507544.541425,
-    "seen": 1797509197.5602977,
-    "ast_hash": "19249378fec4976b1a8c53853c366826",
+    "mtime": 1797571650.3999808,
+    "seen": 1797698227.626493,
+    "ast_hash": "00add0f6b0931f6fbd94423ec9067c00",
     "semantic_hash": ""
   },
   "scripts/local_testing.sh": {
@@ -4656,9 +4656,9 @@
     "semantic_hash": ""
   },
   "test/features/salon_details/salon_services_filter_test.dart": {
-    "mtime": 1797447515.4278762,
-    "seen": 1797449009.2653341,
-    "ast_hash": "1e65ff284f3d13c748075da2ae9a6e9f",
+    "mtime": 1797696546.963412,
+    "seen": 1797698227.6265535,
+    "ast_hash": "ada7eb7e2bd9cd32e35e8f64ee5a3f08",
     "semantic_hash": ""
   },
   "docs/backend-1m-user-readiness.md": {
@@ -4686,15 +4686,15 @@
     "semantic_hash": ""
   },
   "lib/core/utils/duration_utils.dart": {
-    "mtime": 1797362672.2206233,
-    "seen": 1797364396.5776136,
-    "ast_hash": "45f31ac98d900660a88ae44af30191bb",
+    "mtime": 1797696577.2103102,
+    "seen": 1797698227.6260135,
+    "ast_hash": "412c2de583c9f91f655c78f37d5ed2e6",
     "semantic_hash": ""
   },
   "test/features/qa_bug_fixes_test.dart": {
-    "mtime": 1797447534.558719,
-    "seen": 1797449009.2653291,
-    "ast_hash": "966bea01e7157a260a88f190f33cff5c",
+    "mtime": 1797696580.5952637,
+    "seen": 1797698227.6265488,
+    "ast_hash": "4161e5e01492d23105c92abea95ef40f",
     "semantic_hash": ""
   },
   "lib/features/banner_offers/data/datasources/banner_offer_remote_datasource.dart": {
@@ -4740,15 +4740,15 @@
     "semantic_hash": ""
   },
   "lib/features/banner_offers/presentation/widgets/offer_salon_row_card.dart": {
-    "mtime": 1797365377.2724886,
-    "seen": 1797365740.675082,
-    "ast_hash": "32517082ace5e226a5ff2806cc379a7b",
+    "mtime": 1797696613.7307878,
+    "seen": 1797698227.6260905,
+    "ast_hash": "e1f2193e901260a90b35672a8dfc13c5",
     "semantic_hash": ""
   },
   "lib/features/banner_offers/presentation/widgets/signature_salon_card.dart": {
-    "mtime": 1797365377.1154888,
-    "seen": 1797365740.6750844,
-    "ast_hash": "a3a5aedc57d80dae2a9e12316c752061",
+    "mtime": 1797696613.731075,
+    "seen": 1797698227.6260917,
+    "ast_hash": "95fa46741706f484b53677105c7f5896",
     "semantic_hash": ""
   },
   "test/features/banner_offers/banner_offer_page_test.dart": {
