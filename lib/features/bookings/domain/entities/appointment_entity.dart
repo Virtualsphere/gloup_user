@@ -4,11 +4,19 @@ class AppointmentItemEntity {
   final String serviceName;
   final String serviceDuration;
 
+  /// Price before the salon's own discount (null when the server doesn't send it).
+  final double? listAmount;
+
+  /// 'male' / 'female' / 'unisex' when known.
+  final String? serviceFor;
+
   const AppointmentItemEntity({
     required this.amount,
     required this.serviceId,
     required this.serviceName,
     required this.serviceDuration,
+    this.listAmount,
+    this.serviceFor,
   });
 }
 
@@ -39,6 +47,8 @@ class AppointmentEntity {
   final double gst;
   final double platformFee;
   final bool isWallet;
+  final double walletUsed;
+  final String? couponCode;
   final String? paymentId;
   final double userRating;
   final double? refundAmount;
@@ -74,6 +84,8 @@ class AppointmentEntity {
     this.gst = 0,
     this.platformFee = 3,
     this.isWallet = false,
+    this.walletUsed = 0,
+    this.couponCode,
     this.paymentId,
     this.userRating = 0,
     this.refundAmount,
@@ -95,13 +107,24 @@ class AppointmentEntity {
     return (((id * 7919 + storeId * 104729) % 9000) + 1000).toString();
   }
 
-  double get payableAmount => discountedAmount > 0 ? discountedAmount : totalAmount;
+  double get payableAmount {
+    if (totalAmount > 0) return totalAmount;
+    final itemsSum = items.fold<double>(0, (s, i) => s + i.amount);
+    final computed = itemsSum - discountedAmount + gst + platformFee;
+    return computed > 0 ? computed : 0;
+  }
 
   int get totalDurationMinutes {
     var total = 0;
     for (final item in items) {
       final raw = item.serviceDuration.toLowerCase().trim();
       if (raw.isEmpty) continue;
+      // The server sends "HH:MM:SS" (e.g. "02:00:00"): read as hours and minutes.
+      final clock = RegExp(r'^(\d+):(\d{1,2})(?::\d{1,2})?$').firstMatch(raw);
+      if (clock != null) {
+        total += (int.parse(clock.group(1)!) * 60) + int.parse(clock.group(2)!);
+        continue;
+      }
       final hrMatch = RegExp(r'(\d+)\s*(h|hr|hrs|hour|hours)').firstMatch(raw);
       final minMatch = RegExp(r'(\d+)\s*(m|min|mins|minute|minutes)').firstMatch(raw);
       if (hrMatch != null || minMatch != null) {

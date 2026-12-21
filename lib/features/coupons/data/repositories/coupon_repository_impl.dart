@@ -14,13 +14,21 @@ class CouponRepositoryImpl implements CouponRepository {
   CouponRepositoryImpl(this.dataSource, this.networkInfo);
 
   @override
-  Future<Either<Failure, List<CouponEntity>>> getActiveCoupons() async {
+  Future<Either<Failure, List<CouponEntity>>> getActiveCoupons({
+    int? storeId,
+    String? city,
+    List<int>? serviceIds,
+  }) async {
     final disconnected =
         await leftIfDisconnected<List<CouponEntity>>(networkInfo);
     if (disconnected != null) return disconnected;
 
     try {
-      final coupons = await dataSource.getActiveCoupons();
+      final coupons = await dataSource.getActiveCoupons(
+        storeId: storeId,
+        city: city,
+        serviceIds: serviceIds,
+      );
       return Right(coupons);
     } on NetworkException catch (e) {
       return Left(NetworkFailure(e.message));

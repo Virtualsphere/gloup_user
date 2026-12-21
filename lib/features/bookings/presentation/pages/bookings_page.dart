@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
+import 'package:tressy/shared/domain/entities/salon_entity.dart';
+import 'package:tressy/features/home/presentation/widgets/home_salon_card.dart';
+import 'package:tressy/features/home/presentation/bloc/home_bloc.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tressy/core/constants/app_colors.dart';
@@ -18,8 +23,8 @@ import 'package:tressy/features/bookings/presentation/widgets/bookings_shimmer.d
 import 'package:tressy/features/bookings/presentation/widgets/cancelled_booking_card.dart';
 import 'package:tressy/features/bookings/presentation/widgets/past_booking_card.dart';
 import 'package:tressy/features/bookings/presentation/widgets/upcoming_booking_card.dart';
-import 'package:tressy/features/profile/presentation/model/review_data.dart';
-import 'package:tressy/features/widgets/add_rating_dialogue.dart';
+import 'package:tressy/features/bookings/presentation/widgets/zeno_pay_banner.dart';
+import 'package:tressy/features/my_reviews/rate_visit_page.dart';
 import 'package:tressy/shared/widgets/custom_toast.dart';
 import 'package:tressy/shared/widgets/login_required_widget.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -63,12 +68,25 @@ class _BookingsPageState extends State<BookingsPage>
   }
 
   Future<void> _loadPendingReviews() async {
-    final pending = await ReviewService.fetchPendingReviews();
+    // My reviews too: a visit the user already rated shows "You rated ★N"
+    // (Figma 22b) instead of a bare "Completed".
+    final results = await Future.wait([
+      ReviewService.fetchPendingReviews(),
+      ReviewService.fetchMyReviews(limit: 50),
+    ]);
     if (!mounted) return;
+    final pending = results[0] as List<PendingReview>;
+    final mine = results[1] as MyReviewsResult?;
     setState(() {
       _pendingReviewStoreIds
         ..clear()
         ..addAll(pending.map((e) => e.storeId));
+      for (final review in mine?.reviews ?? const <UserReview>[]) {
+        if (review.rating > 0) {
+          _reviewedStoreIds.add(review.storeId);
+          _localRatings.putIfAbsent(review.storeId, () => review.rating);
+        }
+      }
       _pendingReviewsLoaded = true;
     });
   }
@@ -88,47 +106,45 @@ class _BookingsPageState extends State<BookingsPage>
     AppointmentEntity appointment, {
     int initialRating = 0,
   }) async {
-    int submittedRating = initialRating;
-    final submitted = await AddRatingDialogue().showAddReviewDialogue(
-      context: context,
-      reviewData: ReviewData(
-        storeId: appointment.storeId,
-        storeName: appointment.salonName,
-        rating: initialRating,
-        reviewDescription: '',
+    final submittedRating =
+        await Navigator.of(context, rootNavigator: true).push<int?>(
+      MaterialPageRoute<int?>(
+        builder: (_) => RateVisitPage(
+          args: RateVisitArgs.fromAppointment(
+            appointment,
+            initialRating: initialRating,
+          ),
+        ),
       ),
-      isEditReview: false,
-      onSubmit: (rating, description) async {
-        submittedRating = rating.round();
-        return ReviewService.submitReview(
-          storeId: appointment.storeId,
-          rating: rating,
-          description: description,
-        );
-      },
     );
 
+    if (!mounted || submittedRating == null) return;
+    setState(() {
+      _reviewedStoreIds.add(appointment.storeId);
+      _pendingReviewStoreIds.remove(appointment.storeId);
+      _localRatings[appointment.storeId] = submittedRating.toDouble();
+    });
+    await LocalStorageService.dismissPendingReviewAppointment(appointment.id);
     if (!mounted) return;
-    if (submitted == true) {
-      setState(() {
-        _reviewedStoreIds.add(appointment.storeId);
-        _pendingReviewStoreIds.remove(appointment.storeId);
-        _localRatings[appointment.storeId] =
-            submittedRating > 0 ? submittedRating.toDouble() : 5.0;
-      });
-      CustomToast.showSuccess(context, 'Thanks for your review!');
-    } else if (submitted == false) {
-      CustomToast.showError(
-        context,
-        'Could not submit review. Please try again.',
-      );
-    }
+    CustomToast.showSuccess(context, 'Thanks for your review!');
   }
 
   Future<void> _openMapsDirections(AppointmentEntity appointment) async {
     final lat = double.tryParse(appointment.latitude);
     final lng = double.tryParse(appointment.longitude);
     final hasCoords = lat != null && lng != null && lat != 0 && lng != 0;
+    // In-app route; the Maps search is only for a salon without a map pin.
+    if (hasCoords) {
+      await SalonRoutePage.open(
+        context,
+        salonName: appointment.salonName,
+        salonLat: lat,
+        salonLng: lng,
+        address: appointment.shortAddress,
+        phone: appointment.storePhone,
+      );
+      return;
+    }
     final uri = hasCoords
         ? Uri.parse(
             'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
@@ -148,8 +164,10 @@ class _BookingsPageState extends State<BookingsPage>
     await launchUrl(Uri(scheme: 'tel', path: phone));
   }
 
+  // Detail and reschedule screens are full-screen (Figma 23 / 29): open them on the
+  // root navigator so the bottom nav bar does not stay on screen.
   void _openDetails(AppointmentEntity appointment) {
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => BookingDetailsPage(
           appointment: appointment,
@@ -161,7 +179,7 @@ class _BookingsPageState extends State<BookingsPage>
   }
 
   void _openReschedule(AppointmentEntity appointment) {
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => RescheduleBookingPage(appointment: appointment),
       ),
@@ -175,6 +193,34 @@ class _BookingsPageState extends State<BookingsPage>
         'salonId': appointment.storeId.toString(),
         'salonName': appointment.salonName,
       },
+    );
+  }
+
+  void _showZenoPayInfo() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const Padding(
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Pay at the salon with Zeno Pay',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Scan the salon\'s Zeno Pay QR when you pay after your visit and '
+              'get 2x cashback up to ₹100. Terms and conditions apply.',
+              style: TextStyle(fontSize: 14, height: 1.4),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -216,12 +262,12 @@ class _BookingsPageState extends State<BookingsPage>
   Widget _buildContent(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final bgColor =
-        isDarkMode ? AppColors.backgroundDark : const Color(0xFFF4F5F7);
+        isDarkMode ? AppColors.backgroundDark : const Color(0xFFF3F4F6);
     final headerBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
     final borderColor =
         isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB);
     final titleColor =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF262A30);
     final mutedColor =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
@@ -253,7 +299,11 @@ class _BookingsPageState extends State<BookingsPage>
                       ),
                       TabBar(
                         controller: _tabController,
-                        isScrollable: false,
+                        isScrollable: true,
+                        tabAlignment: TabAlignment.start,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        labelPadding:
+                            const EdgeInsets.symmetric(horizontal: 12),
                         indicatorColor: titleColor,
                         indicatorWeight: 2.2,
                         indicatorSize: TabBarIndicatorSize.label,
@@ -360,11 +410,48 @@ class _BookingsPageState extends State<BookingsPage>
     Color mutedColor,
   ) {
     if (upcoming.isEmpty) {
-      return _EmptyBookingsView(
-        label: 'No upcoming bookings',
-        subtitle: 'Book a salon visit and track it live here.',
-        mutedColor: mutedColor,
-        onExplore: () => GoRouter.of(context).go(RouteNames.home),
+      // Figma 37: the empty state plus a few salons to book from.
+      final popular = context
+          .select<HomeBloc, List<SalonEntity>>((b) => b.state.recommendedSalons)
+          .take(3)
+          .toList();
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+        children: [
+          _EmptyBookingsView(
+            label: 'No upcoming bookings',
+            subtitle: 'Your next glow-up is just a few taps away.',
+            mutedColor: mutedColor,
+            actionLabel: 'Find salons',
+            onExplore: () => GoRouter.of(context).go(RouteNames.home),
+          ),
+          if (popular.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Popular near you',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: titleColor,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final salon in popular)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: HomeSalonCard(
+                  salon: salon,
+                  onTap: () => GoRouter.of(context).push(
+                    RouteNames.salonDetails,
+                    extra: {
+                      'salonId': salon.id,
+                      'salonName': salon.salonName,
+                    },
+                  ),
+                ),
+              ),
+          ],
+        ],
       );
     }
 
@@ -378,6 +465,8 @@ class _BookingsPageState extends State<BookingsPage>
       child: ListView(
         padding: const EdgeInsets.only(top: 14, bottom: 24),
         children: [
+          ZenoPayBanner(onKnowMore: _showZenoPayInfo),
+          const SizedBox(height: 14),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
@@ -552,6 +641,9 @@ class _BookingsPageState extends State<BookingsPage>
               ),
             ),
           ),
+          // The salon-cancelled refund + credit promise is not backed by the current
+          // partner app flow yet.
+          if (FeatureFlags.partnerV2Ready)
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -575,12 +667,14 @@ class _EmptyBookingsView extends StatelessWidget {
   final String subtitle;
   final Color mutedColor;
   final VoidCallback? onExplore;
+  final String actionLabel;
 
   const _EmptyBookingsView({
     required this.label,
     required this.subtitle,
     required this.mutedColor,
     this.onExplore,
+    this.actionLabel = 'Explore salons',
   });
 
   @override
@@ -612,13 +706,13 @@ class _EmptyBookingsView extends StatelessWidget {
               ElevatedButton(
                 onPressed: onExplore,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1B1E23),
+                  backgroundColor: const Color(0xFF262A30),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text('Explore salons'),
+                child: Text(actionLabel),
               ),
             ],
           ],

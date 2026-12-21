@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/features/home/domain/entities/filter_state.dart';
 
@@ -22,6 +23,18 @@ class SalonListHeader extends StatelessWidget {
   /// Rating, so it is off by default.
   final bool showOffersChip;
 
+  /// Nearest quick pick (shown on Home by default).
+  final bool showNearestChip;
+
+  /// Gender quick pick (Figma 5-2 Category page shows Gender next to Sort).
+  final bool showGenderChip;
+
+  /// Open now quick pick (Search and Category lists).
+  final bool showOpenNowChip;
+
+  /// Optional custom handler for the Gender chip; cycles when omitted.
+  final VoidCallback? onGenderTap;
+
   const SalonListHeader({
     super.key,
     required this.totalRecords,
@@ -31,9 +44,82 @@ class SalonListHeader extends StatelessWidget {
     this.onFiltersTap,
     this.showHeading = true,
     this.showOffersChip = false,
+    this.showNearestChip = true,
+    this.showGenderChip = false,
+    this.showOpenNowChip = false,
+    this.onGenderTap,
   });
 
   static const double ratingQuickPick = 4.0;
+
+  static String _genderLabel(GenderFilter? g) => switch (g) {
+        GenderFilter.male => 'Male',
+        GenderFilter.female => 'Female',
+        GenderFilter.unisex => 'Unisex',
+        null => 'Gender',
+      };
+
+  /// The chip has a chevron, so it opens a list instead of silently cycling.
+  Future<void> _pickGender(BuildContext context) async {
+    const any = Object();
+    final picked = await showModalBottomSheet<Object>(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: HomeDesignTokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(HomeDesignTokens.sheetTopRadius.r),
+        ),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 8.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Salons for',
+                style: GoogleFonts.inter(
+                  fontSize: 18.sp,
+                  fontWeight: FontWeight.w700,
+                  color: HomeDesignTokens.textPrimary,
+                ),
+              ),
+              SizedBox(height: 8.h),
+              for (final option in <(String, Object)>[
+                ('Everyone', any),
+                for (final g in GenderFilter.values) (_genderLabel(g), g),
+              ])
+                ListTile(
+                  key: Key('gender_option_${option.$2 == any ? 'any' : (option.$2 as GenderFilter).name}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    option.$1,
+                    style: GoogleFonts.inter(
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w500,
+                      color: HomeDesignTokens.textPrimary,
+                    ),
+                  ),
+                  trailing: (option.$2 == any
+                              ? filters.gender == null
+                              : filters.gender == option.$2)
+                      ? const Icon(Icons.check_rounded,
+                          color: HomeDesignTokens.accentBlue)
+                      : null,
+                  onTap: () => Navigator.of(sheetContext).pop(option.$2),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null) return;
+    onChanged(picked == any
+        ? filters.copyWith(clearGender: true)
+        : filters.copyWith(gender: picked as GenderFilter));
+  }
 
   static String countLabel(int total) =>
       total == 1 ? '1 salon around you' : '$total salons around you';
@@ -47,7 +133,9 @@ class SalonListHeader extends StatelessWidget {
   String get _sortLabel {
     switch (filters.sort) {
       case SalonSort.relevance:
-        return 'Sort';
+        // Without a separate Nearest chip (Category / Search) the button names the
+        // active sort: relevance is already ordered nearest-first.
+        return showNearestChip ? 'Sort' : 'Sort: Nearest';
       case SalonSort.distance:
         return 'Sort: Nearest';
       case SalonSort.rating:
@@ -63,6 +151,7 @@ class SalonListHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -82,7 +171,9 @@ class SalonListHeader extends StatelessWidget {
                 height: 24 / 18,
                 letterSpacing: -0.2,
                 fontWeight: FontWeight.w700,
-                color: HomeDesignTokens.textPrimary,
+                color: isDark
+                    ? AppColors.textPrimaryDark
+                    : HomeDesignTokens.textPrimary,
               ),
             ),
           ),
@@ -112,14 +203,23 @@ class SalonListHeader extends StatelessWidget {
                 selected: !_nearest,
                 onTap: onSortTap,
               ),
-              _Chip(
-                key: const Key('chip_nearest'),
-                label: 'Nearest',
-                selected: _nearest,
-                onTap: () => onChanged(filters.copyWith(
-                  sort: SalonSort.distance,
-                )),
-              ),
+              if (showGenderChip)
+                _Chip(
+                  key: const Key('chip_gender'),
+                  label: _genderLabel(filters.gender),
+                  trailingIcon: Icons.keyboard_arrow_down_rounded,
+                  selected: filters.gender != null,
+                  onTap: onGenderTap ?? () => _pickGender(context),
+                ),
+              if (showNearestChip)
+                _Chip(
+                  key: const Key('chip_nearest'),
+                  label: 'Nearest',
+                  selected: _nearest,
+                  onTap: () => onChanged(filters.copyWith(
+                    sort: SalonSort.distance,
+                  )),
+                ),
               _Chip(
                 key: const Key('chip_rating'),
                 label: 'Rating 4.0+',
@@ -130,6 +230,15 @@ class SalonListHeader extends StatelessWidget {
                       : filters.copyWith(minRating: ratingQuickPick),
                 ),
               ),
+              if (showOpenNowChip)
+                _Chip(
+                  key: const Key('chip_open_now'),
+                  label: 'Open now',
+                  selected: filters.openNow,
+                  onTap: () => onChanged(
+                    filters.copyWith(openNow: !filters.openNow),
+                  ),
+                ),
               if (showOffersChip)
                 _Chip(
                   key: const Key('chip_offers'),
@@ -173,7 +282,15 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? _selectedText : HomeDesignTokens.textPrimary;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final chipBg = isDark ? AppColors.surfaceDark : HomeDesignTokens.surface;
+    final chipBorder = isDark ? AppColors.borderDark : _border;
+    final chipText =
+        isDark ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
+    final selectedBg = isDark ? const Color(0xFF1E3A5F) : _selectedFill;
+    final selectedBorder = isDark ? const Color(0xFF60A5FA) : _selectedBorder;
+    final selectedText = isDark ? const Color(0xFF93C5FD) : _selectedText;
+    final fg = selected ? selectedText : chipText;
     return Padding(
       padding: EdgeInsets.only(right: 8.w),
       child: GestureDetector(
@@ -183,9 +300,9 @@ class _Chip extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 12.w),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? _selectedFill : HomeDesignTokens.surface,
+            color: selected ? selectedBg : chipBg,
             borderRadius: BorderRadius.circular(10.r),
-            border: Border.all(color: selected ? _selectedBorder : _border),
+            border: Border.all(color: selected ? selectedBorder : chipBorder),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

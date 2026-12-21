@@ -4,6 +4,7 @@ import 'package:lottie/lottie.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/features/category/domain/entities/category_entity.dart';
 import 'package:tressy/features/category/presentation/bloc/category_bloc.dart';
 import 'package:tressy/features/category/presentation/bloc/category_event.dart';
@@ -21,6 +22,9 @@ class CategorySection extends StatefulWidget {
   final bool? isLoading; // Optional loading state
   final String? error; // Optional error message
 
+  /// Picture for the "All" chip; by default it borrows the first category's.
+  final String? allImageUrl;
+
   const CategorySection({
     super.key,
     this.onCategoryTap,
@@ -29,6 +33,7 @@ class CategorySection extends StatefulWidget {
     this.categories,
     this.isLoading,
     this.error,
+    this.allImageUrl,
   });
 
   @override
@@ -95,41 +100,44 @@ class _CategorySectionState extends State<CategorySection> {
   }) {
     final isDarkMode = context.theme.brightness == Brightness.dark;
     return Container(
-      height: 120,
-      color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
+      height: 108,
+      color: isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface,
       child: isLoading
           ? _buildCategoryShimmer()
           : error != null
               ? _buildErrorWidget(error)
               : Builder(builder: (context) {
                   final displayCategories = [
-                    const CategoryEntity(id: 'all', label: 'All', imageUrl: ''),
+                    // "All" borrows the first category's photo (Figma has no chair icon).
+                    CategoryEntity(
+                      id: 'all',
+                      label: 'All',
+                      imageUrl: widget.allImageUrl ??
+                          categories
+                              .map((c) => c.imageUrl)
+                              .firstWhere((u) => u.isNotEmpty, orElse: () => ''),
+                    ),
                     ...categories,
                   ];
-                  return Row(
-                    children: [
-                      // Sticky Premium Category
-                      // _buildPremiumCategory(context, isActive: _selectedIndex == 0),
-                      // Horizontally Scrollable Categories
-                      Expanded(
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          padding: EdgeInsets.only(right: AppSizes.paddingS),
-                          itemCount: displayCategories.length,
-                          itemBuilder: (context, index) {
-                            final category = displayCategories[index];
-                            return _buildCategory(
-                              context,
-                              category.label,
-                              category.imageUrl,
-                              id: category.id,
-                              index: index,
-                              apiCategories: categories,
-                            );
-                          },
-                        ),
-                      ),
-                    ],
+                  return ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: HomeDesignTokens.screenGutter,
+                      vertical: 6,
+                    ),
+                    itemCount: displayCategories.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      final category = displayCategories[index];
+                      return _buildCategory(
+                        context,
+                        category.label,
+                        category.imageUrl,
+                        id: category.id,
+                        index: index,
+                        apiCategories: categories,
+                      );
+                    },
                   );
                 }),
     );
@@ -219,24 +227,15 @@ class _CategorySectionState extends State<CategorySection> {
   }) {
     final isDarkMode = context.theme.brightness == Brightness.dark;
     final bool isActive = _selectedIndex == index;
+    final ringColor =
+        isDarkMode ? AppColors.primaryDarkTheme : HomeDesignTokens.textPrimary;
+    final textPrimary =
+        isDarkMode ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
+    final textSecondary =
+        isDarkMode ? AppColors.textSecondaryDark : HomeDesignTokens.textSecondary;
 
-    return Container(
-      width: 70,
-      margin: EdgeInsets.only(
-        left: AppSizes.paddingS,
-        top: AppSizes.paddingS,
-        bottom: 0,
-      ),
-      decoration: BoxDecoration(
-        border: widget.showActiveBorder
-            ? Border(
-                bottom: BorderSide(
-                  color: isActive ? context.primaryFill : Colors.transparent,
-                  width: 2.5,
-                ),
-              )
-            : null,
-      ),
+    return SizedBox(
+      width: 66,
       child: InkWell(
         onTap: () {
           setState(() {
@@ -244,58 +243,51 @@ class _CategorySectionState extends State<CategorySection> {
           });
           widget.onCategoryTap?.call(title, index, id);
         },
-        borderRadius: BorderRadius.circular(AppSizes.radiusM),
-        child: Padding(
-          padding: EdgeInsets.only(bottom: AppSizes.paddingM),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                  child: SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: ColoredBox(
-                      color: title == 'All'
-                          ? (isDarkMode
-                              ? AppColors.surfaceDark
-                              : const Color(0xFFF5F5F5))
-                          : (isDarkMode
-                              ? context.primaryFill.withValues(alpha: 0.08)
-                              : const Color(0xFFF3F4F6)),
-                      child: CategoryImage(
-                        categoryName: title,
-                        imageUrl: imageUrl,
-                        apiCategories: apiCategories,
-                        width: 64,
-                        height: 64,
-                        fit: title == 'All' ? BoxFit.contain : BoxFit.cover,
-                        isDarkMode: isDarkMode,
-                      ),
-                    ),
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 62,
+              height: 62,
+              padding: EdgeInsets.all(isActive && widget.showActiveBorder ? 2.5 : 0),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: isActive && widget.showActiveBorder
+                    ? Border.all(color: ringColor, width: 2)
+                    : null,
+              ),
+              child: ClipOval(
+                child: ColoredBox(
+                  color: isDarkMode
+                      ? AppColors.backgroundDark
+                      : HomeDesignTokens.pageBackground,
+                  child: CategoryImage(
+                    categoryName: title,
+                    imageUrl: imageUrl,
+                    apiCategories: apiCategories,
+                    width: 62,
+                    height: 62,
+                    fit: title == 'All' && imageUrl.isEmpty ? BoxFit.contain : BoxFit.cover,
+                    isDarkMode: isDarkMode,
                   ),
                 ),
               ),
-              SizedBox(height: AppSizes.spaceXS),
-              Text(
-                title,
-                style: context.textTheme.bodySmall?.copyWith(
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                  fontSize: AppSizes.fontS,
-                  color: context.onSurfaceEmphasis,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              style: context.textTheme.bodySmall?.copyWith(
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 12,
+                height: 1.15,
+                color: isActive ? textPrimary : textSecondary,
               ),
-            ],
-          ),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );

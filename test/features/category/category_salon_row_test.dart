@@ -12,6 +12,7 @@ SalonEntity _salon({
   OfferBadge? badge,
   int reviews = 86,
   double distance = 0.84,
+  String? salonType,
 }) =>
     SalonEntity(
       id: '3',
@@ -29,6 +30,7 @@ SalonEntity _salon({
       servicePrice: servicePrice,
       dynamicServices: services,
       offerBadge: badge,
+      salonType: salonType,
       categories: const [],
       languageCodes: const [],
     );
@@ -86,6 +88,32 @@ void main() {
       expect(p.price, 99);
       expect(p.mrp, 149);
     });
+
+    test('E2 prefers categoryName/synonym match over unrelated cheaper service', () {
+      final p = CategoryServicePrice.forSalon(
+        _salon(
+          services: [
+            {
+              'name': 'Eyebrow threading',
+              'categoryName': 'Threading',
+              'price': 49,
+              'discountedPrice': 39,
+            },
+            {
+              'name': 'Quick trim & wash',
+              'categoryName': 'Haircuts',
+              'price': 149,
+              'discountedPrice': 89,
+            },
+          ],
+          serviceName: 'Eyebrow threading',
+          servicePrice: 1999,
+        ),
+        'Haircut',
+      )!;
+      expect(p.name, 'Quick trim & wash');
+      expect(p.price, 89);
+    });
   });
 
   group('CategorySalonRow', () {
@@ -95,6 +123,7 @@ void main() {
       await tester.pumpWidget(_wrap(CategorySalonRow(
         salon: _salon(
           badge: const OfferBadge(percent: 0, flat: 50, label: '₹50 OFF'),
+          salonType: 'unisex',
           services: [
             {'name': 'Haircut', 'price': 149, 'discountedPrice': 99},
           ],
@@ -105,9 +134,10 @@ void main() {
       )));
       expect(find.text('₹50 OFF'), findsOneWidget);
       expect(find.text('4.3'), findsOneWidget);
-      expect(find.text('86 reviews · 0.8 km'), findsOneWidget);
-      expect(find.textContaining('Haircut from ₹99', findRichText: true),
-          findsOneWidget);
+      expect(find.text('86 · 0.8 km'), findsOneWidget);
+      expect(find.text('Anna Nagar · Unisex'), findsOneWidget);
+      expect(find.text('Haircut from'), findsOneWidget);
+      expect(find.textContaining('₹99', findRichText: true), findsOneWidget);
       expect(find.textContaining('₹149', findRichText: true), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('row_book')));

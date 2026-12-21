@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -38,12 +41,48 @@ class _LoginPageContent extends StatefulWidget {
 class _LoginPageContentState extends State<_LoginPageContent> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _phoneController = TextEditingController();
+  final FocusNode _phoneFocus = FocusNode();
+  final GlobalKey _continueKey = GlobalKey();
+  Timer? _revealTimer;
   bool _isLoading = false;
 
   @override
+  void initState() {
+    super.initState();
+    _phoneFocus.addListener(_revealContinueWhenTyping);
+  }
+
+  /// The keyboard covers the lower part of the page; scroll so Continue stays
+  /// above it once the keyboard has opened.
+  void _revealContinueWhenTyping() {
+    if (!_phoneFocus.hasFocus) return;
+    _revealTimer?.cancel();
+    _revealTimer = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      final target = _continueKey.currentContext;
+      if (target == null || !target.mounted) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.9,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
   void dispose() {
+    _revealTimer?.cancel();
+    _phoneFocus.dispose();
     _phoneController.dispose();
     super.dispose();
+  }
+
+  /// Skip / "Continue as guest": remembered, so the next launch opens Home
+  /// instead of asking again.
+  void _continueAsGuest() {
+    LocalStorageService.setBool(LocalStorageService.guestModeKey, true);
+    context.go(RouteNames.home);
   }
 
   void _handleLogin() {
@@ -139,9 +178,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                                 children: [
                                   GestureDetector(
                                     behavior: HitTestBehavior.opaque,
-                                    onTap: () {
-                                      context.go(RouteNames.home);
-                                    },
+                                    onTap: _continueAsGuest,
                                     child: Container(
                                       padding: EdgeInsets.symmetric(
                                         horizontal: 16.w,
@@ -412,6 +449,11 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                                           Expanded(
                                             child: TextFormField(
                                               controller: _phoneController,
+                                              focusNode: _phoneFocus,
+                                              // Keeps Continue (18 below the field)
+                                              // and its margin above the keyboard.
+                                              scrollPadding: EdgeInsets.only(
+                                                  bottom: 120.h),
                                               keyboardType:
                                                   TextInputType.phone,
                                               maxLength: 10,
@@ -516,6 +558,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
 
                                       // Continue Action Button
                                       SizedBox(
+                                        key: _continueKey,
                                         width: double.infinity,
                                         height: 52.h,
                                         child: ElevatedButton(
@@ -562,9 +605,7 @@ class _LoginPageContentState extends State<_LoginPageContent> {
                                       Center(
                                         child: GestureDetector(
                                           behavior: HitTestBehavior.opaque,
-                                          onTap: () {
-                                            context.go(RouteNames.home);
-                                          },
+                                          onTap: _continueAsGuest,
                                           child: Padding(
                                             padding: EdgeInsets.symmetric(
                                               horizontal: 16.w,

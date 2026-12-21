@@ -7,7 +7,7 @@ import 'package:tressy/features/favorites/data/models/favorites_list_model.dart'
 
 abstract class FavoritesRemoteDataSource {
   Future<FavoriteModel> toggleFavorite(int storeId);
-  Future<FavoritesListModel> getFavorites();
+  Future<FavoritesListModel> getFavorites({double? latitude, double? longitude});
 }
 
 class FavoritesRemoteDataSourceImpl implements FavoritesRemoteDataSource {
@@ -40,9 +40,20 @@ class FavoritesRemoteDataSourceImpl implements FavoritesRemoteDataSource {
   }
 
   @override
-  Future<FavoritesListModel> getFavorites() async {
+  Future<FavoritesListModel> getFavorites({
+    double? latitude,
+    double? longitude,
+  }) async {
     try {
-      final response = await dioClient.get(ApiRoutes.getFavorites);
+      final response = await dioClient.get(
+        ApiRoutes.getFavorites,
+        queryParameters: {
+          if (latitude != null && longitude != null) ...{
+            'lat': latitude,
+            'lng': longitude,
+          },
+        },
+      );
 
       if (response.statusCode == 200) {
         return FavoritesListModel.fromJson(

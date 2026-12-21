@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/shared/extensions/context_extensions.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class LocationWidget extends StatefulWidget {
   final double latitude;
@@ -27,15 +27,13 @@ class LocationWidget extends StatefulWidget {
 class _LocationWidgetState extends State<LocationWidget> {
   late Set<Marker> _markers;
 
-  Future<void> _openMapsDirections(
-      String lat, String lng, String salonName) async {
-    final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&destination_place_id=$salonName&travelmode=driving',
-    );
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  Future<void> _openMapsDirections() => SalonRoutePage.open(
+        context,
+        salonName: widget.salonName,
+        salonLat: widget.latitude,
+        salonLng: widget.longitude,
+        address: widget.address,
+      );
 
   @override
   void initState() {
@@ -110,13 +108,7 @@ class _LocationWidgetState extends State<LocationWidget> {
         AppSizes.heightL,
         // Get Direction button
         OutlinedButton(
-          onPressed: () {
-            _openMapsDirections(
-              widget.latitude.toString(),
-              widget.longitude.toString(),
-              widget.salonName,
-            );
-          },
+          onPressed: _openMapsDirections,
           style: OutlinedButton.styleFrom(
             side: BorderSide(
               color: isDarkMode
@@ -148,7 +140,7 @@ class _LocationWidgetState extends State<LocationWidget> {
               ),
               SizedBox(width: AppSizes.spaceS),
               Text(
-                'Get Direction',
+                'Directions',
                 style: context.textTheme.bodyMedium?.copyWith(
                   color: isDarkMode
                       ? AppColors.textPrimaryDark

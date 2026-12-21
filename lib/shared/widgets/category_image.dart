@@ -88,17 +88,17 @@ class CategoryImage extends StatelessWidget {
     );
   }
 
+  /// While the photo downloads, show the bundled picture for this category
+  /// (or a plain tile) instead of a spinner that can sit there on slow data.
   Widget _placeholder() {
+    if (CategoryImageResolver.localAssetForCategory(categoryName) != null) {
+      return _fallbackAsset();
+    }
     return Container(
       width: width,
       height: height,
-      color: AppColors.primary.withValues(alpha: 0.08),
-      alignment: Alignment.center,
-      child: const SizedBox(
-        width: 18,
-        height: 18,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      ),
+      color: AppColors.primary.withValues(alpha: 0.06),
     );
   }
+
 }

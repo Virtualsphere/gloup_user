@@ -9,11 +9,8 @@ import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/keys.dart';
 import 'package:tressy/core/di/injection_container.dart';
+import 'package:tressy/core/lifecycle/session_lifecycle_manager.dart';
 import 'package:tressy/core/router/route_names.dart';
-import 'package:tressy/core/services/app_analytics_service.dart';
-import 'package:tressy/core/services/attribution_service.dart';
-import 'package:tressy/core/services/presence_heartbeat_service.dart';
-import 'package:tressy/core/services/user_location_sync_service.dart';
 import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:tressy/features/auth/domain/entities/auth_entity.dart';
 import 'package:tressy/features/auth/presentation/bloc/auth_bloc.dart';
@@ -149,40 +146,39 @@ class _LoginBottomSheetState extends State<LoginBottomSheet> {
           _startResendCountdown();
           CustomToast.showSuccess(context, 'OTP sent to $_fullPhoneNumber');
         } else if (state is OtpVerifiedSuccess) {
-          // Login successful - save token and mark as logged in
+          // Login successful - save token and mark as logged in before triggering services
           final authEntity = state.authEntity;
           if (authEntity is VerifyOtpEntity) {
-            LocalStorageService.setAccessToken(authEntity.token);
-            LocalStorageService.setLoggedIn(true);
-            if (authEntity.name != null && authEntity.name!.isNotEmpty) {
-              LocalStorageService.setString(Keys.userName, authEntity.name!);
-            }
-            if (authEntity.gender != null && authEntity.gender!.isNotEmpty) {
-              LocalStorageService.setString('selected_gender', authEntity.gender!);
-            }
-            PresenceHeartbeatService.onUserLogin();
-            UserLocationSyncService.onUserLogin();
-            AttributionService.onUserLogin();
-            AppAnalyticsService.instance.flush();
-
-            CustomToast.showSuccess(context, 'Login successful!');
-            Navigator.pop(context);
-            if (!authEntity.isDetailsFound) {
-              context.go(RouteNames.aboutYou);
-            }
+            LocalStorageService.setAccessToken(authEntity.token).then((_) async {
+              await LocalStorageService.setLoggedIn(true);
+              if (authEntity.name != null && authEntity.name!.isNotEmpty) {
+                await LocalStorageService.setString(
+                    Keys.userName, authEntity.name!);
+              }
+              if (authEntity.gender != null && authEntity.gender!.isNotEmpty) {
+                await LocalStorageService.setString(
+                    'selected_gender', authEntity.gender!);
+              }
+              await SessionLifecycleManager.instance.onUserLoggedIn();
+              if (!context.mounted) return;
+              CustomToast.showSuccess(context, 'Login successful!');
+              Navigator.pop(context);
+              if (!authEntity.isDetailsFound) {
+                context.go(RouteNames.aboutYou);
+              }
+            });
           } else {
             CustomToast.showSuccess(context, 'Login successful!');
             Navigator.pop(context);
           }
         } else if (state is SocialAuthSuccess) {
-          LocalStorageService.setAccessToken(state.token);
-          LocalStorageService.setLoggedIn(true);
-          PresenceHeartbeatService.onUserLogin();
-          UserLocationSyncService.onUserLogin();
-          AttributionService.onUserLogin();
-          AppAnalyticsService.instance.flush();
-          CustomToast.showSuccess(context, 'Login successful!');
-          Navigator.pop(context);
+          LocalStorageService.setAccessToken(state.token).then((_) async {
+            await LocalStorageService.setLoggedIn(true);
+            await SessionLifecycleManager.instance.onUserLoggedIn();
+            if (!context.mounted) return;
+            CustomToast.showSuccess(context, 'Login successful!');
+            Navigator.pop(context);
+          });
         } else if (state is AuthFailure) {
           CustomToast.showError(context, state.message);
         }
@@ -203,7 +199,15 @@ class _LoginBottomSheetState extends State<LoginBottomSheet> {
               ),
               child: SingleChildScrollView(
                 controller: scrollController,
-                padding: EdgeInsets.all(AppSizes.paddingXL),
+                // Clear of the system nav bar (3-button or gesture) and keyboard.
+                padding: EdgeInsets.fromLTRB(
+                  AppSizes.paddingXL,
+                  AppSizes.paddingXL,
+                  AppSizes.paddingXL,
+                  AppSizes.paddingXL +
+                      MediaQuery.paddingOf(context).bottom +
+                      MediaQuery.viewInsetsOf(context).bottom,
+                ),
                 child: Form(
                   key: _formKey,
                   child: Column(

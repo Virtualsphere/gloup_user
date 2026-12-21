@@ -22,6 +22,9 @@ class HomeHeader extends StatelessWidget {
   final Widget avatar;
 
   final VoidCallback onSearchTap;
+
+  /// Tapped on the mic: voice search. Null shows the mic as part of the box.
+  final VoidCallback? onMicTap;
   final HomeGender gender;
   final ValueChanged<HomeGender> onGenderChanged;
 
@@ -36,6 +39,7 @@ class HomeHeader extends StatelessWidget {
     required this.onLocationTap,
     required this.avatar,
     required this.onSearchTap,
+    this.onMicTap,
     required this.gender,
     required this.onGenderChanged,
     this.walletLabel,
@@ -114,7 +118,7 @@ class HomeHeader extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Expanded(child: _SearchField(onTap: onSearchTap)),
+                    Expanded(child: _SearchField(onTap: onSearchTap, onMicTap: onMicTap)),
                     SizedBox(width: 10.w),
                     _UniSexSwitch(
                       value: gender.includeUnisex,
@@ -291,7 +295,9 @@ class _WalletChip extends StatelessWidget {
 class _SearchField extends StatelessWidget {
   final VoidCallback onTap;
 
-  const _SearchField({required this.onTap});
+  final VoidCallback? onMicTap;
+
+  const _SearchField({required this.onTap, this.onMicTap});
 
   @override
   Widget build(BuildContext context) {
@@ -299,48 +305,62 @@ class _SearchField extends StatelessWidget {
     final hint = isDark ? AppColors.textHintDark : HomeDesignTokens.textHint;
     final hintStyle =
         GoogleFonts.inter(fontSize: 14.sp, height: 1, color: hint);
-    return InkWell(
+    return Semantics(
+      button: true,
+      label: 'Search salons and services',
+      excludeSemantics: true,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14.r),
-      child: Container(
-        height: 50.h,
-        padding: EdgeInsets.symmetric(horizontal: 14.w),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.surfaceDark : HomeDesignTokens.surface,
-          borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(
-            color: isDark ? AppColors.borderDark : HomeDesignTokens.border,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.search_rounded, size: 20.w, color: hint),
-            SizedBox(width: 10.w),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  style: hintStyle,
-                  children: [
-                    const TextSpan(text: 'Search "'),
-                    TextSpan(
-                      text: 'hair spa',
-                      style: hintStyle.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    const TextSpan(text: '"'),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Container(
-              width: 1,
-              height: 20.h,
-              margin: EdgeInsets.symmetric(horizontal: 10.w),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14.r),
+        child: Container(
+          height: 50.h,
+          padding: EdgeInsets.symmetric(horizontal: 14.w),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.surfaceDark : HomeDesignTokens.surface,
+            borderRadius: BorderRadius.circular(14.r),
+            border: Border.all(
               color: isDark ? AppColors.borderDark : HomeDesignTokens.border,
             ),
-            Icon(Icons.mic_none_rounded, size: 20.w, color: hint),
-          ],
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.search_rounded, size: 20.w, color: hint),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    style: hintStyle,
+                    children: [
+                      const TextSpan(text: 'Search "'),
+                      TextSpan(
+                        text: 'hair spa',
+                        style: hintStyle.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const TextSpan(text: '"'),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 20.h,
+                margin: EdgeInsets.symmetric(horizontal: 10.w),
+                color: isDark ? AppColors.borderDark : HomeDesignTokens.border,
+              ),
+              GestureDetector(
+              key: const Key('home_search_mic'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onMicTap ?? onTap,
+              child: Padding(
+                padding: EdgeInsets.all(4.w),
+                child: Icon(Icons.mic_none_rounded, size: 20.w, color: hint),
+              ),
+            ),
+            ],
+          ),
         ),
       ),
     );
@@ -469,9 +489,10 @@ class _GenderTabs extends StatelessWidget {
             height: 36.h,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isSelected
-                  ? (isDark ? AppColors.surfaceDark : HomeDesignTokens.surface)
-                  : Colors.transparent,
+              // Fade from the selected colour at zero alpha: Colors.transparent
+              // is transparent black and flashed dark while animating.
+              color: (isDark ? AppColors.surfaceDark : HomeDesignTokens.surface)
+                  .withValues(alpha: isSelected ? 1 : 0),
               borderRadius: BorderRadius.circular(9.r),
               boxShadow: isSelected ? HomeDesignTokens.segmentShadow : const [],
             ),

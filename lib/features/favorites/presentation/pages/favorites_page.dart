@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:tressy/core/providers/location_provider.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -27,6 +30,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
   /// Salons whose heart was tapped; hidden locally until the list reloads,
   /// so the card can animate out and be restored by Undo.
   final Set<String> _removedIds = {};
+  Timer? _undoSnackTimer;
+  ScaffoldMessengerState? _messenger;
 
   @override
   void initState() {
@@ -34,12 +39,45 @@ class _FavoritesPageState extends State<FavoritesPage> {
     _loadFavoritesIfAuthenticated();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
+
+  @override
+  void deactivate() {
+    _dismissUndoBanner();
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _undoSnackTimer?.cancel();
+    super.dispose();
+  }
+
+  void _dismissUndoBanner() {
+    _undoSnackTimer?.cancel();
+    _undoSnackTimer = null;
+    _messenger?.hideCurrentSnackBar();
+  }
+
+  /// Load request carrying the device location (distance on each card).
+  LoadFavoritesEvent _loadEvent() {
+    final location = context.read<LocationProvider>();
+    return LoadFavoritesEvent(
+      latitude: location.latitude,
+      longitude: location.longitude,
+    );
+  }
+
   void _loadFavoritesIfAuthenticated() {
     final isAuthenticated = LocalStorageService.accessToken != null &&
         LocalStorageService.accessToken!.isNotEmpty;
 
     if (isAuthenticated) {
-      context.read<FavoritesBloc>().add(const LoadFavoritesEvent());
+      context.read<FavoritesBloc>().add(_loadEvent());
     }
   }
 
@@ -48,17 +86,25 @@ class _FavoritesPageState extends State<FavoritesPage> {
     setState(() => _removedIds.add(id));
     context.read<FavoritesBloc>().add(ToggleFavoriteEvent(storeId, true));
 
-    final messenger = ScaffoldMessenger.of(context);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('Removed $name'),
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () => _undo(id),
-        ),
-      ));
+    final messenger = _messenger ?? ScaffoldMessenger.of(context);
+    _undoSnackTimer?.cancel();
+    messenger.hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(SnackBar(
+      content: Text('Removed $name'),
+      duration: const Duration(seconds: 4),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () {
+          _undoSnackTimer?.cancel();
+          _undo(id);
+        },
+      ),
+    ));
+    _undoSnackTimer = Timer(const Duration(seconds: 4), () {
+      try {
+        controller.close();
+      } catch (_) {}
+    });
   }
 
   void _undo(String id) {
@@ -77,7 +123,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
       message: 'Please login to save and view your favorite salons.',
       showBrowseAsGuest: false,
       onLoginSuccess: () {
-        context.read<FavoritesBloc>().add(const LoadFavoritesEvent());
+        context.read<FavoritesBloc>().add(_loadEvent());
       },
       child: BlocListener<FavoritesBloc, FavoritesState>(
         listenWhen: (previous, current) {
@@ -86,7 +132,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
         },
         listener: (context, state) {
           // Reload favorites after a successful toggle (no toast)
-          context.read<FavoritesBloc>().add(const LoadFavoritesEvent());
+          context.read<FavoritesBloc>().add(_loadEvent());
         },
         child: BlocListener<FavoritesBloc, FavoritesState>(
           listenWhen: (a, b) => a.favoritesList != b.favoritesList,
@@ -110,7 +156,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                     onRefresh: () async {
                       context
                           .read<FavoritesBloc>()
-                          .add(const LoadFavoritesEvent());
+                          .add(_loadEvent());
                       await Future.delayed(const Duration(milliseconds: 500));
                     },
                     child: CustomScrollView(
@@ -140,7 +186,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                               actionLabel: 'Retry',
                               onAction: () => context
                                   .read<FavoritesBloc>()
-                                  .add(const LoadFavoritesEvent()),
+                                  .add(_loadEvent()),
                             ),
                           ),
                         if (state.listStatus == FavoritesListStatus.loaded &&

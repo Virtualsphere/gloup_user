@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/constants/app_colors.dart';
+import 'package:tressy/core/constants/cancellation_policy.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/utils/image_url_resolver.dart';
@@ -37,10 +42,22 @@ class BookingDetailsPage extends StatelessWidget {
 
   bool get _isUpcoming => !_isCancelled && !_isCompleted;
 
-  Future<void> _openMaps() async {
+  Future<void> _openMaps(BuildContext context) async {
     final lat = double.tryParse(appointment.latitude);
     final lng = double.tryParse(appointment.longitude);
     final hasCoords = lat != null && lng != null && lat != 0 && lng != 0;
+    // In-app route; the Maps search is only for a salon without a map pin.
+    if (hasCoords) {
+      await SalonRoutePage.open(
+        context,
+        salonName: appointment.salonName,
+        salonLat: lat,
+        salonLng: lng,
+        address: appointment.shortAddress,
+        phone: appointment.storePhone,
+      );
+      return;
+    }
     final uri = hasCoords
         ? Uri.parse(
             'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
@@ -74,12 +91,12 @@ class BookingDetailsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final bgColor =
-        isDarkMode ? AppColors.backgroundDark : const Color(0xFFF4F5F7);
+        isDarkMode ? AppColors.backgroundDark : const Color(0xFFF3F4F6);
     final cardBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
     final borderColor =
         isDarkMode ? AppColors.borderDark : const Color(0xFFE5E7EB);
     final titleColor =
-        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF1B1E23);
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF262A30);
     final mutedColor =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
 
@@ -108,7 +125,7 @@ class BookingDetailsPage extends StatelessWidget {
         : (_isCompleted ? const Color(0xFFEAF4FE) : const Color(0xFFDCF5E6));
     final statusPillText = _isCancelled
         ? const Color(0xFFB91C1C)
-        : (_isCompleted ? const Color(0xFF2563EB) : const Color(0xFF15803D));
+        : (_isCompleted ? const Color(0xFF2E6FA6) : const Color(0xFF15803D));
     final statusLabel =
         _isCancelled ? 'Cancelled' : (_isCompleted ? 'Completed' : 'Confirmed');
 
@@ -130,8 +147,30 @@ class BookingDetailsPage extends StatelessWidget {
 
     final itemsSum =
         appointment.items.fold<double>(0, (sum, item) => sum + item.amount);
-    final itemSubtotal = itemsSum > 0 ? itemsSum : appointment.totalAmount;
+    final rawCouponDiscount = appointment.discountedAmount > 0
+        ? appointment.discountedAmount
+        : 0.0;
+    // Detect coupon discount accurately: if subtotal + taxes - discountedAmount
+    // matches totalAmount, treat discountedAmount as coupon discount; otherwise
+    // derive missing discount/subtotal cleanly so lines always add up.
+    final itemSubtotal = itemsSum > 0
+        ? itemsSum
+        : (appointment.totalAmount + rawCouponDiscount - appointment.gst - appointment.platformFee)
+            .clamp(0.0, double.infinity);
+    final couponDiscount = rawCouponDiscount > 0 &&
+            (itemSubtotal + appointment.gst + appointment.platformFee - rawCouponDiscount - appointment.totalAmount)
+                    .abs() <=
+                2.0
+        ? rawCouponDiscount
+        : (itemSubtotal + appointment.gst + appointment.platformFee - appointment.totalAmount) > 1.0
+            ? (itemSubtotal + appointment.gst + appointment.platformFee - appointment.totalAmount)
+            : 0.0;
     final paid = appointment.payableAmount;
+    final walletPaid = appointment.walletUsed > 0
+        ? appointment.walletUsed.clamp(0.0, paid)
+        : (appointment.isWallet ? paid : 0.0);
+    final onlinePaid = (paid - walletPaid).clamp(0.0, double.infinity);
+    final isSplitWallet = walletPaid > 0 && onlinePaid > 0.5;
     final pinDigits = appointment.effectiveServicePin.split('');
 
     return Scaffold(
@@ -144,6 +183,7 @@ class BookingDetailsPage extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
           icon: Icon(Icons.chevron_left_rounded, size: 28, color: titleColor),
         ),
+        centerTitle: false,
         titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,7 +210,7 @@ class BookingDetailsPage extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF2563EB),
+                color: Color(0xFF2E6FA6),
               ),
             ),
           ),
@@ -223,7 +263,7 @@ class BookingDetailsPage extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF2563EB),
+                            color: Color(0xFF2E6FA6),
                           ),
                         ),
                     ],
@@ -246,31 +286,38 @@ class BookingDetailsPage extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _TrackerDot(
-                        label: 'Booked',
-                        active: true,
-                        titleColor: titleColor,
-                        mutedColor: mutedColor,
+                      Expanded(
+                        child: _TrackerStep(
+                          label: 'Booked',
+                          active: true,
+                          lineAfterActive: true,
+                          titleColor: titleColor,
+                          mutedColor: mutedColor,
+                        ),
                       ),
-                      const _TrackerLine(active: true),
-                      _TrackerDot(
-                        label: _isCancelled ? 'Cancelled' : 'Confirmed',
-                        active: true,
-                        isCancelled: _isCancelled,
-                        titleColor: titleColor,
-                        mutedColor: mutedColor,
+                      Expanded(
+                        child: _TrackerStep(
+                          label: _isCancelled ? 'Cancelled' : 'Confirmed',
+                          active: true,
+                          isCancelled: _isCancelled,
+                          lineAfterActive: _isCompleted,
+                          titleColor: titleColor,
+                          mutedColor: mutedColor,
+                        ),
                       ),
-                      _TrackerLine(active: _isCompleted),
-                      _TrackerDot(
-                        label: 'Checked in',
-                        active: _isCompleted,
-                        titleColor: titleColor,
-                        mutedColor: mutedColor,
+                      Expanded(
+                        child: _TrackerStep(
+                          label: 'Checked in',
+                          active: _isCompleted,
+                          lineAfterActive: _isCompleted,
+                          titleColor: titleColor,
+                          mutedColor: mutedColor,
+                        ),
                       ),
-                      _TrackerLine(active: _isCompleted),
-                      _TrackerDot(
+                      _TrackerStep(
                         label: 'Done',
                         active: _isCompleted,
+                        isLast: true,
                         titleColor: titleColor,
                         mutedColor: mutedColor,
                       ),
@@ -280,7 +327,8 @@ class BookingDetailsPage extends StatelessWidget {
               ),
             ),
 
-            if (_isUpcoming) ...[
+            // Service PIN banner: held back until the new partner app can check PINs.
+            if (_isUpcoming && FeatureFlags.partnerV2Ready) ...[
               const SizedBox(height: 12),
               // Card 2: Service PIN Banner
               Container(
@@ -387,7 +435,7 @@ class BookingDetailsPage extends StatelessWidget {
                                 height: 48,
                                 color: isDarkMode
                                     ? AppColors.backgroundDark
-                                    : const Color(0xFFF4F5F7),
+                                    : const Color(0xFFF3F4F6),
                                 child: Icon(Icons.storefront_outlined,
                                     color: mutedColor),
                               ),
@@ -428,7 +476,7 @@ class BookingDetailsPage extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1B1E23),
+                            color: const Color(0xFF262A30),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -448,11 +496,15 @@ class BookingDetailsPage extends StatelessWidget {
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: _openMaps,
+                          onPressed: () => _openMaps(context),
                           icon: const Icon(Icons.near_me_outlined, size: 16),
                           label: const Text('Directions'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: titleColor,
+                            textStyle: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
                             side: BorderSide(color: borderColor),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(11),
@@ -469,6 +521,10 @@ class BookingDetailsPage extends StatelessWidget {
                           label: const Text('Call salon'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: titleColor,
+                            textStyle: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
                             side: BorderSide(color: borderColor),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(11),
@@ -510,10 +566,14 @@ class BookingDetailsPage extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.spa_outlined,
+                          Icon(
+                            switch (item.serviceFor?.toLowerCase()) {
+                              'female' => Icons.female_rounded,
+                              'male' => Icons.male_rounded,
+                              _ => Icons.person_outline_rounded,
+                            },
                             size: 16,
-                            color: Color(0xFF2563EB),
+                            color: const Color(0xFF2E6FA6),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -526,6 +586,17 @@ class BookingDetailsPage extends StatelessWidget {
                               ),
                             ),
                           ),
+                          if ((item.listAmount ?? 0) > item.amount) ...[
+                            Text(
+                              BookingFormatters.rupees(item.listAmount!),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: mutedColor,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
                           Text(
                             BookingFormatters.rupees(item.amount),
                             style: TextStyle(
@@ -545,6 +616,17 @@ class BookingDetailsPage extends StatelessWidget {
                     labelColor: mutedColor,
                     valueColor: titleColor,
                   ),
+                  if (couponDiscount > 0) ...[
+                    const SizedBox(height: 6),
+                    _PriceRow(
+                      label: (appointment.couponCode ?? '').isNotEmpty
+                          ? 'Coupon discount (${appointment.couponCode})'
+                          : 'Coupon discount',
+                      value: '- ${BookingFormatters.rupees(couponDiscount)}',
+                      labelColor: mutedColor,
+                      valueColor: const Color(0xFF15803D),
+                    ),
+                  ],
                   if (appointment.gst > 0) ...[
                     const SizedBox(height: 6),
                     _PriceRow(
@@ -563,14 +645,25 @@ class BookingDetailsPage extends StatelessWidget {
                       valueColor: titleColor,
                     ),
                   ],
+                  if (isSplitWallet) ...[
+                    const SizedBox(height: 6),
+                    _PriceRow(
+                      label: 'Paid via GloUp wallet',
+                      value: '- ${BookingFormatters.rupees(walletPaid)}',
+                      labelColor: mutedColor,
+                      valueColor: const Color(0xFF2E6FA6),
+                    ),
+                  ],
                   Divider(height: 20, thickness: 1, color: borderColor),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        appointment.isWallet
-                            ? 'Paid via GloUp wallet'
-                            : 'Paid via Razorpay',
+                        isSplitWallet
+                            ? 'Paid online'
+                            : (walletPaid > 0
+                                ? 'Paid via GloUp wallet'
+                                : 'Paid online'),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -578,7 +671,9 @@ class BookingDetailsPage extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        BookingFormatters.rupees(paid),
+                        BookingFormatters.rupees(
+                          isSplitWallet ? onlinePaid : paid,
+                        ),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
@@ -587,6 +682,13 @@ class BookingDetailsPage extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (_isCancelled) ...[
+                    const SizedBox(height: 8),
+                    _RefundRow(
+                      appointment: appointment,
+                      mutedColor: mutedColor,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -615,7 +717,7 @@ class BookingDetailsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Cancellations closer to the slot time or no-shows may incur a fee.',
+                      CancellationPolicy.bookingDetailsLateNote,
                       style: TextStyle(fontSize: 12, color: mutedColor),
                     ),
                   ],
@@ -638,7 +740,7 @@ class BookingDetailsPage extends StatelessWidget {
                   children: [
                     Expanded(
                       child: SizedBox(
-                        height: 48,
+                        height: AppSizes.buttonHeightMain,
                         child: OutlinedButton(
                           onPressed: () async {
                             final changed = await Navigator.of(context).push<bool>(
@@ -672,7 +774,7 @@ class BookingDetailsPage extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: SizedBox(
-                        height: 48,
+                        height: AppSizes.buttonHeightMain,
                         child: ElevatedButton(
                           onPressed: () async {
                             final changed = await Navigator.of(context).push<bool>(
@@ -687,7 +789,7 @@ class BookingDetailsPage extends StatelessWidget {
                             }
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF1B1E23),
+                            backgroundColor: const Color(0xFF262A30),
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
@@ -708,11 +810,11 @@ class BookingDetailsPage extends StatelessWidget {
                 )
               : SizedBox(
                   width: double.infinity,
-                  height: 48,
+                  height: AppSizes.buttonHeightMain,
                   child: ElevatedButton(
                     onPressed: () => _bookAgain(context),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1B1E23),
+                      backgroundColor: const Color(0xFF262A30),
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
@@ -734,17 +836,23 @@ class BookingDetailsPage extends StatelessWidget {
   }
 }
 
-class _TrackerDot extends StatelessWidget {
+/// One step of the progress tracker: a dot with its label underneath, and a
+/// line running on to the next dot so the track reads as one joined line.
+class _TrackerStep extends StatelessWidget {
   final String label;
   final bool active;
   final bool isCancelled;
+  final bool isLast;
+  final bool lineAfterActive;
   final Color titleColor;
   final Color mutedColor;
 
-  const _TrackerDot({
+  const _TrackerStep({
     required this.label,
     required this.active,
     this.isCancelled = false,
+    this.isLast = false,
+    this.lineAfterActive = false,
     required this.titleColor,
     required this.mutedColor,
   });
@@ -754,13 +862,32 @@ class _TrackerDot extends StatelessWidget {
     final dotColor = !active
         ? const Color(0xFFD1D5DB)
         : (isCancelled ? const Color(0xFFC94B38) : const Color(0xFF15803D));
+    final lineColor =
+        lineAfterActive ? const Color(0xFF15803D) : const Color(0xFFE5E7EB);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 10,
+        SizedBox(
           height: 10,
-          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (!isLast)
+                Positioned(
+                  left: 5,
+                  right: 0,
+                  top: 4,
+                  child: Container(height: 2, color: lineColor),
+                ),
+              Container(
+                width: 10,
+                height: 10,
+                decoration:
+                    BoxDecoration(color: dotColor, shape: BoxShape.circle),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 5),
         Text(
@@ -772,23 +899,6 @@ class _TrackerDot extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _TrackerLine extends StatelessWidget {
-  final bool active;
-
-  const _TrackerLine({required this.active});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        height: 2,
-        margin: const EdgeInsets.only(top: 4, left: 4, right: 4),
-        color: active ? const Color(0xFF15803D) : const Color(0xFFE5E7EB),
-      ),
     );
   }
 }
@@ -818,6 +928,45 @@ class _PriceRow extends StatelessWidget {
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: valueColor,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Refund ₹1,851 to GloUp wallet · Pending" on a cancelled booking, with the
+/// same rule as the Cancelled card in My bookings.
+class _RefundRow extends StatelessWidget {
+  final AppointmentEntity appointment;
+  final Color mutedColor;
+
+  const _RefundRow({required this.appointment, required this.mutedColor});
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = appointment.refundAmount ?? appointment.payableAmount;
+    if (amount <= 0) return const SizedBox.shrink();
+    final refunded = appointment.refundStatus?.toLowerCase() == 'approved' ||
+        (appointment.refundAmount != null && appointment.refundAmount! > 0);
+    final toWallet = appointment.refundToWallet == true ||
+        appointment.refundMethod?.toLowerCase() == 'wallet';
+    return Row(
+      key: const Key('details_refund_row'),
+      children: [
+        Expanded(
+          child: Text(
+            'Refund ${BookingFormatters.rupees(amount)} to '
+            '${toWallet ? 'GloUp wallet' : 'original method'}',
+            style: TextStyle(fontSize: 13, color: mutedColor),
+          ),
+        ),
+        Text(
+          refunded ? 'Refunded' : (toWallet ? 'Pending' : 'In 3–5 days'),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: refunded ? const Color(0xFF15803D) : const Color(0xFFB45309),
           ),
         ),
       ],

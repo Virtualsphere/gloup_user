@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/config/feature_flags.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
@@ -236,6 +237,8 @@ class BookingConfirmedPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
 
+                // Service PIN: held back until the new partner app can check PINs.
+                if (FeatureFlags.partnerV2Ready) ...[
                 // Start your service with PIN box
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -310,6 +313,7 @@ class BookingConfirmedPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
 
+                ],
                 // Booking ID, Date, Salon, Services & Payment summary card
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 16),

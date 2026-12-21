@@ -11,6 +11,7 @@ class LocationProvider extends ChangeNotifier {
   static const String _keyLongitude = 'user_longitude';
   static const String _keyCity = 'user_city';
   static const String _keyArea = 'user_area';
+  static const String _keyManualSelection = 'user_location_manual';
 
   // Default coordinates (Chennai)
   static const double _defaultLatitude = 13.0827;
@@ -23,6 +24,7 @@ class LocationProvider extends ChangeNotifier {
   double _longitude = _defaultLongitude;
   String _city = _defaultCity;
   String _area = _defaultArea;
+  bool _isManualSelection = false;
   bool _isLoading = false;
 
   // Track if location was just updated (for showing toast)
@@ -39,6 +41,7 @@ class LocationProvider extends ChangeNotifier {
   double get longitude => _longitude;
   String get city => _city;
   String get area => _area;
+  bool get isManualSelection => _isManualSelection;
   bool get isLoading => _isLoading;
   bool get locationJustUpdated => _locationJustUpdated;
   String? get lastUpdateMessage => _lastUpdateMessage;
@@ -70,9 +73,11 @@ class LocationProvider extends ChangeNotifier {
           LocalStorageService.getDouble(_keyLongitude) ?? _defaultLongitude;
       _city = LocalStorageService.getString(_keyCity) ?? _defaultCity;
       _area = LocalStorageService.getString(_keyArea) ?? _defaultArea;
+      _isManualSelection =
+          LocalStorageService.getBool(_keyManualSelection) ?? false;
 
       debugPrint(
-          'LocationProvider: Loaded from storage - $_city, $_area ($_latitude, $_longitude)');
+          'LocationProvider: Loaded from storage - $_city, $_area ($_latitude, $_longitude, manual=$_isManualSelection)');
     } catch (e) {
       debugPrint('LocationProvider: Error loading from storage: $e');
       // Keep default values on error
@@ -90,6 +95,7 @@ class LocationProvider extends ChangeNotifier {
     String? city,
     String? area,
     bool silent = false, // If true, don't show toast notification
+    bool? isManual,
   }) async {
     try {
       _isLoading = true;
@@ -104,6 +110,10 @@ class LocationProvider extends ChangeNotifier {
       _longitude = longitude;
       if (city != null) _city = city;
       if (area != null) _area = area;
+      if (isManual != null) {
+        _isManualSelection = isManual;
+        await LocalStorageService.setBool(_keyManualSelection, isManual);
+      }
 
       // Save to SharedPreferences
       await LocalStorageService.setDouble(_keyLatitude, latitude);
@@ -150,6 +160,7 @@ class LocationProvider extends ChangeNotifier {
       longitude: _defaultLongitude,
       city: _defaultCity,
       area: _defaultArea,
+      isManual: false,
     );
   }
 
@@ -160,11 +171,13 @@ class LocationProvider extends ChangeNotifier {
       await LocalStorageService.remove(_keyLongitude);
       await LocalStorageService.remove(_keyCity);
       await LocalStorageService.remove(_keyArea);
+      await LocalStorageService.remove(_keyManualSelection);
 
       _latitude = _defaultLatitude;
       _longitude = _defaultLongitude;
       _city = _defaultCity;
       _area = _defaultArea;
+      _isManualSelection = false;
 
       notifyListeners();
       debugPrint('LocationProvider: Cleared location data');

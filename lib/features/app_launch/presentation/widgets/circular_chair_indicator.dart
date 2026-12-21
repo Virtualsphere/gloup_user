@@ -102,6 +102,21 @@ class _CircularChairIndicatorState extends State<CircularChairIndicator>
               shape: BoxShape.circle,
             ),
           ),
+          // Pale ring the moving line runs on (Figma).
+          Container(
+            key: const Key('chair_pale_ring'),
+            width: diameter - 3.5.w,
+            height: diameter - 3.5.w,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isAmber
+                    ? const Color(0xFFF1E3C9)
+                    : const Color(0xFFCFE3F4),
+                width: 3.5.w,
+              ),
+            ),
+          ),
           // Rotating arc
           AnimatedBuilder(
             animation: _animController,
@@ -121,8 +136,8 @@ class _CircularChairIndicatorState extends State<CircularChairIndicator>
           // Center salon chair
           Image.asset(
             AppImages.salonChair,
-            width: 68.w,
-            height: 68.w,
+            width: 92.w,
+            height: 92.w,
             fit: BoxFit.contain,
           ),
         ],

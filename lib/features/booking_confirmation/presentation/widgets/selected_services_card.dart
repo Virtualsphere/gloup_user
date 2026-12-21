@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/booking_confirmation/presentation/widgets/review_booking_summary_card.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/features/booking_confirmation/domain/utils/booking_price_calculator.dart';
@@ -68,7 +69,7 @@ class SelectedServicesCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1D63B8),
+                      color: Color(0xFF2E6FA6),
                     ),
                   ),
                 ),
@@ -83,10 +84,22 @@ class SelectedServicesCard extends StatelessWidget {
               final price = BookingPriceCalculator.sellingPriceOf(service);
               final originalPrice = BookingPriceCalculator.listPriceOf(service);
               final hasDiscount = originalPrice > price;
-              final serviceFor = (service['serviceFor'] as String? ?? '').toLowerCase();
-              final iconData = serviceFor.contains('male') && !serviceFor.contains('female')
-                  ? Icons.male_rounded
-                  : Icons.female_rounded;
+              final serviceFor =
+                  (service['serviceFor'] as String? ?? '').toLowerCase().trim();
+              final isFemale = serviceFor.contains('female') ||
+                  serviceFor.contains('women') ||
+                  serviceFor == 'f';
+              final isMale = !isFemale &&
+                  (serviceFor.contains('male') ||
+                      serviceFor == 'men' ||
+                      serviceFor == 'm');
+              final minutes =
+                  ReviewBookingSummaryCard.totalDurationMinutes([service]);
+              final iconData = isFemale
+                  ? Icons.female_rounded
+                  : (isMale
+                      ? Icons.male_rounded
+                      : Icons.people_outline_rounded);
 
               return Padding(
                 padding: EdgeInsets.only(bottom: index == services.length - 1 ? 0 : 12),
@@ -99,15 +112,30 @@ class SelectedServicesCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: titleColor,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: titleColor,
+                            ),
+                          ),
+                          if (minutes > 0) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              '$minutes min',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: strikeColor,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     const SizedBox(width: 10),

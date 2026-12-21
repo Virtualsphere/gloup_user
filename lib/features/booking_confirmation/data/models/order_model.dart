@@ -94,9 +94,13 @@ class OrderModel extends OrderEntity {
     required super.currency,
     required super.bookingDate,
     required super.status,
+    super.paidByWallet = false,
+    super.walletDeducted = 0.0,
+    super.confirmationData,
   });
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
+    final rawConfirm = json['confirmation_data'];
     return OrderModel(
       orderId: json['order_id'] ?? 0,
       razorpayOrderId: json['razorpay_order_id'] ?? '',
@@ -104,6 +108,11 @@ class OrderModel extends OrderEntity {
       currency: json['currency'] ?? 'INR',
       bookingDate: json['booking_date'] ?? '',
       status: json['status'] ?? 'pending',
+      paidByWallet: json['paid_by_wallet'] == true,
+      walletDeducted: (json['wallet_deducted'] ?? 0).toDouble(),
+      confirmationData: rawConfirm is Map<String, dynamic>
+          ? PaymentConfirmationData.fromJson(rawConfirm)
+          : null,
     );
   }
 
@@ -115,6 +124,9 @@ class OrderModel extends OrderEntity {
       currency: currency,
       bookingDate: bookingDate,
       status: status,
+      paidByWallet: paidByWallet,
+      walletDeducted: walletDeducted,
+      confirmationData: confirmationData,
     );
   }
 }

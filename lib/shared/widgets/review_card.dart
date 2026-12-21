@@ -1,7 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/app_sizes.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/shared/extensions/context_extensions.dart';
 
 class ReviewCard extends StatelessWidget {
@@ -10,6 +11,8 @@ class ReviewCard extends StatelessWidget {
   final String timeAgo;
   final double rating;
   final String reviewText;
+  final double? width;
+  final EdgeInsetsGeometry? margin;
 
   const ReviewCard({
     super.key,
@@ -18,86 +21,105 @@ class ReviewCard extends StatelessWidget {
     required this.timeAgo,
     required this.rating,
     required this.reviewText,
+    this.width,
+    this.margin,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDarkMode = context.theme.brightness == Brightness.dark;
+    final primaryText =
+        isDarkMode ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
+    final secondaryText = isDarkMode
+        ? AppColors.textSecondaryDark
+        : HomeDesignTokens.textSecondary;
 
     return Container(
-      margin: EdgeInsets.only(bottom: AppSizes.paddingM),
-      padding: EdgeInsets.all(AppSizes.paddingM),
+      width: width,
+      margin: margin ?? const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDarkMode
-            ? AppColors.textSecondary.withValues(alpha: 0.1)
-            : AppColors.textSecondary.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(AppSizes.radiusM),
+        color: isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: isDarkMode ? null : HomeDesignTokens.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Row 1: Profile + Name + Time + Rating
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Profile image or initial
               _buildProfileAvatar(),
-              SizedBox(width: AppSizes.paddingM),
-              // Name and time
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       userName,
-                      style: context.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: isDarkMode
-                            ? AppColors.textPrimaryDark
-                            : AppColors.textPrimary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w700,
+                        color: primaryText,
                         fontSize: 14,
+                        height: 18 / 14,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       timeAgo,
-                      style: context.textTheme.bodySmall?.copyWith(
-                        color: isDarkMode
-                            ? AppColors.textSecondaryDark
-                            : AppColors.textSecondary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        color: secondaryText,
                         fontSize: 12,
+                        height: 15 / 12,
                       ),
                     ),
                   ],
                 ),
               ),
-              // Star rating
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(5, (index) {
-                  return Icon(
-                    index < rating.floor()
-                        ? Icons.star
-                        : (index < rating
-                            ? Icons.star_half
-                            : Icons.star_border),
-                    color: Colors.amber,
-                    size: 16,
-                  );
-                }),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: HomeDesignTokens.ratingPillBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      rating.toStringAsFixed(rating % 1 == 0 ? 0 : 1),
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    const Icon(
+                      Icons.star_rounded,
+                      color: Colors.white,
+                      size: 11,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          AppSizes.heightM,
-          // Row 2: Review content
+          const SizedBox(height: 10),
           Text(
             reviewText,
-            style: context.textTheme.bodyMedium?.copyWith(
-              color: isDarkMode
-                  ? AppColors.textSecondaryDark
-                  : AppColors.textSecondary,
-              fontSize: 14,
-              height: 1.5,
+            maxLines: width != null ? 3 : null,
+            overflow: width != null ? TextOverflow.ellipsis : null,
+            style: GoogleFonts.inter(
+              color: primaryText,
+              fontSize: 13,
+              height: 18 / 13,
             ),
           ),
         ],
@@ -107,54 +129,43 @@ class ReviewCard extends StatelessWidget {
 
   Widget _buildProfileAvatar() {
     if (userImage != null && userImage!.isNotEmpty) {
-      // Show profile image
       return Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: AppColors.textSecondary.withValues(alpha: 0.2),
-            width: 1,
-          ),
-        ),
+        width: 34,
+        height: 34,
+        decoration: const BoxDecoration(shape: BoxShape.circle),
         child: ClipOval(
           child: CachedNetworkImage(
             imageUrl: userImage!,
             fit: BoxFit.cover,
-            width: 40,
-            height: 40,
-            memCacheWidth: 80,
-            memCacheHeight: 80,
-            errorWidget: (context, url, error) {
-              return _buildInitialAvatar();
-            },
+            width: 34,
+            height: 34,
+            memCacheWidth: 68,
+            memCacheHeight: 68,
+            errorWidget: (context, url, error) => _buildInitialAvatar(),
           ),
         ),
       );
-    } else {
-      // Show initial
-      return _buildInitialAvatar();
     }
+    return _buildInitialAvatar();
   }
 
   Widget _buildInitialAvatar() {
     final initial = userName.isNotEmpty ? userName[0].toUpperCase() : '?';
 
     return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.2),
+      width: 34,
+      height: 34,
+      decoration: const BoxDecoration(
+        color: HomeDesignTokens.accentBlueBg,
         shape: BoxShape.circle,
       ),
       child: Center(
         child: Text(
           initial,
-          style: const TextStyle(
-            color: Colors.orange,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+          style: GoogleFonts.inter(
+            color: HomeDesignTokens.accentBlue,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),

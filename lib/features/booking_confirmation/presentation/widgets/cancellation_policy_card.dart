@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tressy/core/constants/app_colors.dart';
+import 'package:tressy/core/constants/cancellation_policy.dart';
 
 class CancellationPolicyCard extends StatelessWidget {
   const CancellationPolicyCard({super.key});
@@ -61,7 +62,7 @@ class CancellationPolicyCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Free cancellation up to 2 hours before your slot. Late cancellations or no-shows may be charged.',
+                  CancellationPolicy.checkoutSummary,
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.4,

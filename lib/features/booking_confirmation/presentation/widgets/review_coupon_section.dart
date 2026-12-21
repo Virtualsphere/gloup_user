@@ -31,7 +31,7 @@ class ReviewCouponSection extends StatelessWidget {
     final titleColor = isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF111827);
     final mutedColor = isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
     final iconBoxBg = isDarkMode ? const Color(0xFF172536) : const Color(0xFFEAF2FC);
-    const blueColor = Color(0xFF1D63B8);
+    const blueColor = Color(0xFF2E6FA6);
     const greenColor = Color(0xFF16A34A);
 
     final hasApplied = appliedCouponCode != null && appliedCouponCode!.isNotEmpty;

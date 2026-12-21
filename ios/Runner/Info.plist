@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 	<dict>
+	<key>NSCalendarsUsageDescription</key>
+	<string>GloUp adds your salon appointment to your calendar.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>GloUp adds your salon appointment to your calendar.</string>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>CFBundleDevelopmentRegion</key>
@@ -67,6 +71,8 @@
 		<!-- 🔒 Permission Alert Messages -->
 		<key>NSCameraUsageDescription</key>
 		<string>GloUp needs access to your camera to take or update your profile and salon photos.</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>GloUp uses speech recognition so you can search salons and services by voice.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>GloUp needs access to your microphone for recording voice or video clips related to salon services.</string>
 		<key>NSPhotoLibraryUsageDescription</key>

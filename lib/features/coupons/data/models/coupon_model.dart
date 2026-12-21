@@ -1,3 +1,4 @@
+import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/features/coupons/domain/entities/coupon_entity.dart';
 
 class CouponModel extends CouponEntity {
@@ -11,13 +12,13 @@ class CouponModel extends CouponEntity {
   });
 
   factory CouponModel.fromJson(Map<String, dynamic> json) {
-    final rawExpiry = json['expiryDate'] as String?;
+    final rawExpiry = json['expiryDate']?.toString();
     return CouponModel(
-      id: json['id'] as int? ?? 0,
-      code: json['code'] as String? ?? '',
-      discountAmount: (json['discountValue'] as num?)?.toInt() ?? 0,
-      discountType: json['discountType'] as String? ?? 'flat',
-      description: json['description'] as String?,
+      id: JsonParse.toInt(json['id']),
+      code: json['code']?.toString() ?? '',
+      discountAmount: JsonParse.toInt(json['discountValue']),
+      discountType: json['discountType']?.toString() ?? 'flat',
+      description: json['description']?.toString(),
       expiryDate: rawExpiry != null ? DateTime.tryParse(rawExpiry) : null,
     );
   }

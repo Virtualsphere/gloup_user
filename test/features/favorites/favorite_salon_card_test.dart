@@ -11,6 +11,8 @@ SalonEntity _salon({
   double distance = 1.26,
   String area = 'Adyar',
   List<Map<String, dynamic>>? services,
+  String? nextSlot,
+  bool? isOpen,
 }) =>
     SalonEntity(
       id: '5',
@@ -26,6 +28,8 @@ SalonEntity _salon({
       isFavorite: true,
       dynamicServices: services,
       offerBadge: badge,
+      nextSlot: nextSlot,
+      isOpen: isOpen,
       categories: const [],
       languageCodes: const [],
     );
@@ -44,13 +48,13 @@ void main() {
         {'name': 'Haircut'},
         {'name': 'Facial'},
       ])),
-      'Haircut · Facial · 1.3 km',
+      'Hair · Skin · 1.3 km',
     );
     expect(FavoriteSalonCard.detailLine(_salon(distance: 0)), '');
     expect(FavoriteSalonCard.detailLine(_salon()), '1.3 km');
   });
 
-  testWidgets('shows rating, detail, area and offer text', (tester) async {
+  testWidgets('shows rating, detail and offer text', (tester) async {
     await tester.pumpWidget(_wrap(FavoriteSalonCard(
       salon: _salon(
         badge: const OfferBadge(percent: 50, flat: 0, label: '50% OFF'),
@@ -64,9 +68,26 @@ void main() {
     expect(find.text('Velvet Cuts'), findsOneWidget);
     expect(find.text('4.7'), findsOneWidget);
     expect(find.text('40 ratings'), findsOneWidget);
-    expect(find.text('Haircut · 1.3 km'), findsOneWidget);
-    expect(find.text('Adyar'), findsOneWidget);
+    expect(find.text('Hair · 1.3 km'), findsOneWidget);
+    // Figma: no area line, the footer is next slot + offer.
+    expect(find.text('Adyar'), findsNothing);
     expect(find.text('50% OFF'), findsOneWidget);
+  });
+
+  testWidgets('footer shows "Next slot · time", or Closed today', (tester) async {
+    await tester.pumpWidget(_wrap(FavoriteSalonCard(
+      salon: _salon(nextSlot: '1:00 PM'),
+      onTap: () {},
+      onRemove: () {},
+    )));
+    expect(find.text('Next slot · 1:00 PM'), findsOneWidget);
+
+    await tester.pumpWidget(_wrap(FavoriteSalonCard(
+      salon: _salon(isOpen: false),
+      onTap: () {},
+      onRemove: () {},
+    )));
+    expect(find.text('Closed today'), findsOneWidget);
   });
 
   testWidgets('hides optional parts when data is missing', (tester) async {

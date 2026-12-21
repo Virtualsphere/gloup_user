@@ -8,7 +8,13 @@ class GetFavoritesUseCase {
 
   GetFavoritesUseCase(this.repository);
 
-  Future<Either<Failure, List<SalonEntity>>> call() async {
-    return await repository.getFavorites();
+  Future<Either<Failure, List<SalonEntity>>> call({
+    double? latitude,
+    double? longitude,
+  }) async {
+    return await repository.getFavorites(
+      latitude: latitude,
+      longitude: longitude,
+    );
   }
 }

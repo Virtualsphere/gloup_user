@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/app_sizes.dart';
+import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/services/app_analytics_service.dart';
 import 'package:tressy/core/utils/booking_location_validator.dart';
@@ -15,8 +17,7 @@ import 'package:tressy/features/profile/presentation/bloc/profile_event.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_bloc.dart';
 import 'package:tressy/features/salon_details/presentation/bloc/salon_detail_state.dart';
-import 'package:tressy/shared/extensions/context_extensions.dart';
-import 'package:tressy/shared/widgets/offer_banner.dart';
+import 'package:tressy/features/salon_details/presentation/cubit/salon_details_page_cubit.dart';
 
 class SalonDetailsBottomBar extends StatelessWidget {
   final bool isDarkMode;
@@ -25,6 +26,8 @@ class SalonDetailsBottomBar extends StatelessWidget {
   final double totalPrice;
   final int serviceCount;
   final int highestOfferPercentage;
+  final int? totalDurationMinutes;
+  final double? totalSavings;
   final String? salonId;
 
   const SalonDetailsBottomBar({
@@ -35,8 +38,14 @@ class SalonDetailsBottomBar extends StatelessWidget {
     required this.totalPrice,
     required this.serviceCount,
     required this.highestOfferPercentage,
+    this.totalDurationMinutes,
+    this.totalSavings,
     required this.salonId,
   });
+
+  static final NumberFormat _inrFormat = NumberFormat('#,##,##0', 'en_IN');
+
+  static String _formatInr(num amount) => _inrFormat.format(amount.round());
 
   @override
   Widget build(BuildContext context) {
@@ -56,240 +65,294 @@ class SalonDetailsBottomBar extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final resolvedDuration = totalDurationMinutes ??
+        SalonDetailsPageCubit.calculateTotalDurationMinutes(
+            selectedServices.values);
+    final resolvedSavings = totalSavings ??
+        SalonDetailsPageCubit.calculateTotalSavings(selectedServices.values);
+    final roundedSavings = resolvedSavings.round();
+
+    final summaryText = resolvedDuration > 0
+        ? '$serviceCount ${serviceCount == 1 ? 'service' : 'services'} · $resolvedDuration min'
+        : '$serviceCount ${serviceCount == 1 ? 'service' : 'services'} added';
+
     return BlocBuilder<SalonDetailBloc, SalonDetailState>(
       builder: (context, state) {
+        Future<void> onSelectSlot() => _handleSelectSlot(context, state);
+
         return SlideTransition(
           position: bottomNavAnimation,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              OfferBanner(discountPercentage: highestOfferPercentage),
-              Container(
-                padding: EdgeInsets.only(
-                  left: AppSizes.paddingM,
-                  right: AppSizes.paddingM,
-                  top: 10,
-                  bottom: 10 + MediaQuery.of(context).padding.bottom,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              10,
+              16,
+              12 + MediaQuery.of(context).padding.bottom,
+            ),
+            decoration: BoxDecoration(
+              color:
+                  isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface,
+              border: Border(
+                top: BorderSide(
+                  color: isDarkMode
+                      ? AppColors.borderDark
+                      : HomeDesignTokens.border,
                 ),
-                decoration: BoxDecoration(
-                  color: isDarkMode ? AppColors.surfaceDark : Colors.white,
-                  border: Border(
-                    top: BorderSide(
-                      color: isDarkMode
-                          ? AppColors.borderDark
-                          : const Color(0xFFE5E7EB),
-                    ),
-                  ),
-                ),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1F2937),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (roundedSavings > 0) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
+                      Icon(
+                        Icons.local_offer_outlined,
+                        size: 15,
+                        color: isDarkMode
+                            ? AppColors.textSecondaryDark
+                            : HomeDesignTokens.textSecondary,
+                      ),
+                      const SizedBox(width: 6),
                       Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '$serviceCount ${serviceCount == 1 ? 'service' : 'services'} added',
-                              style: context.textTheme.bodySmall?.copyWith(
-                                color: Colors.white70,
-                                fontSize: 12,
-                              ),
+                        child: Text.rich(
+                          TextSpan(
+                            style: GoogleFonts.inter(
+                              color: isDarkMode
+                                  ? AppColors.textSecondaryDark
+                                  : HomeDesignTokens.textSecondary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w400,
+                              height: 18 / 13,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '₹${totalPrice.toStringAsFixed(0)}',
-                              style: context.textTheme.bodyLarge?.copyWith(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                            children: [
+                              const TextSpan(text: 'You save '),
+                              TextSpan(
+                                text: '₹${_formatInr(roundedSavings)}',
+                                style: GoogleFonts.inter(
+                                  color: const Color(0xFF2A7D56),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  height: 18 / 13,
+                                ),
                               ),
-                            ),
-                          ],
+                              const TextSpan(text: ' on this booking'),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () async {
-                          AppAnalyticsService.instance.trackTap('book_now', screen: 'salon_details');
-
-                          // Check whether device location is enabled before allowing a booking.
-                          final position =
-                              await BookingLocationValidator.ensureLocationEnabled(
-                                  context);
-                          if (position == null || !context.mounted) return;
-
-                          // Collect the booker's contact details up front,
-                          final profile = _profileFromState(
-                              context.read<ProfileBloc>().state);
-                              
-                          String? customerName = profile?.fullName.trim();
-                          String? customerPhone = Validators.normalizeIndianMobile(
-                            (profile?.phone ?? 0) > 0
-                                ? profile!.phone.toString()
-                                : null,
-                          );
-                          String? customerEmail = profile?.email.trim();
-                          String? customerGender =
-                              Validators.normalizeGender(profile?.gender);
-
-                          final needsContact = customerName == null ||
-                              customerName.isEmpty ||
-                              customerPhone == null ||
-                              !Validators.isValidIndianMobile(customerPhone) ||
-                              customerEmail == null ||
-                              customerEmail.isEmpty ||
-                              customerGender == null;
-
-                          if (needsContact) {
-                            final contact = await showBookingDetailsBottomSheet(
-                              context,
-                              initialName: customerName,
-                              initialPhone: customerPhone,
-                              initialEmail: customerEmail,
-                              initialGender: customerGender,
-                              submitButtonText: 'Continue',
-                            );
-                            if (contact == null || !context.mounted) return;
-
-                            final cleanPhone =
-                                Validators.normalizeIndianMobile(contact.phone);
-                            if (cleanPhone == null) return;
-
-                            customerName = contact.name.trim();
-                            customerPhone = cleanPhone;
-                            customerEmail = contact.email.trim().toLowerCase();
-                            customerGender =
-                                Validators.normalizeGender(contact.gender);
-                            if (customerGender == null) return;
-
-                            // Persist gender (and contact) on profile.
-                            if (profile != null) {
-                              final names = customerName.split(' ');
-                              final firstName = names.first;
-                              final lastName = names.length > 1
-                                  ? names.sublist(1).join(' ')
-                                  : '';
-
-                              final updatedProfile = profile.copyWith(
-                                firstname: firstName,
-                                lastname: lastName,
-                                phone: int.tryParse(cleanPhone) ??
-                                    profile.phone,
-                                email: customerEmail,
-                                gender: customerGender,
-                              );
-                              context
-                                  .read<ProfileBloc>()
-                                  .add(UpdateProfileEvent(updatedProfile));
-                            }
-                          }
-
-                          final salonData = {
-                            'customerName': customerName,
-                            'customerPhone': customerPhone,
-                            'customerEmail': customerEmail,
-                            'customerGender': customerGender,
-                            'salonId': salonId,
-                            'salonName': state.salonDetail?.name,
-                            'salonImage':
-                                state.salonDetail?.images.isNotEmpty == true
-                                    ? state.salonDetail!.images.first
-                                    : null,
-                            'rating': state.salonDetail?.rating,
-                            'reviewCount': state.salonDetail?.reviewCount,
-                            'isPremium': state.salonDetail?.isPremium,
-                            'gender': state.salonDetail?.gender,
-                            'address': state.salonDetail?.address,
-                            'salonPhone': state.salonDetail?.phone,
-                            'salonLatitude': state.salonDetail?.location.latitude,
-                            'salonLongitude': state.salonDetail?.location.longitude,
-                            'openingTime': state.salonDetail?.openingTime,
-                            'closingTime': state.salonDetail?.closingTime,
-                            'teamMembers': state.salonDetail?.teamMembers
-                                .map((member) => {
-                                      'id': member.id,
-                                      'name': member.name,
-                                      'role': member.role,
-                                      'imageUrl': member.imageUrl,
-                                    })
-                                .toList(),
-                            'selectedServices': selectedServices.values
-                                .map((service) => {
-                                      'id': service.id,
-                                      'name': service.name,
-                                      'price': service.price,
-                                      'originalPrice':
-                                          (service.originalPrice != null &&
-                                                  service.originalPrice! >
-                                                      service.price)
-                                              ? service.originalPrice
-                                              : null,
-                                      'duration': service.duration,
-                                      'discountPercentage':
-                                          service.discountPercentage,
-                                      'isPopular': service.isPopular,
-                                    })
-                                .toList(),
-                            'allServices': state.salonDetail?.services
-                                .map((service) => {
-                                      'id': service.id,
-                                      'name': service.name,
-                                      'price': service.price,
-                                      'originalPrice':
-                                          (service.originalPrice != null &&
-                                                  service.originalPrice! >
-                                                      service.price)
-                                              ? service.originalPrice
-                                              : null,
-                                      'duration': service.duration,
-                                      'discountPercentage':
-                                          service.discountPercentage,
-                                      'isPopular': service.isPopular,
-                                    })
-                                .toList()
-                          };
-
-                          context.pushNamed(
-                            RouteNames.slotBooking,
-                            extra: salonData,
-                          );
-                        },
-                        child: const Row(
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                GestureDetector(
+                  onTap: onSelectSlot,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: HomeDesignTokens.textPrimary,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                summaryText,
+                                style: GoogleFonts.inter(
+                                  color: const Color(0xFFB8BDC4),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                  height: 16 / 12,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '₹${_formatInr(totalPrice)}',
+                                style: GoogleFonts.inter(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  height: 22 / 18,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               'Select slot',
-                              style: TextStyle(
+                              style: GoogleFonts.inter(
                                 color: Colors.white,
-                                fontSize: 14,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            SizedBox(width: 4),
-                            Icon(
+                            const SizedBox(width: 4),
+                            const Icon(
                               Icons.chevron_right_rounded,
                               color: Colors.white,
                               size: 20,
                             ),
                           ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+
+  Future<void> _handleSelectSlot(
+    BuildContext context,
+    SalonDetailState state,
+  ) async {
+    AppAnalyticsService.instance.trackTap('book_now', screen: 'salon_details');
+
+    // Check whether device location is enabled before allowing a booking.
+    final position =
+        await BookingLocationValidator.ensureLocationEnabled(context);
+    if (position == null || !context.mounted) return;
+
+    // Collect the booker's contact details up front,
+    final profile = _profileFromState(context.read<ProfileBloc>().state);
+
+    String? customerName = profile?.fullName.trim();
+    String? customerPhone = Validators.normalizeIndianMobile(
+      (profile?.phone ?? 0) > 0 ? profile!.phone.toString() : null,
+    );
+    String? customerEmail = profile?.email.trim();
+    String? customerGender = Validators.normalizeGender(profile?.gender);
+
+    final needsContact = customerName == null ||
+        customerName.isEmpty ||
+        customerPhone == null ||
+        !Validators.isValidIndianMobile(customerPhone) ||
+        customerEmail == null ||
+        customerEmail.isEmpty ||
+        customerGender == null;
+
+    if (needsContact) {
+      final contact = await showBookingDetailsBottomSheet(
+        context,
+        initialName: customerName,
+        initialPhone: customerPhone,
+        initialEmail: customerEmail,
+        initialGender: customerGender,
+        submitButtonText: 'Continue',
+      );
+      if (contact == null || !context.mounted) return;
+
+      final cleanPhone = Validators.normalizeIndianMobile(contact.phone);
+      if (cleanPhone == null) return;
+
+      customerName = contact.name.trim();
+      customerPhone = cleanPhone;
+      customerEmail = contact.email.trim().toLowerCase();
+      customerGender = Validators.normalizeGender(contact.gender);
+      if (customerGender == null) return;
+
+      // Persist gender (and contact) on profile.
+      if (profile != null) {
+        final names = customerName.split(' ');
+        final firstName = names.first;
+        final lastName =
+            names.length > 1 ? names.sublist(1).join(' ') : '';
+
+        final updatedProfile = profile.copyWith(
+          firstname: firstName,
+          lastname: lastName,
+          phone: int.tryParse(cleanPhone) ?? profile.phone,
+          email: customerEmail,
+          gender: customerGender,
+        );
+        context.read<ProfileBloc>().add(UpdateProfileEvent(updatedProfile));
+      }
+    }
+
+    final salonData = {
+      'customerName': customerName,
+      'customerPhone': customerPhone,
+      'customerEmail': customerEmail,
+      'customerGender': customerGender,
+      'salonId': salonId,
+      'salonName': state.salonDetail?.name,
+      'salonImage': state.salonDetail?.images.isNotEmpty == true
+          ? state.salonDetail!.images.first
+          : null,
+      'rating': state.salonDetail?.rating,
+      'reviewCount': state.salonDetail?.reviewCount,
+      'isPremium': state.salonDetail?.isPremium,
+      'gender': state.salonDetail?.gender,
+      'address': state.salonDetail?.address,
+      'salonPhone': state.salonDetail?.phone,
+      'salonLatitude': state.salonDetail?.location.latitude,
+      'salonLongitude': state.salonDetail?.location.longitude,
+      'openingTime': state.salonDetail?.openingTime,
+      'closingTime': state.salonDetail?.closingTime,
+      'teamMembers': state.salonDetail?.teamMembers
+          .map((member) => {
+                'id': member.id,
+                'name': member.name,
+                'role': member.role,
+                'imageUrl': member.imageUrl,
+              })
+          .toList(),
+      'selectedServices': selectedServices.values
+          .map((service) => {
+                'id': service.id,
+                'name': service.name,
+                'price': service.price,
+                'originalPrice': (service.originalPrice != null &&
+                        service.originalPrice! > service.price)
+                    ? service.originalPrice
+                    : null,
+                'duration': service.duration,
+                'serviceFor': service.serviceFor,
+                'discountPercentage': service.discountPercentage,
+                'isPopular': service.isPopular,
+              })
+          .toList(),
+      'allServices': state.salonDetail?.services
+          .map((service) => {
+                'id': service.id,
+                'name': service.name,
+                'price': service.price,
+                'originalPrice': (service.originalPrice != null &&
+                        service.originalPrice! > service.price)
+                    ? service.originalPrice
+                    : null,
+                'duration': service.duration,
+                'serviceFor': service.serviceFor,
+                'discountPercentage': service.discountPercentage,
+                'isPopular': service.isPopular,
+              })
+          .toList(),
+    };
+
+    context.pushNamed(
+      RouteNames.slotBooking,
+      extra: salonData,
     );
   }
 }

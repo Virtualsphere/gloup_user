@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/network/dio_client.dart';
@@ -13,7 +13,8 @@ import 'package:tressy/core/utils/local_storage_service.dart';
 /// - Flushes every ~30s and when the app goes into the background
 /// - Durable queue persisted across app restarts
 /// - Completely silent on failure (never alters app flow or displays errors)
-class AppAnalyticsService with WidgetsBindingObserver {
+/// - Foreground/background transitions are coordinated by `AppLifecycleCoordinator`
+class AppAnalyticsService {
   AppAnalyticsService._();
 
   static final AppAnalyticsService instance = AppAnalyticsService._();
@@ -25,6 +26,7 @@ class AppAnalyticsService with WidgetsBindingObserver {
   static const Duration _maxEventAge = Duration(days: 7);
 
   Timer? _timer;
+  bool _initialized = false;
   bool _isFlushing = false;
   final List<Map<String, dynamic>> _queue = [];
 
@@ -34,10 +36,12 @@ class AppAnalyticsService with WidgetsBindingObserver {
 
   String get currentScreen => _currentScreen;
 
-  /// Initialize observer, restore queue, and start timer.
+  /// Restore persisted queue and start periodic foreground flush timer.
   static Future<void> initialize() async {
-    WidgetsBinding.instance.addObserver(instance);
-    await instance._loadQueue();
+    if (!instance._initialized) {
+      instance._initialized = true;
+      await instance._loadQueue();
+    }
     instance._startTimer();
     if (LocalStorageService.isLoggedIn) {
       unawaited(instance.flush());
@@ -92,27 +96,39 @@ class AppAnalyticsService with WidgetsBindingObserver {
     }
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.resumed:
-        _currentScreenStartTime = DateTime.now();
-        _startTimer();
-      case AppLifecycleState.inactive:
-        break;
-      case AppLifecycleState.hidden:
-      case AppLifecycleState.paused:
-      case AppLifecycleState.detached:
-        // Record screen_view duration before going to background
-        final durationMs =
-            DateTime.now().difference(_currentScreenStartTime).inMilliseconds;
-        if (durationMs > 200) {
-          trackScreenView(_currentScreen, durationMs);
-        }
-        _timer?.cancel();
-        _timer = null;
-        unawaited(flush());
+  /// Called once when returning to foreground by `AppLifecycleCoordinator`.
+  void onAppResumed() {
+    _currentScreenStartTime = DateTime.now();
+    _startTimer();
+  }
+
+  /// Called once per foreground->background transition by `AppLifecycleCoordinator`.
+  /// Resets [_currentScreenStartTime] immediately so duplicate transitions
+  /// cannot emit duplicate `screen_view` events.
+  void onAppBackgrounded() {
+    final now = DateTime.now();
+    final durationMs = now.difference(_currentScreenStartTime).inMilliseconds;
+    _currentScreenStartTime = now;
+    if (durationMs > 200) {
+      trackScreenView(_currentScreen, durationMs);
     }
+    _timer?.cancel();
+    _timer = null;
+    unawaited(flush());
+  }
+
+  @visibleForTesting
+  int get queuedEventCount => _queue.length;
+
+  @visibleForTesting
+  void resetForTesting() {
+    _timer?.cancel();
+    _timer = null;
+    _initialized = false;
+    _isFlushing = false;
+    _queue.clear();
+    _currentScreen = 'home';
+    _currentScreenStartTime = DateTime.now();
   }
 
   /// Change active screen and log `screen_view` event for the previous screen.

@@ -23,6 +23,9 @@ class SalonEntity extends Equatable {
 
   /// Best discount across the salon's services, null when there is none.
   final OfferBadge? offerBadge;
+  final String? salonType;
+  final String? nextSlot;
+  final bool? isOpen;
   final List<String> categories;
   final List<String> languageCodes;
 
@@ -42,6 +45,9 @@ class SalonEntity extends Equatable {
     this.servicePrice,
     this.dynamicServices,
     this.offerBadge,
+    this.salonType,
+    this.nextSlot,
+    this.isOpen,
     required this.categories,
     required this.languageCodes,
   });
@@ -63,6 +69,9 @@ class SalonEntity extends Equatable {
         servicePrice,
         dynamicServices,
         offerBadge,
+        salonType,
+        nextSlot,
+        isOpen,
         categories,
         languageCodes,
       ];

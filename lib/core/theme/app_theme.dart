@@ -48,7 +48,7 @@ class AppTheme {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.primaryButton,
         foregroundColor: AppColors.white,
         elevation: 2,
         padding: EdgeInsets.symmetric(
@@ -58,7 +58,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSizes.radius),
         ),
-        textStyle: TextStyle(
+        textStyle: GoogleFonts.inter(
           fontSize: AppSizes.font,
           fontWeight: FontWeight.w600,
         ),
@@ -75,7 +75,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSizes.radius),
         ),
-        textStyle: TextStyle(
+        textStyle: GoogleFonts.inter(
           fontSize: AppSizes.font,
           fontWeight: FontWeight.w600,
         ),
@@ -88,7 +88,7 @@ class AppTheme {
           horizontal: AppSizes.paddingL,
           vertical: AppSizes.paddingS,
         ),
-        textStyle: TextStyle(
+        textStyle: GoogleFonts.inter(
           fontSize: AppSizes.font,
           fontWeight: FontWeight.w600,
         ),
@@ -192,7 +192,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSizes.radius),
         ),
-        textStyle: TextStyle(
+        textStyle: GoogleFonts.inter(
           fontSize: AppSizes.font,
           fontWeight: FontWeight.w600,
         ),
@@ -210,7 +210,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSizes.radius),
         ),
-        textStyle: TextStyle(
+        textStyle: GoogleFonts.inter(
           fontSize: AppSizes.font,
           fontWeight: FontWeight.w600,
         ),
@@ -223,7 +223,7 @@ class AppTheme {
           horizontal: AppSizes.paddingL,
           vertical: AppSizes.paddingS,
         ),
-        textStyle: TextStyle(
+        textStyle: GoogleFonts.inter(
           fontSize: AppSizes.font,
           fontWeight: FontWeight.w600,
         ),

@@ -1,6 +1,22 @@
 import 'package:equatable/equatable.dart';
 
 /// Salon Detail Entity
+/// "Hygiene · 212": how many reviews mention a topic.
+class ReviewTopic extends Equatable {
+  final String key;
+  final String label;
+  final int count;
+
+  const ReviewTopic({
+    required this.key,
+    required this.label,
+    required this.count,
+  });
+
+  @override
+  List<Object?> get props => [key, label, count];
+}
+
 class SalonDetailEntity extends Equatable {
   final int id;
   final String name;
@@ -20,6 +36,7 @@ class SalonDetailEntity extends Equatable {
   final List<AmbientEntity> ambients;
   final List<TeamMemberEntity> teamMembers;
   final List<ReviewEntity> reviews;
+  final List<ReviewTopic> reviewTopics;
   final Map<String, String> openingHours; // day: hours
   final LocationEntity location;
   final String? phone;
@@ -43,6 +60,7 @@ class SalonDetailEntity extends Equatable {
     required this.ambients,
     required this.teamMembers,
     required this.reviews,
+    this.reviewTopics = const [],
     required this.openingHours,
     required this.location,
     this.phone,
@@ -68,6 +86,7 @@ class SalonDetailEntity extends Equatable {
         ambients,
         teamMembers,
         reviews,
+        reviewTopics,
         openingHours,
         location,
         phone,
@@ -85,6 +104,7 @@ class ServiceEntity extends Equatable {
   final bool isPopular;
   final String category;
   final String? serviceFor;
+  final String? categoryImage;
 
   const ServiceEntity({
     required this.id,
@@ -96,6 +116,7 @@ class ServiceEntity extends Equatable {
     required this.isPopular,
     required this.category,
     this.serviceFor,
+    this.categoryImage,
   });
 
   @override
@@ -109,6 +130,7 @@ class ServiceEntity extends Equatable {
         isPopular,
         category,
         serviceFor,
+        categoryImage,
       ];
 }
 

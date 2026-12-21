@@ -191,7 +191,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         ElevatedButton(
                           onPressed: _nextPage,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: AppColors.primaryButton,
                             foregroundColor: AppColors.onPrimary,
                             padding: EdgeInsets.symmetric(
                               horizontal: AppSizes.paddingXL,

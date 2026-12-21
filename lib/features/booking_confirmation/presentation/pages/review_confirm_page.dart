@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tressy/core/providers/location_provider.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/utils/booking_location_validator.dart';
+import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:tressy/core/utils/validators.dart';
 import 'package:tressy/features/booking_confirmation/data/models/order_model.dart';
@@ -31,7 +35,6 @@ import 'package:tressy/features/booking_confirmation/presentation/widgets/select
 import 'package:tressy/shared/widgets/add_person_bottom_sheet.dart';
 import 'package:tressy/shared/widgets/edit_person_bottom_sheet.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/coupons_bottom_sheet.dart';
-import 'package:tressy/shared/widgets/coupon_applied_dialog.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/add_more_services_sheet.dart';
 import 'package:tressy/features/booking_confirmation/presentation/widgets/billing_summary_card.dart';
@@ -123,15 +126,34 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     return true;
   }
 
+  int? _resolveStoreId() {
+    final rawId = widget.bookingData?['salonId'];
+    if (rawId is int) return rawId;
+    if (rawId is String) return int.tryParse(rawId);
+    return null;
+  }
+
+  /// Ids of the services in this booking, so the server can refuse coupons that
+  /// don't apply to them (a hair spa coupon on a haircut).
+  List<int> _selectedServiceIds() => _allSelectedServices
+      .map((s) => int.tryParse('${s['id']}'))
+      .whereType<int>()
+      .toList();
+
   Future<bool> _validateCouponWithBackend(String code) async {
     try {
+      final storeId = _resolveStoreId();
       final response = await sl<DioClient>().post(
         ApiRoutes.validateCoupon,
-        data: {'code': code},
+        data: {
+          'code': code,
+          if (storeId != null) 'store_id': storeId,
+          'service_ids': _selectedServiceIds(),
+        },
       );
       if (response.statusCode == 200) {
         final data = response.data;
-        if (data is Map && data['success'] == true) {
+        if (data is Map && (data['success'] == true || data['status'] == 200)) {
           AppAnalyticsService.instance.trackCheckoutStep('apply_coupon');
           return true;
         }
@@ -171,6 +193,64 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
   static String _formatRupees(num value) =>
       '₹${_inrFormat.format(value.round())}';
 
+  double _walletBalance(BuildContext context, {bool listen = true}) {
+    try {
+      final state =
+          listen ? context.watch<ProfileBloc?>()?.state : context.read<ProfileBloc?>()?.state;
+      String? raw;
+      if (state is ProfileLoaded) raw = state.profile.wallet;
+      if (state is ProfileUpdating) raw = state.profile.wallet;
+      if (state is ProfileUpdateSuccess) raw = state.profile.wallet;
+      if (state is ProfileUpdateFailure) raw = state.profile.wallet;
+      final parsed = double.tryParse(raw ?? '0') ?? 0.0;
+      return parsed > 0 ? parsed : 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  /// Straight-line km from the user's location to the salon, or null.
+  double? _salonDistanceKm(BuildContext context) {
+    try {
+      final data = widget.bookingData;
+      final lat = data?['salonLatitude'];
+      final lng = data?['salonLongitude'];
+      if (lat == null || lng == null) return null;
+      final location = context.read<LocationProvider>();
+      return BookingFormatters.distanceKm(
+        userLat: location.latitude,
+        userLng: location.longitude,
+        salonLatStr: lat.toString(),
+        salonLngStr: lng.toString(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  double _payableBeforeWallet() {
+    final matchedCoupon = _findCouponByCode(selectedCouponCode);
+    final couponDiscount = matchedCoupon != null
+        ? _resolveDiscount(
+            matchedCoupon,
+            _totalServiceAmount - _totalServiceDiscount,
+          )
+        : 0.0;
+    return _billingBreakdown(
+      couponDiscount: couponDiscount,
+      platformFee: 3.0,
+      walletAmountUsed: 0.0,
+    ).finalTotal;
+  }
+
+  double _appliedWalletAmount(BuildContext context, {bool listen = true}) {
+    if (!useGloupCash) return 0.0;
+    return math.min(
+      _walletBalance(context, listen: listen),
+      _payableBeforeWallet(),
+    );
+  }
+
   BookingPriceBreakdown _currentPayableBreakdown() {
     final matchedCoupon = _findCouponByCode(selectedCouponCode);
     final couponDiscount = matchedCoupon != null
@@ -182,7 +262,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     return _billingBreakdown(
       couponDiscount: couponDiscount,
       platformFee: 3.0,
-      walletAmountUsed: useGloupCash ? 70.0 : 0.0,
+      walletAmountUsed: _appliedWalletAmount(context),
     );
   }
 
@@ -240,8 +320,8 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     final salonName = data['salonName'] as String? ?? 'Salon';
     final salonImage = data['salonImage'] as String?;
     final salonAddress = data['address'] as String?;
-    final salonLat = (data['salonLatitude'] as num?)?.toDouble();
-    final salonLng = (data['salonLongitude'] as num?)?.toDouble();
+    final salonLat = JsonParse.toDoubleOrNull(data['salonLatitude']);
+    final salonLng = JsonParse.toDoubleOrNull(data['salonLongitude']);
     final selectedDate = data['selectedDate'] as String?;
     final selectedTime = (data['selectedTime'] as String?) ??
         (data['selectedTimeSlot'] as String?)?.split('-').first.trim();
@@ -262,8 +342,8 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
       salonPhone: data['salonPhone'] as String?,
       salonLat: salonLat,
       salonLng: salonLng,
-      userLat: (data['customerLatitude'] as num?)?.toDouble(),
-      userLng: (data['customerLongitude'] as num?)?.toDouble(),
+      userLat: JsonParse.toDoubleOrNull(data['customerLatitude']),
+      userLng: JsonParse.toDoubleOrNull(data['customerLongitude']),
       selectedDate: selectedDate,
       selectedTime: selectedTime,
       selectedTimeSlot: data['selectedTimeSlot'] as String?,
@@ -630,8 +710,11 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     return MultiBlocProvider(
       providers: [
         BlocProvider(
-          create: (context) =>
-              sl<CouponBloc>()..add(const GetActiveCouponsEvent()),
+          create: (context) => sl<CouponBloc>()
+            ..add(GetActiveCouponsEvent(
+              storeId: _resolveStoreId(),
+              serviceIds: _selectedServiceIds(),
+            )),
         ),
         BlocProvider<OrderBloc>.value(value: _orderBloc),
       ],
@@ -639,6 +722,24 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
         listener: (context, orderState) {
           if (orderState.isSuccess && orderState.order != null) {
             final order = orderState.order!;
+            if (order.paidByWallet || order.amount <= 0) {
+              _paymentCompleted = true;
+              _pendingOrderFingerprint = null;
+              _lastCreateOrderFingerprint = null;
+              try {
+                context.read<ProfileBloc?>()?.add(RefreshProfileEvent());
+              } catch (_) {}
+              AppAnalyticsService.instance.trackCheckoutStep(
+                'payment_success',
+                screen: 'payment_success',
+              );
+              _openBookingConfirmedScreen(
+                orderState.copyWithPaymentVerified(
+                  confirmationData: order.confirmationData,
+                ),
+              );
+              return;
+            }
             final salonName =
                 widget.bookingData?['salonName'] as String? ?? 'Salon';
             _pendingOrderFingerprint = _lastCreateOrderFingerprint;
@@ -679,7 +780,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                 child: Scaffold(
                   backgroundColor: isDarkMode
                       ? AppColors.backgroundDark
-                      : const Color(0xFFF5F7FA),
+                      : const Color(0xFFF3F4F6),
                   appBar: AppBar(
                     backgroundColor:
                         isDarkMode ? AppColors.surfaceDark : Colors.white,
@@ -836,9 +937,9 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                             salonImage:
                                 widget.bookingData!['salonImage'] as String?,
                             address: widget.bookingData!['address'] as String?,
-                            rating: (widget.bookingData!['rating'] as num?)
-                                    ?.toDouble() ??
-                                0.0,
+                            rating: JsonParse.toDouble(
+                                widget.bookingData!['rating']),
+                            distanceKm: _salonDistanceKm(context),
                             selectedDate:
                                 widget.bookingData!['selectedDate'] as String?,
                             selectedTime:
@@ -1017,26 +1118,22 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                       );
                                       return;
                                     }
+                                    // Figma: no extra "Coupon Applied" pop-up. The sheet marks
+                                    // the coupon Applied and the page shows "<code> applied".
                                     setState(() {
                                       selectedCouponCode = sheetResult;
                                     });
-                                    final matched =
-                                        _findCouponByCode(sheetResult);
-                                    final savings = matched != null
-                                        ? _resolveDiscount(
-                                                matched, discountedAmount)
-                                            .round()
-                                        : 0;
-                                    await CouponAppliedDialog.show(
-                                      context,
-                                      couponCode: sheetResult,
-                                      discountAmount: savings,
-                                    );
                                   },
                                 );
                               },
                             ),
                           const SizedBox(height: 12),
+
+                          // 4b. GloUp Wallet option
+                          if (isLoggedIn) ...[
+                            _buildGloupWalletCard(context, isDarkMode),
+                            const SizedBox(height: 12),
+                          ],
 
                           // 5. BILL DETAILS card + savings pill
                           BillingSummaryCard(
@@ -1054,7 +1151,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                             gstPercentage: 5.0,
                             platformFee: 3.0,
                             isPlatformFeeWaived: false,
-                            gloupCash: useGloupCash ? 70.0 : 0.0,
+                            gloupCash: _appliedWalletAmount(context),
                           ),
                           const SizedBox(height: 12),
 
@@ -1135,72 +1232,139 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     return coupon.discountAmount.toDouble();
   }
 
-  // ignore: unused_element
-  Widget _buildGloupCashCheckbox(BuildContext context, bool isDarkMode) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: AppSizes.paddingM,
-        vertical: AppSizes.paddingXS,
-      ),
-      decoration: BoxDecoration(
-        color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(AppSizes.radiusM),
-          topRight: Radius.circular(AppSizes.radiusM),
-        ),
-        border: Border(
-          bottom: BorderSide(
-            color: isDarkMode ? AppColors.borderDark : AppColors.divider,
-            width: 1,
-          ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Checkbox(
-            value: useGloupCash,
-            onChanged: (value) {
-              setState(() {
-                useGloupCash = value ?? false;
-              });
-            },
-            activeColor:
-                isDarkMode ? AppColors.primaryDarkTheme : AppColors.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
+  Widget _buildGloupWalletCard(BuildContext context, bool isDarkMode) {
+    final balance = _walletBalance(context);
+    final payable = _payableBeforeWallet();
+    final applied = _appliedWalletAmount(context);
+    final hasBalance = balance > 0;
+    final remaining = math.max(0.0, payable - applied);
+
+    final cardBg = isDarkMode ? AppColors.surfaceDark : Colors.white;
+    final borderColor = useGloupCash && hasBalance
+        ? const Color(0xFF93C5FD)
+        : (isDarkMode ? AppColors.borderDark : const Color(0xFFE5E9F0));
+    final titleColor =
+        isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF111827);
+    final subtitleColor =
+        isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Material(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: hasBalance
+              ? () {
+                  setState(() {
+                    useGloupCash = !useGloupCash;
+                  });
+                }
+              : null,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: borderColor),
             ),
-          ),
-          SizedBox(width: AppSizes.spaceS),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                text: 'Use Gloup Cash ',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: isDarkMode
-                          ? AppColors.textPrimaryDark
-                          : AppColors.textPrimary,
-                    ),
-                children: [
-                  TextSpan(
-                    text: '₹70',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.success,
-                    ),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: useGloupCash && hasBalance
+                        ? const Color(0xFFEAF2FC)
+                        : const Color(0xFFF3F4F6),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                ],
-              ),
+                  child: Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 18,
+                    color: useGloupCash && hasBalance
+                        ? const Color(0xFF2E6FA6)
+                        : const Color(0xFF4B5563),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'Pay via GloUp Wallet',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: titleColor,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: hasBalance
+                                  ? const Color(0xFFECFDF5)
+                                  : const Color(0xFFF3F4F6),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${BookingFormatters.rupeesExact(balance)} bal',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: hasBalance
+                                    ? const Color(0xFF15803D)
+                                    : subtitleColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        !hasBalance
+                            ? 'No wallet balance available'
+                            : useGloupCash
+                                ? (remaining <= 0
+                                    ? 'Full ${BookingFormatters.rupeesExact(applied)} covered by wallet'
+                                    : 'Using ${BookingFormatters.rupeesExact(applied)} · ${BookingFormatters.rupeesExact(remaining)} via UPI/Card')
+                                : 'Tap to apply up to ${BookingFormatters.rupeesExact(math.min(balance, payable))}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: useGloupCash && hasBalance
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: useGloupCash && hasBalance
+                              ? const Color(0xFF2E6FA6)
+                              : subtitleColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Checkbox(
+                  value: hasBalance && useGloupCash,
+                  onChanged: hasBalance
+                      ? (value) {
+                          setState(() {
+                            useGloupCash = value ?? false;
+                          });
+                        }
+                      : null,
+                  activeColor: const Color(0xFF2E6FA6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1215,121 +1379,231 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
     final borderColor =
         isDarkMode ? AppColors.borderDark : const Color(0xFFE5E9F0);
+    final walletBalance = _walletBalance(context, listen: false);
+    final payableBeforeWallet = _payableBeforeWallet();
 
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (sheetCtx) => Container(
-        decoration: BoxDecoration(
-          color: sheetBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: isDarkMode
-                          ? AppColors.borderDark
-                          : const Color(0xFFD1D5DB),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Text(
-                  'Payment & contact details',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: primaryText,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEAF2FC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF93C5FD)),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.verified_user_outlined,
-                          size: 20, color: Color(0xFF1D63B8)),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Secured via Razorpay · Supports GPay, PhonePe, UPI, Cards & Netbanking',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1D63B8),
-                          ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          final hasWallet = walletBalance > 0;
+          final appliedWallet = useGloupCash && hasWallet
+              ? math.min(walletBalance, payableBeforeWallet)
+              : 0.0;
+          final remaining = math.max(0.0, payableBeforeWallet - appliedWallet);
+
+          return Container(
+            decoration: BoxDecoration(
+              color: sheetBg,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: isDarkMode
+                              ? AppColors.borderDark
+                              : const Color(0xFFD1D5DB),
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+                    Text(
+                      'Payment & contact details',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: primaryText,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: hasWallet
+                          ? () {
+                              setState(() {
+                                useGloupCash = !useGloupCash;
+                              });
+                              setSheetState(() {});
+                            }
+                          : null,
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: useGloupCash && hasWallet
+                              ? const Color(0xFFEAF2FC)
+                              : null,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: useGloupCash && hasWallet
+                                ? const Color(0xFF93C5FD)
+                                : borderColor,
+                          ),
+                        ),
+                        child: Row(
                           children: [
-                            Text(
-                              contact?.name ?? 'Booking contact missing',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: primaryText,
+                            Icon(
+                              Icons.account_balance_wallet_outlined,
+                              size: 20,
+                              color: useGloupCash && hasWallet
+                                  ? const Color(0xFF2E6FA6)
+                                  : mutedText,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'GloUp Wallet · Available ${BookingFormatters.rupeesExact(walletBalance)}',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: primaryText,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    !hasWallet
+                                        ? 'No wallet balance available'
+                                        : useGloupCash
+                                            ? (remaining <= 0
+                                                ? 'Full ${_formatRupees(appliedWallet)} paid via GloUp Wallet'
+                                                : 'Using ${_formatRupees(appliedWallet)} from wallet · ${_formatRupees(remaining)} via Razorpay')
+                                            : 'Tap to pay using GloUp Wallet balance',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: useGloupCash && hasWallet
+                                          ? const Color(0xFF2E6FA6)
+                                          : mutedText,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              contact != null
-                                  ? '${contact.phone} · ${contact.email}'
-                                  : 'Tap Edit to add phone, email & gender',
-                              style: TextStyle(fontSize: 12, color: mutedText),
+                            Checkbox(
+                              value: useGloupCash && hasWallet,
+                              onChanged: hasWallet
+                                  ? (val) {
+                                      setState(() {
+                                        useGloupCash = val ?? false;
+                                      });
+                                      setSheetState(() {});
+                                    }
+                                  : null,
+                              activeColor: const Color(0xFF2E6FA6),
                             ),
                           ],
                         ),
                       ),
-                      TextButton(
-                        onPressed: () async {
-                          Navigator.pop(sheetCtx);
-                          await _promptForContactDetails();
-                        },
-                        child: const Text(
-                          'Edit',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1D63B8),
-                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: remaining > 0
+                            ? const Color(0xFFEAF2FC)
+                            : const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: remaining > 0
+                              ? const Color(0xFF93C5FD)
+                              : borderColor,
                         ),
                       ),
-                    ],
-                  ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.verified_user_outlined,
+                            size: 20,
+                            color: remaining > 0
+                                ? const Color(0xFF2E6FA6)
+                                : mutedText,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              remaining > 0
+                                  ? 'Secured via Razorpay · Supports GPay, PhonePe, UPI, Cards & Netbanking'
+                                  : 'No Razorpay payment needed · Confirmed instantly via GloUp Wallet',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: remaining > 0
+                                    ? const Color(0xFF2E6FA6)
+                                    : mutedText,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  contact?.name ?? 'Booking contact missing',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: primaryText,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  contact != null
+                                      ? '${contact.phone} · ${contact.email}'
+                                      : 'Tap Edit to add phone, email & gender',
+                                  style: TextStyle(
+                                      fontSize: 12, color: mutedText),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              Navigator.pop(sheetCtx);
+                              await _promptForContactDetails();
+                            },
+                            child: const Text(
+                              'Edit',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF2E6FA6),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -1355,11 +1629,11 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
           top: false,
           child: SizedBox(
             width: double.infinity,
-            height: 52,
+            height: AppSizes.buttonHeightMain,
             child: ElevatedButton(
               onPressed: () => _promptLoginAndRefresh(context),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1B1E23),
+                backgroundColor: const Color(0xFF262A30),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
@@ -1387,7 +1661,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     final serviceAmount = _totalServiceAmount;
     final serviceDiscount = _totalServiceDiscount;
     const platformFee = 3.0;
-    final gloupCash = useGloupCash ? 70.0 : 0.0;
+    final gloupCash = _appliedWalletAmount(context);
 
     final billing = _billingBreakdown(
       couponDiscount: couponDiscount,
@@ -1396,6 +1670,12 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     );
     final gst = billing.gstAmount;
     final finalTotal = billing.finalTotal;
+    final isFullWallet = gloupCash > 0 && finalTotal <= 0;
+    final payUsingLabel = isFullWallet
+        ? 'GloUp Wallet'
+        : gloupCash > 0
+            ? 'Wallet + UPI'
+            : 'UPI · Card';
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -1446,7 +1726,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'UPI · Card',
+                    payUsingLabel,
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -1464,7 +1744,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                   final busy =
                       orderState.isLoading || orderState.isVerifyingPayment;
                   return SizedBox(
-                    height: 52,
+                    height: AppSizes.buttonHeightMain,
                     child: ElevatedButton(
                       onPressed: busy
                           ? null
@@ -1578,7 +1858,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                               _initiateOrResumePayment(context, request);
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1B1E23),
+                        backgroundColor: const Color(0xFF262A30),
                         disabledBackgroundColor: const Color(0xFF4B5563),
                         foregroundColor: Colors.white,
                         elevation: 0,
@@ -1616,7 +1896,9 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      _formatRupees(finalTotal),
+                                      isFullWallet
+                                          ? _formatRupees(gloupCash)
+                                          : _formatRupees(finalTotal),
                                       style: const TextStyle(
                                         fontSize: 15,
                                         height: 1.1,
@@ -1625,9 +1907,9 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                       ),
                                     ),
                                     const SizedBox(height: 1),
-                                    const Text(
-                                      'TOTAL',
-                                      style: TextStyle(
+                                    Text(
+                                      isFullWallet ? 'WALLET' : 'TOTAL',
+                                      style: const TextStyle(
                                         fontSize: 9.5,
                                         letterSpacing: 0.6,
                                         fontWeight: FontWeight.w600,
@@ -1637,9 +1919,9 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                   ],
                                 ),
                                 const Spacer(),
-                                const Text(
-                                  'Pay & book',
-                                  style: TextStyle(
+                                Text(
+                                  isFullWallet ? 'Pay via Wallet' : 'Pay & book',
+                                  style: const TextStyle(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,

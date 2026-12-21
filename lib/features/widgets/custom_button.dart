@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/app_colors.dart';
@@ -12,10 +13,10 @@ class CustomFullButton extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.isDisabled = false,
-    this.buttonColor = AppColors.primary,
+    this.buttonColor = AppColors.primaryButton,
     this.titleColor = AppColors.white,
     this.borderRadius = 10,
-    this.buttonHeight = 56,
+    this.buttonHeight,
     this.isLoading = false,
     this.disabledBackgroundColor,
     this.disabledTextColor,
@@ -27,7 +28,8 @@ class CustomFullButton extends StatelessWidget {
   final VoidCallback? onTap;
   final bool isDisabled;
   final Color buttonColor, titleColor;
-  final double borderRadius, buttonHeight;
+  final double borderRadius;
+  final double? buttonHeight;
   final bool isLoading;
   final Color? disabledBackgroundColor;
   final Color? disabledTextColor;
@@ -41,23 +43,24 @@ class CustomFullButton extends StatelessWidget {
     return GestureDetector(
       onTap: isDisabled ? null : onTap,
       child: Container(
-        height: buttonHeight,
+        height: buttonHeight ?? AppSizes.buttonHeightMain,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(
             borderRadius,
           ),
+          // Grey only when switched off; an active button is the dark one.
           color: isDisabled
               ? (isDarkMode ? AppColors.borderDark : AppColors.border)
-              : (isDarkMode ? AppColors.borderDark : AppColors.border),
+              : (isDarkMode ? AppColors.white : buttonColor),
         ),
         child: Center(
           child: Text(
             title,
             style: context.textTheme.labelLarge?.copyWith(
-              color: isDarkMode
-                  ? AppColors.textPrimaryDark
-                  : AppColors.textPrimary,
-              fontWeight: FontWeight.w400,
+              color: isDisabled
+                  ? AppColors.textSecondary
+                  : (isDarkMode ? AppColors.primaryButton : titleColor),
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),

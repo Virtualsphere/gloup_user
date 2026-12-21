@@ -17,7 +17,11 @@ class CouponBloc extends Bloc<CouponEvent, CouponState> {
       GetActiveCouponsEvent event, Emitter<CouponState> emit) async {
     emit(const CouponLoading());
 
-    final result = await getActiveCouponsUseCase();
+    final result = await getActiveCouponsUseCase(
+      storeId: event.storeId,
+      city: event.city,
+      serviceIds: event.serviceIds,
+    );
 
     result.fold(
       (failure) => emit(CouponFailure(_mapFailureToMessage(failure))),
@@ -27,7 +31,10 @@ class CouponBloc extends Bloc<CouponEvent, CouponState> {
 
   Future<void> _onRefreshCoupons(
       RefreshCouponsEvent event, Emitter<CouponState> emit) async {
-    final result = await getActiveCouponsUseCase();
+    final result = await getActiveCouponsUseCase(
+      storeId: event.storeId,
+      city: event.city,
+    );
 
     result.fold(
       (failure) => emit(CouponFailure(_mapFailureToMessage(failure))),

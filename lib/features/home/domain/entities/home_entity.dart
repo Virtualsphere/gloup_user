@@ -4,14 +4,20 @@ import 'package:equatable/equatable.dart';
 class CarouselBannerEntity extends Equatable {
   final String id;
   final String imageUrl;
+  final String? name;
+  final String? color;
+  final String? storeId;
 
   const CarouselBannerEntity({
     required this.id,
     required this.imageUrl,
+    this.name,
+    this.color,
+    this.storeId,
   });
 
   @override
-  List<Object?> get props => [id, imageUrl];
+  List<Object?> get props => [id, imageUrl, name, color, storeId];
 }
 
 /// Salon Entity

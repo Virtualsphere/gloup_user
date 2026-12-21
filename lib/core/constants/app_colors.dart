@@ -5,6 +5,8 @@ class AppColors {
 
   // Primary Colors - Black & White (Light Theme)
   static const Color primary = Color(0xFF000000); // Black
+  /// The one dark colour for main buttons (Figma button fill).
+  static const Color primaryButton = Color(0xFF262A30);
   static const Color primaryLight = Color(0xFF212121); // Dark Gray
   static const Color primaryDark = Color(0xFFFFFFFF); // Pure Black
   static const Color onPrimary = Color(0xFFFFFFFF); // White text on black
@@ -48,7 +50,7 @@ class AppColors {
   static const Color accentLight = tertiaryLight;
 
   // Background Colors
-  static const Color background = Color(0xFFF5F5F5);
+  static const Color background = Color(0xFFF3F4F6);
   static const Color backgroundDark = Color(0xFF121212);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color surfaceDark = Color(0xFF171717);

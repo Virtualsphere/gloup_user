@@ -74,12 +74,15 @@ class SalonDetailsPageWrapper extends StatelessWidget {
 class _SalonDetailsPageState extends State<SalonDetailsPage>
     with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<String> _servicesGender = ValueNotifier<String>('all');
+  final GlobalKey _tabsAnchorKey = GlobalKey();
+  final ValueNotifier<bool> _tabsPinnedNotifier = ValueNotifier<bool>(false);
   late AnimationController _bottomNavController;
   late Animation<Offset> _bottomNavAnimation;
   List<SalonEntity> _nearbyUnisexSalons = const [];
   bool _isFavoriteLocal = false;
-  late final DateTime _flashEndTime =
-      DateTime.now().add(const Duration(hours: 2, minutes: 14));
+  bool _isProgrammaticScroll = false;
+  bool _scrollSyncScheduled = false;
 
   bool _resolveIsFavorite(BuildContext context) {
     try {
@@ -109,100 +112,101 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
     } catch (_) {}
   }
 
-  ServiceEntity? _pickFlashService(SalonDetailEntity salon) {
-    final discounted = salon.services
-        .where((s) => s.originalPrice != null && s.originalPrice! > s.price)
-        .toList();
-    if (discounted.isEmpty) return null;
-    discounted.sort((a, b) {
-      final discA = (a.originalPrice! - a.price) / a.originalPrice!;
-      final discB = (b.originalPrice! - b.price) / b.originalPrice!;
-      return discB.compareTo(discA);
-    });
-    return discounted.first;
-  }
-
   Widget _buildOffersAndFlashSection(
     BuildContext context,
     bool isDarkMode,
     SalonDetailEntity salon,
     Map<int, ServiceEntity> selectedServices,
   ) {
-    final discountedCount = salon.services
+    final discounted = salon.services
         .where((s) => s.originalPrice != null && s.originalPrice! > s.price)
-        .length;
-    final offers = [
-      (
-        true,
-        Icons.percent_rounded,
-        discountedCount > 0
-            ? 'Save on $discountedCount services'
-            : '50% off up to ₹100',
-        'Use GLOWNEW · first booking',
-      ),
-      (
-        false,
-        Icons.account_balance_wallet_outlined,
-        '₹50 cashback',
-        'Pay via GloUp Wallet or UPI',
-      ),
-    ];
-    final flashService = _pickFlashService(salon);
+        .toList();
+    final maxPct = discounted
+        .map((s) => (((s.originalPrice! - s.price) / s.originalPrice!) * 100)
+            .round())
+        .fold<int>(0, (a, b) => a > b ? a : b);
+    final offers = discounted.isEmpty
+        ? const <(bool, IconData, String, String)>[]
+        : [
+            (
+              true,
+              Icons.percent_rounded,
+              'Save on ${discounted.length} ${discounted.length == 1 ? 'service' : 'services'}',
+              maxPct > 0
+                  ? 'Up to $maxPct% off menu prices'
+                  : 'Special menu pricing',
+            ),
+          ];
+    final now = DateTime.now();
+    final todayEvening = DateTime(now.year, now.month, now.day, 18, 30);
+    final flashEndTime = todayEvening.isAfter(now)
+        ? todayEvening
+        : now.add(const Duration(hours: 2, minutes: 30));
+    // Only a service that really has a lower price can be a flash deal.
+    final flashService = discounted.isNotEmpty ? discounted.first : null;
 
     return ColoredBox(
       color: isDarkMode
           ? AppColors.surfaceDark
           : HomeDesignTokens.pageBackground,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(16.w, 6.h, 16.w, 12.h),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Offers for you',
-                  style: GoogleFonts.inter(
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w700,
-                    color: isDarkMode
-                        ? Colors.white
-                        : HomeDesignTokens.textPrimary,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (discounted.isNotEmpty) ...[
+            Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 10.h),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Offers for you',
+                    style: GoogleFonts.inter(
+                      fontSize: 16.sp,
+                      height: 22 / 16,
+                      fontWeight: FontWeight.w600,
+                      color: isDarkMode
+                          ? Colors.white
+                          : HomeDesignTokens.textPrimary,
+                    ),
                   ),
-                ),
-                Text(
-                  '${offers.length} offers',
-                  style: GoogleFonts.inter(
-                    fontSize: 12.sp,
-                    color: HomeDesignTokens.textSecondary,
+                  Text(
+                    '${offers.length} ${offers.length == 1 ? 'offer' : 'offers'}',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.sp,
+                      height: 16 / 12,
+                      fontWeight: FontWeight.w400,
+                      color: isDarkMode
+                          ? AppColors.textSecondaryDark
+                          : HomeDesignTokens.textSecondary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            SizedBox(height: 10.h),
             SizedBox(
-              height: 66.h,
+              height: 62.h,
               child: ListView.separated(
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
                 scrollDirection: Axis.horizontal,
                 itemCount: offers.length,
                 separatorBuilder: (_, __) => SizedBox(width: 10.w),
                 itemBuilder: (_, index) {
                   final (highlighted, icon, title, subtitle) = offers[index];
                   return Container(
-                    width: 230.w,
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+                    width: 250.w,
+                    padding: EdgeInsets.symmetric(horizontal: 12.w),
                     decoration: BoxDecoration(
                       color: highlighted
-                          ? const Color(0xFFEFF6FF)
+                          ? (isDarkMode
+                              ? const Color(0xFF1E3A5F)
+                              : HomeDesignTokens.accentBlueBg)
                           : (isDarkMode
                               ? AppColors.surfaceDark
-                              : Colors.white),
-                      borderRadius: BorderRadius.circular(12.r),
+                              : HomeDesignTokens.surface),
+                      borderRadius: BorderRadius.circular(14.r),
                       border: Border.all(
                         color: highlighted
-                            ? const Color(0xFF93C5FD)
+                            ? HomeDesignTokens.accentBlueBorder
                             : (isDarkMode
                                 ? AppColors.borderDark
                                 : HomeDesignTokens.border),
@@ -211,20 +215,20 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                     child: Row(
                       children: [
                         Container(
-                          width: 34.w,
-                          height: 34.w,
+                          width: 36.w,
+                          height: 36.w,
                           decoration: BoxDecoration(
                             color: highlighted
-                                ? const Color(0xFFDBEAFE)
-                                : HomeDesignTokens.pageBackground,
-                            borderRadius: BorderRadius.circular(8.r),
+                                ? Colors.white
+                                : const Color(0xFFEEF0F3),
+                            borderRadius: BorderRadius.circular(11.r),
                           ),
                           child: Icon(
                             icon,
                             size: 18.w,
                             color: highlighted
-                                ? const Color(0xFF2563EB)
-                                : HomeDesignTokens.textSecondary,
+                                ? HomeDesignTokens.accentBlue
+                                : HomeDesignTokens.textPrimary,
                           ),
                         ),
                         SizedBox(width: 10.w),
@@ -238,21 +242,24 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.inter(
-                                  fontSize: 13.sp,
+                                  fontSize: 14.sp,
+                                  height: 20 / 14,
                                   fontWeight: FontWeight.w700,
                                   color: isDarkMode
                                       ? Colors.white
                                       : HomeDesignTokens.textPrimary,
                                 ),
                               ),
-                              SizedBox(height: 2.h),
                               Text(
                                 subtitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.inter(
-                                  fontSize: 11.sp,
-                                  color: HomeDesignTokens.textSecondary,
+                                  fontSize: 12.sp,
+                                  height: 16 / 12,
+                                  color: isDarkMode
+                                      ? AppColors.textSecondaryDark
+                                      : HomeDesignTokens.textSecondary,
                                 ),
                               ),
                             ],
@@ -264,25 +271,39 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                 },
               ),
             ),
-            if (flashService != null) ...[
-              SizedBox(height: 14.h),
-              GloUpFlashCard(
-                salonDetail: salon,
-                flashService: flashService,
-                flashEndTime: _flashEndTime,
-                isAdded: selectedServices.containsKey(flashService.id),
-                onBookFlash: _toggleService,
-              ),
-            ],
           ],
-        ),
+          if (flashService != null)
+            GloUpFlashCard(
+              salonDetail: salon,
+              flashService: flashService,
+              flashEndTime: flashEndTime,
+              isAdded: selectedServices.containsKey(flashService.id),
+              onBookFlash: _toggleService,
+            ),
+        ],
       ),
     );
   }
 
   void _openMenuSheet(BuildContext context, SalonDetailEntity salon) {
-    final categories = SalonDetailsPageCubit.getUniqueCategories(salon.services);
-    final allCats = ['Featured', ...categories];
+    // Same services as the page: only the chosen gender, and no empty types.
+    final gender = _servicesGender.value;
+    final shown = salon.services.where((s) {
+      if (gender == 'all') return true;
+      final g = resolveServiceGender(s, salon.gender);
+      return g == 'unisex' || g == gender;
+    }).toList();
+    // Keep the page's own category order so the tapped row maps to its index.
+    final allCats = [
+      'Featured',
+      ...SalonDetailsPageCubit.getUniqueCategories(salon.services),
+    ];
+    final rows = <int>[
+      for (var i = 0; i < allCats.length; i++)
+        if (allCats[i] == 'Featured' ||
+            shown.any((s) => s.category == allCats[i]))
+          i,
+    ];
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -308,18 +329,19 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
-                itemCount: allCats.length,
+                itemCount: rows.length,
                 separatorBuilder: (_, __) =>
                     const Divider(height: 1, color: HomeDesignTokens.border),
-                itemBuilder: (_, idx) {
+                itemBuilder: (_, row) {
+                  final idx = rows[row];
                   final cat = allCats[idx];
                   final count = cat == 'Featured'
-                      ? salon.services.length
-                      : salon.services.where((s) => s.category == cat).length;
+                      ? shown.length
+                      : shown.where((s) => s.category == cat).length;
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      cat,
+                      cat == 'Featured' ? 'All services' : cat,
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -337,8 +359,8 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                     onTap: () {
                       Navigator.of(sheetCtx).pop();
                       final cubit = context.read<SalonDetailsPageCubit>();
-                      cubit.setActiveTab(0);
                       cubit.setServiceCategoryIndex(idx);
+                      _scrollToSection(0);
                     },
                   );
                 },
@@ -396,18 +418,196 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
   void dispose() {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _tabsPinnedNotifier.dispose();
+    _servicesGender.dispose();
     _bottomNavController.dispose();
     super.dispose();
   }
 
+  Future<void> _scrollToSection(int index) async {
+    if (!mounted) return;
+    final pageCubit = context.read<SalonDetailsPageCubit>();
+    if (index < 0 || index >= pageCubit.tabs.length) return;
+    pageCubit.setActiveTab(index);
+    await _scrollToSectionByName(pageCubit.tabs[index]);
+  }
+
+  Future<void> _scrollToSectionByName(String sectionName) async {
+    if (!mounted) return;
+    final pageCubit = context.read<SalonDetailsPageCubit>();
+    final targetKey = pageCubit.sectionKeys[sectionName];
+    final targetCtx = targetKey?.currentContext;
+    if (targetCtx == null || !_scrollController.hasClients) return;
+
+    final ro = targetCtx.findRenderObject();
+    if (ro is! RenderBox || !ro.attached) return;
+
+    final stickyHeaderBottom = SalonDetailsActionBar.barHeight(context) + 44.0;
+    final rawTarget =
+        _scrollController.offset + ro.localToGlobal(Offset.zero).dy - stickyHeaderBottom;
+    final clamped = rawTarget.clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
+
+    _isProgrammaticScroll = true;
+    try {
+      await _scrollController.animateTo(
+        clamped,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    } finally {
+      _isProgrammaticScroll = false;
+    }
+  }
+
   void _onScroll() {
+    if (!mounted) return;
+    _syncScrollState();
+    // ScrollController fires before layout flushes RenderBox coordinates, so
+    // re-sync post-frame to read accurate localToGlobal positions when settled.
+    if (!_scrollSyncScheduled) {
+      _scrollSyncScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollSyncScheduled = false;
+        if (mounted) {
+          _syncScrollState();
+        }
+      });
+    }
+  }
+
+  void _syncScrollState() {
     if (!mounted) return;
     final screenHeight = context.screenHeight;
     final carouselHeight =
         screenHeight * SalonDetailDesignTokens.carouselHeightFraction;
-    final isCollapsed = _scrollController.hasClients &&
-        _scrollController.offset > (carouselHeight * 0.5);
-    context.read<SalonDetailsPageCubit>().setCollapsed(isCollapsed);
+    final actionBarH = SalonDetailsActionBar.barHeight(context);
+    final pageCubit = context.read<SalonDetailsPageCubit>();
+
+    final ctx = _tabsAnchorKey.currentContext;
+    final ro = ctx?.findRenderObject();
+    final tabHeight = (ro is RenderBox && ro.hasSize) ? ro.size.height : 44.0;
+
+    bool? resolvedPinned;
+    if (ro is RenderBox && ro.attached && ro.hasSize) {
+      resolvedPinned = ro.localToGlobal(Offset.zero).dy <= actionBarH;
+    }
+    final servicesCtx = pageCubit.sectionKeys['Services']?.currentContext;
+    final servicesRo = servicesCtx?.findRenderObject();
+    if (servicesRo is RenderBox && servicesRo.attached && servicesRo.hasSize) {
+      final servicesPinned =
+          servicesRo.localToGlobal(Offset.zero).dy <= actionBarH + tabHeight;
+      if (resolvedPinned == null || servicesPinned) {
+        resolvedPinned = servicesPinned;
+      }
+    }
+    if (resolvedPinned != null && _tabsPinnedNotifier.value != resolvedPinned) {
+      _tabsPinnedNotifier.value = resolvedPinned;
+    }
+
+    final isCollapsed = _tabsPinnedNotifier.value ||
+        (_scrollController.hasClients &&
+            _scrollController.offset > (carouselHeight * 0.5));
+    pageCubit.setCollapsed(isCollapsed);
+
+    // Sync active tab with whichever stacked section is below the sticky tab bar.
+    if (!_isProgrammaticScroll && _tabsPinnedNotifier.value) {
+      final atBottom = _scrollController.hasClients &&
+          _scrollController.position.maxScrollExtent > 0 &&
+          (_scrollController.position.maxScrollExtent -
+                  _scrollController.offset) <=
+              8;
+      // A section counts as "on screen" once its heading reaches the top
+      // third, so a short section above it (Photos) does not keep the tab.
+      final thresholdY = atBottom
+          ? screenHeight * 0.65
+          : actionBarH + 44.0 + screenHeight * 0.3;
+      var matchedIndex = 0;
+      var bestDy = double.negativeInfinity;
+      for (var i = 0; i < pageCubit.tabs.length; i++) {
+        final secCtx = pageCubit.sectionKeys[pageCubit.tabs[i]]?.currentContext;
+        if (secCtx == null) continue;
+        final secRo = secCtx.findRenderObject();
+        if (secRo is RenderBox && secRo.attached) {
+          final dy = secRo.localToGlobal(Offset.zero).dy;
+          if (dy <= thresholdY && dy > bestDy) {
+            bestDy = dy;
+            matchedIndex = i;
+          }
+        }
+      }
+      pageCubit.setActiveTab(matchedIndex);
+    } else if (!_isProgrammaticScroll && !_tabsPinnedNotifier.value) {
+      pageCubit.setActiveTab(0);
+    }
+  }
+
+  Widget _buildTabBarRow(
+    BuildContext context, {
+    required bool isDarkMode,
+    required SalonDetailState detailState,
+    required SalonDetailsPageState pageState,
+    required SalonDetailsPageCubit pageCubit,
+  }) {
+    return SalonHeaderSection(
+      isDarkMode: isDarkMode,
+      state: detailState,
+      activeTabIndex: pageState.activeTabIndex,
+      tabs: pageCubit.tabs,
+      onTabChanged: _scrollToSection,
+      onHoursTap: () => _scrollToSectionByName('Opening Hours'),
+    ).buildPinnedTabBar(context);
+  }
+
+  Widget _buildFloatingMenuButton(
+    BuildContext context, {
+    required SalonDetailEntity? salon,
+  }) {
+    if (salon == null || salon.services.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Positioned(
+      right: 16,
+      bottom: 16,
+      child: SafeArea(
+        top: false,
+        child: Material(
+          color: const Color(0xFF262A30),
+          elevation: 6,
+          shadowColor: Colors.black.withValues(alpha: 0.25),
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            key: const Key('salon_floating_menu_btn'),
+            onTap: () => _openMenuSheet(context, salon),
+            borderRadius: BorderRadius.circular(999),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.restaurant_menu_rounded,
+                    size: 15,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Menu',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _toggleService(ServiceEntity service) {
@@ -440,7 +640,6 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
     final screenHeight = context.screenHeight;
     final carouselHeight =
         screenHeight * SalonDetailDesignTokens.carouselHeightFraction;
-    final collapsedHeight = screenHeight * 0.08;
     final isDarkMode = context.theme.brightness == Brightness.dark;
 
     return BlocConsumer<SalonDetailBloc, SalonDetailState>(
@@ -458,28 +657,17 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
         return BlocBuilder<SalonDetailsPageCubit, SalonDetailsPageState>(
           builder: (context, pageState) {
             final pageCubit = context.read<SalonDetailsPageCubit>();
+            final tabBarWidget = _buildTabBarRow(
+              context,
+              isDarkMode: isDarkMode,
+              detailState: detailState,
+              pageState: pageState,
+              pageCubit: pageCubit,
+            );
             return Scaffold(
               backgroundColor: isDarkMode
                   ? AppColors.surfaceDark
-                  : SalonDetailDesignTokens.pageBackground,
-              floatingActionButton: detailState.salonDetail != null &&
-                      detailState.salonDetail!.services.isNotEmpty
-                  ? FloatingActionButton.extended(
-                      onPressed: () =>
-                          _openMenuSheet(context, detailState.salonDetail!),
-                      backgroundColor: const Color(0xFF1F2937),
-                      foregroundColor: Colors.white,
-                      elevation: 4,
-                      icon: const Icon(Icons.list_rounded, size: 18),
-                      label: Text(
-                        'Menu',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    )
-                  : null,
+                  : HomeDesignTokens.pageBackground,
               bottomNavigationBar: SalonDetailsBottomBar(
                 isDarkMode: isDarkMode,
                 bottomNavAnimation: _bottomNavAnimation,
@@ -487,6 +675,8 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                 totalPrice: pageCubit.totalPrice,
                 serviceCount: pageCubit.serviceCount,
                 highestOfferPercentage: pageCubit.highestOfferPercentage,
+                totalDurationMinutes: pageCubit.totalDurationMinutes,
+                totalSavings: pageCubit.totalSavings,
                 salonId: widget.salonId,
               ),
               body: Stack(
@@ -503,11 +693,9 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                               state: detailState,
                               activeTabIndex: pageState.activeTabIndex,
                               tabs: pageCubit.tabs,
-                              onTabChanged: (index) {
-                                context
-                                    .read<SalonDetailsPageCubit>()
-                                    .setActiveTab(index);
-                              },
+                              onTabChanged: _scrollToSection,
+                              onHoursTap: () =>
+                                  _scrollToSectionByName('Opening Hours'),
                             );
                             final heroHeight = carouselHeight +
                                 MediaQuery.of(context).padding.top;
@@ -539,7 +727,7 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                                 ),
                                 Padding(
                                   padding:
-                                      EdgeInsets.only(top: heroHeight - 24),
+                                      EdgeInsets.only(top: heroHeight - 28),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -559,29 +747,12 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                           },
                         ),
                       ),
-                      SliverPersistentHeader(
-                        pinned: true,
-                        delegate: SalonStickyHeaderDelegate(
-                          extent: 48 +
-                              (pageState.isCollapsed
-                                  ? collapsedHeight
-                                  : 0),
-                          child: Container(
-                            color: isDarkMode
-                                ? AppColors.surfaceDark
-                                : SalonDetailDesignTokens.pageBackground,
-                            alignment: Alignment.bottomCenter,
-                            child: SalonHeaderSection(
-                              isDarkMode: isDarkMode,
-                              state: detailState,
-                              activeTabIndex: pageState.activeTabIndex,
-                              tabs: pageCubit.tabs,
-                              onTabChanged: (index) {
-                                context
-                                    .read<SalonDetailsPageCubit>()
-                                    .setActiveTab(index);
-                              },
-                            ).buildPinnedTabBar(context),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.only(top: 20.h),
+                          child: KeyedSubtree(
+                            key: _tabsAnchorKey,
+                            child: tabBarWidget,
                           ),
                         ),
                       ),
@@ -596,6 +767,18 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                       ),
                     ],
                   ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _tabsPinnedNotifier,
+                    builder: (context, pinned, _) {
+                      if (!pinned) return const SizedBox.shrink();
+                      return Positioned(
+                        top: SalonDetailsActionBar.barHeight(context),
+                        left: 0,
+                        right: 0,
+                        child: tabBarWidget,
+                      );
+                    },
+                  ),
                   SalonDetailsActionBar(
                     isCollapsed: pageState.isCollapsed,
                     isDarkMode: isDarkMode,
@@ -606,6 +789,19 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                     onShare: detailState.salonDetail != null
                         ? () => SalonShare.shareSalon(detailState.salonDetail!)
                         : null,
+                  ),
+                  // Hidden at the top of an empty cart (it sat on the flash
+                  // card's "Book at" button); once a service is added it
+                  // stays above the cart bar, as in Figma.
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _tabsPinnedNotifier,
+                    builder: (context, pinned, _) =>
+                        pinned || pageState.selectedServices.isNotEmpty
+                        ? _buildFloatingMenuButton(
+                            context,
+                            salon: detailState.salonDetail,
+                          )
+                        : const SizedBox.shrink(),
                   ),
                 ],
               ),
@@ -658,48 +854,53 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
     }
 
     final salonDetail = detailState.salonDetail!;
-    final activeTitle = pageCubit.tabs[pageState.activeTabIndex];
+    final servicesSection = SalonServicesSection(
+      isDarkMode: isDarkMode,
+      salonDetail: salonDetail,
+      selectedServices: pageState.selectedServices,
+      activeServiceCategoryIndex: pageState.activeServiceCategoryIndex,
+      onServiceCategoryChanged: (index) {
+        context.read<SalonDetailsPageCubit>().setServiceCategoryIndex(index);
+      },
+      onToggleService: _toggleService,
+      nearbyUnisexSalons: _nearbyUnisexSalons,
+      genderNotifier: _servicesGender,
+    );
+    final teamSection = SalonTeamSection(
+      isDarkMode: isDarkMode,
+      salonDetail: salonDetail,
+    );
+    final reviewsSection = SalonReviewsSection(
+      isDarkMode: isDarkMode,
+      salonDetail: salonDetail,
+      activeReviewFilterIndex: pageState.activeReviewFilterIndex,
+      onReviewFilterChanged: (index) {
+        context.read<SalonDetailsPageCubit>().setReviewFilterIndex(index);
+      },
+      onSeeAll: salonDetail.reviews.isNotEmpty
+          ? () => SalonAllReviewsSheet.show(
+                context,
+                salonDetail: salonDetail,
+                isDarkMode: isDarkMode,
+                initialFilterIndex: pageState.activeReviewFilterIndex,
+              )
+          : null,
+    );
+    final sectionDividerColor =
+        isDarkMode ? AppColors.borderDark : HomeDesignTokens.border;
 
     return Column(
       children: [
-        SalonDetailsSections(
-          title: activeTitle,
-          isDarkMode: isDarkMode,
-          salonDetail: salonDetail,
-          sectionKey: pageCubit.sectionKeys[activeTitle],
-          onReviewsSeeAll: salonDetail.reviews.isNotEmpty
-              ? () => SalonAllReviewsSheet.show(
-                    context,
-                    salonDetail: salonDetail,
-                    isDarkMode: isDarkMode,
-                    initialFilterIndex: pageState.activeReviewFilterIndex,
-                  )
-              : null,
-          servicesSection: SalonServicesSection(
+        for (var i = 0; i < SalonDetailsPageCubit.sectionOrder.length; i++) ...[
+          if (i > 0)
+            Divider(height: 1, thickness: 1, color: sectionDividerColor),
+          SalonDetailsSections(
+            title: SalonDetailsPageCubit.sectionOrder[i],
             isDarkMode: isDarkMode,
             salonDetail: salonDetail,
-            selectedServices: pageState.selectedServices,
-            activeServiceCategoryIndex: pageState.activeServiceCategoryIndex,
-            onServiceCategoryChanged: (index) {
-              context
-                  .read<SalonDetailsPageCubit>()
-                  .setServiceCategoryIndex(index);
-            },
-            onToggleService: _toggleService,
-            nearbyUnisexSalons: _nearbyUnisexSalons,
-          ),
-          teamSection: SalonTeamSection(
-            isDarkMode: isDarkMode,
-            salonDetail: salonDetail,
-          ),
-          reviewsSection: SalonReviewsSection(
-            isDarkMode: isDarkMode,
-            salonDetail: salonDetail,
-            activeReviewFilterIndex: pageState.activeReviewFilterIndex,
-            onReviewFilterChanged: (index) {
-              context.read<SalonDetailsPageCubit>().setReviewFilterIndex(index);
-            },
-            onSeeAll: salonDetail.reviews.isNotEmpty
+            sectionKey:
+                pageCubit.sectionKeys[SalonDetailsPageCubit.sectionOrder[i]],
+            onReviewsSeeAll: salonDetail.reviews.isNotEmpty
                 ? () => SalonAllReviewsSheet.show(
                       context,
                       salonDetail: salonDetail,
@@ -707,8 +908,11 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                       initialFilterIndex: pageState.activeReviewFilterIndex,
                     )
                 : null,
+            servicesSection: servicesSection,
+            teamSection: teamSection,
+            reviewsSection: reviewsSection,
           ),
-        ),
+        ],
         const SizedBox(height: 100),
       ],
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:tressy/features/favorites/presentation/bloc/favorites_bloc.dart';
@@ -32,26 +33,77 @@ class HomeSalonCard extends StatelessWidget {
         : '${k.toStringAsFixed(1)}k';
   }
 
-  /// "Haircut · Facial · Spa" from `dynamicServices`, falling back to the
-  /// single headline service. Empty when the salon lists nothing.
-  static String servicesLine(SalonEntity salon) {
-    final names = <String>[];
-    for (final s in salon.dynamicServices ?? const <Map<String, dynamic>>[]) {
-      final name = s['name']?.toString().trim() ?? '';
-      if (name.isNotEmpty && !names.contains(name)) names.add(name);
-      if (names.length == maxServicesShown) break;
+  /// Main type for a partner category or service name ("Hair cut -M" -> Hair),
+  /// or null for things that are not a type ("Combo Offers", "Featured").
+  static String? salonType(String raw) {
+    final n = raw.toLowerCase();
+    bool has(List<String> words) => words.any(n.contains);
+    if (has(['makeup', 'make-up', 'bridal'])) return 'Makeup';
+    if (has(['nail', 'manicure', 'pedicure'])) return 'Nails';
+    if (has(['massage', 'spa'])) {
+      // "Hair spa" is a hair service.
+      return n.contains('hair') ? 'Hair' : 'Spa';
     }
-    if (names.isEmpty && (salon.serviceName?.trim().isNotEmpty ?? false)) {
-      names.add(salon.serviceName!.trim());
+    if (has(['facial', 'clean', 'bleach', 'tan', 'skin', 'glow'])) {
+      return 'Skin';
     }
-    return names.join(' · ');
+    if (has(['shave', 'beard', 'trim'])) return 'Beard';
+    if (has(['wax', 'thread'])) return 'Waxing';
+    if (has(['hair', 'cut', 'styl', 'colour', 'color', 'keratin'])) {
+      return 'Hair';
+    }
+    return null;
   }
 
-  /// "1.2 km · Anna Nagar"; parts are dropped when unknown.
+  /// Fixed order, so a salon reads the same on Home, Search and its own page.
+  static const List<String> typeOrder = [
+    'Hair',
+    'Beard',
+    'Skin',
+    'Spa',
+    'Makeup',
+    'Nails',
+    'Waxing',
+  ];
+
+  /// "Hair · Skin · Spa" from partner category or service names, in
+  /// [typeOrder]; anything that is not a type is dropped.
+  static String typesLine(Iterable<String> raw, {int max = maxServicesShown}) {
+    final found = raw.map(salonType).whereType<String>().toSet();
+    return typeOrder.where(found.contains).take(max).join(' · ');
+  }
+
+  /// "Hair · Skin · Spa": the salon's main types, never long service names.
+  /// Empty when the salon lists nothing recognisable.
+  static String servicesLine(SalonEntity salon) {
+    var line = typesLine(salon.categories);
+    if (line.isEmpty) {
+      line = typesLine([
+        for (final s in salon.dynamicServices ?? const <Map<String, dynamic>>[])
+          ...[s['categoryName']?.toString() ?? '', s['name']?.toString() ?? ''],
+      ]);
+    }
+    if (line.isEmpty) line = typesLine([salon.serviceName ?? '']);
+    return line;
+  }
+
+  /// Formats raw backend `store_type` values (`Male only`, `female`, etc.).
+  static String? formatGenderLabel(String? raw) {
+    final normalized = raw?.toLowerCase().trim() ?? '';
+    if (normalized.isEmpty) return null;
+    if (normalized.contains('unisex')) return 'Unisex';
+    if (normalized.contains('female') || normalized == 'women') return 'Women';
+    if (normalized.contains('male') || normalized == 'men') return 'Men';
+    return null;
+  }
+
+  /// "1.2 km · Anna Nagar · Unisex"; parts are dropped when unknown.
   static String distanceLine(SalonEntity salon) {
+    final gender = formatGenderLabel(salon.salonType);
     final parts = <String>[
       if (salon.distance > 0) '${salon.distance.toStringAsFixed(1)} km',
       if (salon.displayAddress.trim().isNotEmpty) salon.displayAddress.trim(),
+      if (gender != null) gender,
     ];
     return parts.join(' · ');
   }
@@ -68,6 +120,7 @@ class HomeSalonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final storeId = int.tryParse(salon.id) ?? 0;
     final image =
         salon.images.isNotEmpty ? salon.images.first : salon.salonImage;
@@ -80,9 +133,9 @@ class HomeSalonCard extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Container(
         decoration: BoxDecoration(
-          color: HomeDesignTokens.surface,
+          color: isDark ? AppColors.surfaceDark : HomeDesignTokens.surface,
           borderRadius: radius,
-          boxShadow: HomeDesignTokens.salonCardShadow,
+          boxShadow: isDark ? null : HomeDesignTokens.salonCardShadow,
         ),
         child: ClipRRect(
           borderRadius: radius,
@@ -175,7 +228,9 @@ class HomeSalonCard extends StatelessWidget {
                               fontSize: 16.sp,
                               height: 22 / 16,
                               fontWeight: FontWeight.w600,
-                              color: HomeDesignTokens.textPrimary,
+                              color: isDark
+                                  ? AppColors.textPrimaryDark
+                                  : HomeDesignTokens.textPrimary,
                             ),
                           ),
                         ),
@@ -196,15 +251,17 @@ class HomeSalonCard extends StatelessWidget {
                                 key: const Key('services_line'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: _meta,
+                                style: _meta(isDark),
                               ),
                             ),
                             if (salon.reviewCount > 0) ...[
                               SizedBox(width: 8.w),
                               Text(
-                                '${compactCount(salon.reviewCount)} ratings',
+                                salon.reviewCount == 1
+                                    ? '1 rating'
+                                    : '${compactCount(salon.reviewCount)} ratings',
                                 key: const Key('rating_count'),
-                                style: _meta,
+                                style: _meta(isDark),
                               ),
                             ],
                           ],
@@ -216,8 +273,10 @@ class HomeSalonCard extends StatelessWidget {
                         child: Row(
                           children: [
                             Icon(Icons.location_on_outlined,
-                                size: 15.w,
-                                color: HomeDesignTokens.textSecondary),
+                                size: 13.w,
+                                color: isDark
+                                    ? AppColors.textSecondaryDark
+                                    : HomeDesignTokens.textSecondary),
                             SizedBox(width: 4.w),
                             Expanded(
                               child: Text(
@@ -225,12 +284,45 @@ class HomeSalonCard extends StatelessWidget {
                                 key: const Key('distance_line'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: _meta,
+                                style: _meta(isDark),
                               ),
                             ),
                           ],
                         ),
                       ),
+                    if (salon.nextSlot?.trim().isNotEmpty ?? false) ...[
+                      SizedBox(height: 10.h),
+                      _DashedDivider(
+                        color: isDark
+                            ? AppColors.borderDark
+                            : HomeDesignTokens.border,
+                      ),
+                      SizedBox(height: 10.h),
+                      Row(
+                        key: const Key('next_slot_row'),
+                        children: [
+                          Icon(
+                            Icons.bolt_rounded,
+                            size: 13.w,
+                            color: HomeDesignTokens.accentBlue,
+                          ),
+                          SizedBox(width: 5.w),
+                          Expanded(
+                            child: Text(
+                              'Next slot ${salon.nextSlot!.trim()}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 12.sp,
+                                height: 16 / 12,
+                                fontWeight: FontWeight.w600,
+                                color: HomeDesignTokens.accentBlue,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -242,14 +334,16 @@ class HomeSalonCard extends StatelessWidget {
   }
 
   /// 13 / 400, line height 18, secondary grey: services, ratings, distance.
-  static TextStyle get _meta => GoogleFonts.inter(
+  static TextStyle _meta(bool isDark) => GoogleFonts.inter(
         fontSize: 13.sp,
         height: 18 / 13,
-        color: HomeDesignTokens.textSecondary,
+        color: isDark
+            ? AppColors.textSecondaryDark
+            : HomeDesignTokens.textSecondary,
       );
 }
 
-/// White 92% tag, 8 radius, 8 horizontal padding, 11 / 600 grey text.
+/// White 92% tag, 6 radius, 8 horizontal padding, 11 / 600 grey text.
 class _PromotedTag extends StatelessWidget {
   const _PromotedTag({super.key});
 
@@ -261,7 +355,7 @@ class _PromotedTag extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: const Color(0xEBFFFFFF),
-        borderRadius: BorderRadius.circular(8.r),
+        borderRadius: BorderRadius.circular(6.r),
       ),
       child: Text(
         'Promoted',
@@ -274,6 +368,48 @@ class _PromotedTag extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dashed horizontal divider matching Figma `1px dashed #E4E7EB`.
+class _DashedDivider extends StatelessWidget {
+  final Color color;
+
+  const _DashedDivider({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 1,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _DashedLinePainter(color: color),
+      ),
+    );
+  }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  final Color color;
+
+  const _DashedLinePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    const dashWidth = 4.0;
+    const dashSpace = 3.0;
+    var x = 0.0;
+    while (x < size.width) {
+      final end = (x + dashWidth).clamp(0.0, size.width);
+      canvas.drawLine(Offset(x, 0.5), Offset(end, 0.5), paint);
+      x += dashWidth + dashSpace;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLinePainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// Dark badge flush with the image's left edge: 26 high, 8 radius on the right,
@@ -295,8 +431,8 @@ class _OfferBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.percent_rounded,
-              size: 14.w, color: HomeDesignTokens.offerBadgeText),
+          Icon(Icons.local_offer_outlined,
+              size: 13.w, color: HomeDesignTokens.offerBadgeText),
           SizedBox(width: 5.w),
           Text(
             label,

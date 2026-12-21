@@ -81,27 +81,20 @@ class BookingLocationValidator {
       return null;
     }
 
-    // 3. Prevent bookings from using an incorrect or outdated location:
-    // Acquire a fresh live position.
-    Position? position;
-    try {
-      position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 8),
-        ),
-      );
-    } catch (e) {
-      debugPrint('[BookingLocationValidator] High accuracy failed: $e');
+    // 3. Prevent bookings from using an incorrect or outdated location.
+    // A fix from the last couple of minutes is fresh enough; waiting for a new
+    // high-accuracy GPS fix made "Select slot" look frozen for ~5 seconds.
+    Position? position = await _recentKnownPosition();
+    if (position == null) {
+      NavigatorState? navigator;
+      if (context.mounted) {
+        navigator = Navigator.of(context, rootNavigator: true);
+        _showBlockingSpinner(context);
+      }
       try {
-        position = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.medium,
-            timeLimit: Duration(seconds: 5),
-          ),
-        );
-      } catch (_) {
-        position = await Geolocator.getLastKnownPosition();
+        position = await _acquireFreshPosition();
+      } finally {
+        if (navigator != null && navigator.mounted) navigator.pop();
       }
     }
 
@@ -138,5 +131,49 @@ class BookingLocationValidator {
     ));
 
     return position;
+  }
+
+  static const Duration _maxKnownPositionAge = Duration(minutes: 2);
+
+  static Future<Position?> _recentKnownPosition() async {
+    try {
+      final known = await Geolocator.getLastKnownPosition();
+      if (known == null) return null;
+      final age = DateTime.now().difference(known.timestamp);
+      return age <= _maxKnownPositionAge ? known : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<Position?> _acquireFreshPosition() async {
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 6),
+        ),
+      );
+    } catch (e) {
+      debugPrint('[BookingLocationValidator] Fresh fix failed: $e');
+      try {
+        return await Geolocator.getLastKnownPosition();
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+
+  static void _showBlockingSpinner(BuildContext context) {
+    unawaited(showDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: false,
+      barrierColor: Colors.black26,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    ));
   }
 }

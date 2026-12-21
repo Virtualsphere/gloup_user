@@ -26,7 +26,7 @@ class LaunchActionButton extends StatelessWidget {
         child: ElevatedButton(
           onPressed: onPressed,
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF1E2228),
+            backgroundColor: const Color(0xFF262A30),
             foregroundColor: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(
@@ -52,7 +52,7 @@ class LaunchActionButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF1E2228),
+          foregroundColor: const Color(0xFF262A30),
           elevation: 0,
           side: const BorderSide(
             color: Color(0xFFE5E7EB),
@@ -67,7 +67,7 @@ class LaunchActionButton extends StatelessWidget {
           style: TextStyle(
             fontSize: 15.sp,
             fontWeight: FontWeight.w600,
-            color: const Color(0xFF1E2228),
+            color: const Color(0xFF262A30),
           ),
         ),
       ),

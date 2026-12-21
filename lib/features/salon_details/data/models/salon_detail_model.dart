@@ -20,6 +20,7 @@ class SalonDetailModel {
   final List<AmbientModel> ambients;
   final List<TeamMemberModel> teamMembers;
   final List<ReviewModel> reviews;
+  final List<Map<String, dynamic>> reviewTopics; // {key, label, count}
   final Map<String, String> openingHours; // day: hours
   final LocationModel location;
   final String? phone;
@@ -43,6 +44,7 @@ class SalonDetailModel {
     required this.ambients,
     required this.teamMembers,
     required this.reviews,
+    this.reviewTopics = const [],
     required this.openingHours,
     required this.location,
     this.phone,
@@ -100,6 +102,11 @@ class SalonDetailModel {
               ?.map((e) => ReviewModel.fromJson(e, imageBaseUrl: imageBaseUrl))
               .toList() ??
           [],
+      reviewTopics: (data['reviewTopics'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList() ??
+          const [],
       openingHours: (data['openingHours'] as Map<String, dynamic>? ?? {}).map(
         (day, hours) {
           if (hours is Map) {
@@ -148,6 +155,44 @@ class SalonDetailModel {
   }
 }
 
+String _normalizeCategoryName(String? raw) {
+  final cleaned = (raw ?? 'Featured')
+      .replaceAll(RegExp(r'\s*-\s*[MFmf]\b'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (cleaned.isEmpty) return 'Featured';
+
+  final lower = cleaned.toLowerCase();
+  if (lower.contains('spa') ||
+      lower.contains('massage') ||
+      lower.contains('scalp')) {
+    return 'Spa';
+  }
+  if (lower.contains('hair') || lower == 'trim' || lower.startsWith('trim ')) {
+    return 'Hair';
+  }
+  if (lower.contains('skin') ||
+      lower.contains('facial') ||
+      lower.contains('thread') ||
+      lower.contains('wax') ||
+      lower.contains('bleach') ||
+      lower.contains('detan')) {
+    return 'Skin';
+  }
+  if (lower.contains('makeup') || lower.contains('bridal')) {
+    return 'Makeup';
+  }
+  if (lower.contains('nail') ||
+      lower.contains('manicure') ||
+      lower.contains('pedicure')) {
+    return 'Nails';
+  }
+  if (lower.contains('beard') || lower.contains('shave')) {
+    return 'Beard';
+  }
+  return cleaned;
+}
+
 String? _parseServiceFor(Map<String, dynamic> json) {
   final raw = json['serviceFor'] ??
       json['service_for'] ??
@@ -174,6 +219,7 @@ class ServiceModel {
   final bool isPopular;
   final String category;
   final String? serviceFor;
+  final String? categoryImage;
 
   ServiceModel({
     required this.id,
@@ -185,6 +231,7 @@ class ServiceModel {
     this.isPopular = false,
     required this.category,
     this.serviceFor,
+    this.categoryImage,
   });
 
   factory ServiceModel.fromJson(Map<String, dynamic> json) {
@@ -236,8 +283,9 @@ class ServiceModel {
       originalPrice: originalPrice,
       discountPercentage: discountPercentage,
       isPopular: json['isPopular'] ?? false,
-      category: json['category'] ?? 'Featured',
+      category: _normalizeCategoryName(json['category']?.toString()),
       serviceFor: _parseServiceFor(json),
+      categoryImage: (json['categoryImage'] ?? json['category_image'])?.toString(),
     );
   }
 
@@ -252,6 +300,7 @@ class ServiceModel {
       'isPopular': isPopular,
       'category': category,
       'serviceFor': serviceFor,
+      if (categoryImage != null) 'categoryImage': categoryImage,
     };
   }
 }

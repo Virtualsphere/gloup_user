@@ -3,31 +3,82 @@ import 'package:flutter/foundation.dart';
 import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/network/dio_client.dart';
+import 'package:tressy/core/utils/json_parse.dart';
 import 'package:tressy/features/profile/presentation/model/review_data.dart';
+
+class PendingReviewServiceItem {
+  final int serviceId;
+  final String serviceName;
+  final double amount;
+  final String serviceDuration;
+  final String serviceFor;
+
+  const PendingReviewServiceItem({
+    required this.serviceId,
+    required this.serviceName,
+    required this.amount,
+    required this.serviceDuration,
+    this.serviceFor = 'unisex',
+  });
+
+  factory PendingReviewServiceItem.fromJson(Map<String, dynamic> json) {
+    return PendingReviewServiceItem(
+      serviceId: JsonParse.toInt(json['service_id']),
+      serviceName: json['service_name']?.toString() ?? 'Salon Service',
+      amount: JsonParse.toDouble(json['amount']),
+      serviceDuration: json['service_duration']?.toString() ?? '00:30:00',
+      serviceFor: json['service_for']?.toString() ?? 'unisex',
+    );
+  }
+}
 
 class PendingReview {
   final int storeId;
   final int appointmentId;
   final String storeName;
   final String? bookingDate;
+  final String? slotFrom;
+  final String? slotTo;
   final List<dynamic>? storeImages;
+  final int serviceCount;
+  final List<PendingReviewServiceItem> items;
 
   PendingReview({
     required this.storeId,
     required this.appointmentId,
     required this.storeName,
     this.bookingDate,
+    this.slotFrom,
+    this.slotTo,
     this.storeImages,
+    this.serviceCount = 0,
+    this.items = const [],
   });
 
   factory PendingReview.fromJson(Map<String, dynamic> json) {
+    final rawItems = (json['items'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PendingReviewServiceItem.fromJson)
+        .toList();
+    final parsedCount = JsonParse.toInt(json['service_count']);
     return PendingReview(
-      storeId: (json['store_id'] as num).toInt(),
-      appointmentId: (json['appointment_id'] as num).toInt(),
-      storeName: (json['store_name'] ?? '') as String,
+      storeId: JsonParse.toInt(json['store_id']),
+      appointmentId: JsonParse.toInt(json['appointment_id']),
+      storeName: json['store_name']?.toString() ?? '',
       bookingDate: json['booking_date']?.toString(),
+      slotFrom: json['slot_from']?.toString(),
+      slotTo: json['slot_to']?.toString(),
       storeImages: json['store_images'] as List<dynamic>?,
+      serviceCount: parsedCount > 0 ? parsedCount : rawItems.length,
+      items: rawItems,
     );
+  }
+
+  String? get primaryImagePath {
+    final images = storeImages;
+    if (images == null || images.isEmpty) return null;
+    final first = images.first?.toString().trim() ?? '';
+    return first.isNotEmpty ? first : null;
   }
 }
 
@@ -65,11 +116,11 @@ class UserReview {
     }
 
     return UserReview(
-      id: (json['id'] as num).toInt(),
-      rating: (json['rating'] as num).toDouble(),
-      description: (json['description'] ?? '') as String,
-      storeId: (store['id'] as num?)?.toInt() ?? 0,
-      storeName: (store['name'] ?? '') as String,
+      id: JsonParse.toInt(json['id']),
+      rating: JsonParse.toDouble(json['rating']),
+      description: json['description']?.toString() ?? '',
+      storeId: JsonParse.toInt(store['id']),
+      storeName: store['name']?.toString() ?? '',
       storeImages: images,
       addressLine1: address['addressLine1']?.toString(),
       city: address['city']?.toString(),
@@ -111,7 +162,9 @@ class ReviewService {
     final body = response.data;
     if (body is! Map) return true;
     if (body['success'] == false) return false;
-    return body['success'] == true || body['status'] != null || body['data'] != null;
+    return body['success'] == true ||
+        body['status'] != null ||
+        body['data'] != null;
   }
 
   static Future<List<PendingReview>> fetchPendingReviews() async {
@@ -152,7 +205,7 @@ class ReviewService {
       final list = (payload['data'] as List<dynamic>?) ?? [];
       final pagination = payload['pagination'] as Map<String, dynamic>?;
       final total =
-          (pagination?['totalRecords'] as num?)?.toInt() ?? list.length;
+          JsonParse.toIntOrNull(pagination?['totalRecords']) ?? list.length;
 
       return MyReviewsResult(
         reviews: list
@@ -171,15 +224,27 @@ class ReviewService {
     required int storeId,
     required double rating,
     required String description,
+    List<String> tags = const [],
+    Map<int, int> serviceRatings = const {},
   }) async {
     try {
+      final payload = <String, dynamic>{
+        'store_id': storeId,
+        'rating': rating,
+        'description': description,
+      };
+      if (tags.isNotEmpty) {
+        payload['tags'] = tags;
+      }
+      if (serviceRatings.isNotEmpty) {
+        payload['service_ratings'] = serviceRatings.entries
+            .map((e) => {'service_id': e.key, 'rating': e.value})
+            .toList();
+      }
+
       final response = await sl<DioClient>().post(
         ApiRoutes.addReview,
-        data: {
-          'store_id': storeId,
-          'rating': rating,
-          'description': description,
-        },
+        data: payload,
       );
       return _isSuccessResponse(response);
     } catch (e) {

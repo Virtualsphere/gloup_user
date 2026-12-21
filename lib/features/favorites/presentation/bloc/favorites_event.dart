@@ -18,5 +18,16 @@ class ToggleFavoriteEvent extends FavoritesEvent {
 }
 
 class LoadFavoritesEvent extends FavoritesEvent {
-  const LoadFavoritesEvent();
+  /// Device location, so the list can show each salon's distance.
+  final double? latitude;
+  final double? longitude;
+
+  const LoadFavoritesEvent({this.latitude, this.longitude});
+
+  @override
+  List<Object?> get props => [latitude, longitude];
+}
+
+class ResetFavoritesEvent extends FavoritesEvent {
+  const ResetFavoritesEvent();
 }

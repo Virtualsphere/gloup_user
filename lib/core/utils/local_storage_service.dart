@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tressy/core/constants/keys.dart';
 import 'package:tressy/core/utils/access_token_migration.dart';
 
 /// Service for managing local storage.
@@ -23,11 +25,20 @@ class LocalStorageService {
   static String? _cachedAccessToken;
   static bool _accessTokenCacheReady = false;
 
+  /// Incremented whenever auth tokens or login state mutate so mounted
+  /// widgets (e.g. persistent tabs) can react immediately.
+  static final ValueNotifier<int> authRevision = ValueNotifier<int>(0);
+
+  static void _notifyAuthChanged() {
+    authRevision.value++;
+  }
+
   /// Initialize preferences, migrate any legacy token, and warm the token cache.
   static Future<void> init() async {
     _preferences = await SharedPreferences.getInstance();
     await _migrateLegacyAccessTokenIfNeeded();
     await _refreshAccessTokenCache();
+    _notifyAuthChanged();
   }
 
   /// Check if preferences are initialized.
@@ -59,9 +70,18 @@ class LocalStorageService {
   // Authentication
   static bool get isLoggedIn => _prefs.getBool(_keyIsLoggedIn) ?? false;
 
+  /// Set when the user skips login; launches then go straight to Home.
+  static const String guestModeKey = 'guest_mode_chosen';
+  static bool get choseGuestMode => _prefs.getBool(guestModeKey) ?? false;
+
   static Future<void> setLoggedIn(bool value) async {
     await _prefs.setBool(_keyIsLoggedIn, value);
+    _notifyAuthChanged();
   }
+
+  /// True when an access token is cached in memory (and Preferences exist if initialized).
+  static bool get hasActiveToken =>
+      _cachedAccessToken != null && _cachedAccessToken!.isNotEmpty;
 
   // Token management (secure storage + in-memory cache for sync reads)
   static String? get accessToken {
@@ -74,6 +94,7 @@ class LocalStorageService {
     _cachedAccessToken = token;
     _accessTokenCacheReady = true;
     await _prefs.remove(_legacyAccessTokenKey);
+    _notifyAuthChanged();
   }
 
   static Future<void> clearTokens() async {
@@ -81,14 +102,40 @@ class LocalStorageService {
     _cachedAccessToken = null;
     _accessTokenCacheReady = true;
     await _prefs.remove(_legacyAccessTokenKey);
+    _notifyAuthChanged();
   }
 
-  /// Clear all data (logout).
+  /// Clear user/session state on logout, deletion, or 401 expiry while
+  /// preserving device/install state (onboarding, first-open, saved location,
+  /// attribution sent, permission prompt history, offline analytics queue).
+  static Future<void> clearSession() async {
+    await _secureStorage.delete(key: _secureAccessTokenKey);
+    _cachedAccessToken = null;
+    _accessTokenCacheReady = true;
+    await _prefs.remove(_legacyAccessTokenKey);
+    await _prefs.remove(_keyIsLoggedIn);
+    await _prefs.remove(guestModeKey);
+    await _prefs.remove(Keys.userName);
+    await _prefs.remove('selected_gender');
+    await _prefs.remove(_keyDismissedPendingReviews);
+    await _prefs.remove(_keyReadNotificationIds);
+    final anniversaryKeys = _prefs
+        .getKeys()
+        .where((key) => key.startsWith('user_anniversary_'))
+        .toList();
+    for (final key in anniversaryKeys) {
+      await _prefs.remove(key);
+    }
+    _notifyAuthChanged();
+  }
+
+  /// Clear all data (full reset).
   static Future<void> clearAll() async {
     await _prefs.clear();
     await _secureStorage.delete(key: _secureAccessTokenKey);
     _cachedAccessToken = null;
     _accessTokenCacheReady = true;
+    _notifyAuthChanged();
   }
 
   // Generic methods (SharedPreferences only)
@@ -157,6 +204,51 @@ class LocalStorageService {
 
   static Future<void> clearDismissedPendingReviews() async {
     await _prefs.remove(_keyDismissedPendingReviews);
+  }
+
+  static const String _keyReadNotificationIds = 'read_notification_ids';
+  static const String _keyPreferredLanguage = 'preferred_language';
+
+  static Set<String> getReadNotificationIds() {
+    final raw = _prefs.getString(_keyReadNotificationIds);
+    if (raw == null || raw.isEmpty) return <String>{};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return <String>{};
+      return decoded.map((e) => e.toString()).toSet();
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  static Future<void> markNotificationsRead(Iterable<String> ids) async {
+    final current = getReadNotificationIds()..addAll(ids);
+    await _prefs.setString(
+      _keyReadNotificationIds,
+      jsonEncode(current.toList()),
+    );
+  }
+
+  static String getPreferredLanguage() {
+    return _prefs.getString(_keyPreferredLanguage) ?? 'English';
+  }
+
+  static Future<void> setPreferredLanguage(String language) async {
+    await _prefs.setString(_keyPreferredLanguage, language);
+  }
+
+  static String getAnniversary(int userId) {
+    if (userId <= 0) return '';
+    return _prefs.getString('user_anniversary_$userId') ?? '';
+  }
+
+  static Future<void> setAnniversary(int userId, String value) async {
+    if (userId <= 0) return;
+    if (value.trim().isEmpty) {
+      await _prefs.remove('user_anniversary_$userId');
+    } else {
+      await _prefs.setString('user_anniversary_$userId', value.trim());
+    }
   }
 
   static Future<void> _migrateLegacyAccessTokenIfNeeded() async {

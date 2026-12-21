@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/features/home/domain/entities/home_entity.dart';
 import 'package:tressy/shared/widgets/hd_cached_network_image.dart';
@@ -37,6 +38,7 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
   final PageController _controller =
       PageController(viewportFraction: _pageFraction);
   Timer? _timer;
+  Offset? _tapStart;
   int _index = 0;
 
   @override
@@ -78,7 +80,8 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final height = 168.h;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final height = 184.h;
     final gutter = HomeDesignTokens.screenGutter.w;
 
     if (widget.isLoading && widget.banners.isEmpty) {
@@ -88,7 +91,7 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
           key: const Key('hero_banner_skeleton'),
           height: height,
           decoration: BoxDecoration(
-            color: HomeDesignTokens.border,
+            color: isDark ? AppColors.borderDark : HomeDesignTokens.border,
             borderRadius:
                 BorderRadius.circular(HomeDesignTokens.bannerRadius.r),
           ),
@@ -117,19 +120,39 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
                 final banner = widget.banners[i];
                 return Padding(
                   padding: EdgeInsets.only(right: _gap.w),
-                  child: GestureDetector(
+                  // A Listener, not onTap: touching a page that is still
+                  // sliding makes the PageView take the gesture, so onTap was
+                  // dropped in about a quarter of the taps.
+                  child: Listener(
                     key: Key('hero_banner_$i'),
-                    onTap: widget.onBannerTap == null
-                        ? null
-                        : () => widget.onBannerTap!(banner),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(
-                          HomeDesignTokens.bannerRadius.r),
-                      child: ColoredBox(
-                        color: HomeDesignTokens.heroBannerBg,
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (e) => _tapStart = e.position,
+                    onPointerUp: (e) {
+                      final start = _tapStart;
+                      _tapStart = null;
+                      if (start == null || widget.onBannerTap == null) return;
+                      if ((e.position - start).distance <= 12) {
+                        widget.onBannerTap!(banner);
+                      }
+                    },
+                    onPointerCancel: (_) => _tapStart = null,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.surfaceDark : Colors.white,
+                        borderRadius: BorderRadius.circular(
+                            HomeDesignTokens.bannerRadius.r),
+                        border: Border.all(
+                          color: isDark
+                              ? AppColors.borderDark
+                              : HomeDesignTokens.border,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                            HomeDesignTokens.bannerRadius.r),
                         child: HdCachedNetworkImage(
                           imageUrl: banner.imageUrl,
-                          fit: BoxFit.cover,
+                          fit: BoxFit.contain,
                           width: double.infinity,
                           height: double.infinity,
                           errorWidget: (_, __, ___) => const SizedBox.shrink(),
@@ -160,8 +183,12 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
                           margin: EdgeInsets.symmetric(horizontal: 2.5.w),
                           decoration: BoxDecoration(
                             color: i == _index
-                                ? HomeDesignTokens.textPrimary
-                                : HomeDesignTokens.dotInactive,
+                                ? (isDark
+                                    ? AppColors.textPrimaryDark
+                                    : HomeDesignTokens.textPrimary)
+                                : (isDark
+                                    ? AppColors.borderDark
+                                    : HomeDesignTokens.dotInactive),
                             borderRadius: BorderRadius.circular(3.r),
                           ),
                         ),

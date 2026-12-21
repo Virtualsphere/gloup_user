@@ -49,7 +49,7 @@ class _AppLaunchFlowPageState extends State<AppLaunchFlowPage> {
     if (!mounted) return;
 
     final isLoggedIn = LocalStorageService.isLoggedIn;
-    if (!isLoggedIn) {
+    if (!isLoggedIn && !LocalStorageService.choseGuestMode) {
       FirebaseNotificationService.clearPendingLaunchMessage();
       context.go(RouteNames.login);
       return;

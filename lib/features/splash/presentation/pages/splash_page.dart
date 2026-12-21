@@ -35,7 +35,7 @@ class _SplashPageState extends State<SplashPage> {
         return;
       }
 
-      if (!isLoggedIn) {
+      if (!isLoggedIn && !LocalStorageService.choseGuestMode) {
         FirebaseNotificationService.clearPendingLaunchMessage();
         context.go(RouteNames.login);
         return;

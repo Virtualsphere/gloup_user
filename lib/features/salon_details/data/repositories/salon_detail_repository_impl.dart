@@ -50,6 +50,7 @@ class SalonDetailRepositoryImpl implements SalonDetailRepository {
                   isPopular: s.isPopular,
                   category: s.category,
                   serviceFor: s.serviceFor,
+                  categoryImage: s.categoryImage,
                 ))
             .toList(),
         ambients: model.ambients
@@ -76,6 +77,14 @@ class SalonDetailRepositoryImpl implements SalonDetailRepository {
                   rating: r.rating,
                   reviewText: r.reviewText,
                 ))
+            .toList(),
+        reviewTopics: model.reviewTopics
+            .map((t) => ReviewTopic(
+                  key: t['key']?.toString() ?? '',
+                  label: t['label']?.toString() ?? '',
+                  count: int.tryParse('${t['count']}') ?? 0,
+                ))
+            .where((t) => t.label.isNotEmpty && t.count > 0)
             .toList(),
         openingHours: model.openingHours,
         location: LocationEntity(

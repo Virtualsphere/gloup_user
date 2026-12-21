@@ -1,15 +1,20 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:tressy/shared/widgets/voice_search_sheet.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:provider/provider.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
+import 'package:tressy/core/lifecycle/session_lifecycle_manager.dart';
 import 'package:tressy/core/providers/location_provider.dart';
 import 'package:tressy/core/services/user_location_sync_service.dart';
 import 'package:tressy/core/router/route_names.dart';
@@ -22,7 +27,6 @@ import 'package:tressy/features/category/presentation/bloc/category_event.dart';
 import 'package:tressy/features/category/presentation/bloc/category_state.dart';
 import 'package:tressy/features/home/data/datasources/service_discovery_datasource.dart';
 import 'package:tressy/features/home/data/models/service_category_model.dart';
-import 'package:tressy/features/home/presentation/pages/services_at_49_page.dart';
 import 'package:tressy/features/home/presentation/widgets/home_category_grid.dart';
 import 'package:tressy/features/home/presentation/widgets/home_hero_banner.dart';
 import 'package:tressy/features/home/presentation/widgets/popular_services_rail.dart';
@@ -56,8 +60,8 @@ import 'package:tressy/features/bookings/presentation/bloc/appointments_event.da
 import 'package:tressy/features/favorites/presentation/bloc/favorites_bloc.dart';
 import 'package:tressy/features/favorites/presentation/bloc/favorites_state.dart';
 import 'package:tressy/core/services/review_service.dart';
-import 'package:tressy/features/profile/presentation/model/review_data.dart';
-import 'package:tressy/features/widgets/add_rating_dialogue.dart';
+import 'package:tressy/features/home/presentation/widgets/home_rate_prompt_banner.dart';
+import 'package:tressy/features/my_reviews/rate_visit_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -67,11 +71,15 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
-  /// GPS-off soft prompt (Figma 38) is shown at most once per app session.
+  /// GPS-off soft prompt (Figma 38 / GPS sheet) is shown at most once per app session.
   static bool _gpsPromptShownThisSession = false;
+
+  /// Screen 39 ("Allow location in Settings") shown automatically once per session when blocked.
+  static bool _blockedPromptShownThisSession = false;
 
   /// Location permission is permanently denied (Figma 39 banner).
   bool _locationBlocked = false;
+  bool _locationRequestInFlight = false;
 
   /// Re-check location when the user returns from device settings.
   bool _recheckLocationOnResume = false;
@@ -85,11 +93,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _profileRequested = false;
   bool _homeDataRequested = false;
   bool _pendingReviewChecked = false;
+  PendingReview? _pendingRateVisit;
   LocationProvider? _locationProvider;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  bool _offline = false;
 
   @override
   void initState() {
     super.initState();
+    _watchConnectivity();
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
     _loadPopularServices();
@@ -99,8 +111,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await _maybeShowWelcomeOffer();
     });
     _checkPendingReviews();
+    SessionLifecycleManager.instance.sessionEpoch.addListener(_onSessionEpochChanged);
     PostBookingStore.pending.addListener(_onPostBookingPending);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onPostBookingPending());
+  }
+
+  void _onSessionEpochChanged() {
+    if (!mounted) return;
+    _profileRequested = false;
+    _pendingReviewChecked = false;
+    if (!LocalStorageService.isLoggedIn) {
+      if (_pendingRateVisit != null) {
+        setState(() => _pendingRateVisit = null);
+      }
+      return;
+    }
+    _requestProfileIfNeeded();
+    _checkPendingReviews();
   }
 
   void _onPostBookingPending() {
@@ -166,6 +193,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context,
       initial: _filters,
       countFor: _countSalons,
+      serviceOptions: FiltersSheet.optionsFromCategories(
+        context.read<CategoryBloc>().state.categories,
+      ),
     );
     if (picked != null) _onFiltersChanged(picked);
   }
@@ -207,6 +237,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (picked != null) _onFiltersChanged(_filters.copyWith(sort: picked));
   }
 
+  /// Shows "You're offline" and reloads the page when the internet is back.
+  void _watchConnectivity() {
+    void apply(List<ConnectivityResult> results) {
+      final offline = results.every((r) => r == ConnectivityResult.none);
+      if (!mounted || offline == _offline) return;
+      final wasOffline = _offline;
+      setState(() => _offline = offline);
+      if (wasOffline && !offline) unawaited(_refresh());
+    }
+
+    Connectivity().checkConnectivity().then(apply).catchError((_) {});
+    _connectivitySub = Connectivity().onConnectivityChanged.listen(apply);
+  }
+
   Future<void> _refresh() async {
     final location = context.read<LocationProvider>();
     _homeBloc.add(LoadAllHomeDataEvent(
@@ -244,10 +288,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (!mounted || sex != _servicesSex) return;
       setState(() => _popularServiceItems = items);
     } catch (e) {
+      // Keep what is already on screen (e.g. an offline pull-to-refresh).
       debugPrint('Error fetching popular services: $e');
-      if (mounted && sex == _servicesSex) {
-        setState(() => _popularServiceItems = const []);
-      }
     } finally {
       if (mounted && sex == _servicesSex) {
         setState(() => _popularServicesLoading = false);
@@ -255,16 +297,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  void _openServices({ServiceCategoryModel? category}) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ServicesAt49Page(
-          initialCategory: category?.name ?? 'All',
-          categoryId: category?.id,
-          sex: _servicesSex,
-        ),
-      ),
+  void _openPopularServiceCategory({ServiceCategoryModel? service}) {
+    GoRouter.of(context).push(
+      RouteNames.category,
+      extra: service == null
+          ? const {
+              'categoryName': 'All',
+              'categoryIndex': 0,
+              'categoryId': 'all',
+            }
+          : {
+              'categoryName': service.name,
+              'categoryId': service.id,
+            },
     );
   }
 
@@ -309,30 +354,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     if (item == null || !mounted) return;
 
-    await AddRatingDialogue().showAddReviewDialogue(
-      context: context,
-      reviewData: ReviewData(
-        storeId: item.storeId,
-        storeName: item.storeName,
-        rating: 0,
-        reviewDescription: '',
-      ),
-      isEditReview: false,
-      onSubmit: (rating, description) async {
-        return ReviewService.submitReview(
-          storeId: item!.storeId,
-          rating: rating,
-          description: description,
-        );
-      },
-    );
+    setState(() => _pendingRateVisit = item);
+  }
 
+  Future<void> _dismissRateVisitPrompt() async {
+    final current = _pendingRateVisit;
+    if (current == null) return;
+    setState(() => _pendingRateVisit = null);
+    await LocalStorageService.dismissPendingReviewAppointment(
+      current.appointmentId,
+    );
+  }
+
+  Future<void> _openRateVisitFlow() async {
+    final current = _pendingRateVisit;
+    if (current == null || !mounted) return;
+    final submittedRating =
+        await Navigator.of(context, rootNavigator: true).push<int?>(
+      MaterialPageRoute<int?>(
+        builder: (_) => RateVisitPage(
+          args: RateVisitArgs.fromPendingReview(current),
+        ),
+      ),
+    );
     if (!mounted) return;
 
-    // After submit or "Not Now" → never prompt again for this booking
+    setState(() => _pendingRateVisit = null);
     await LocalStorageService.dismissPendingReviewAppointment(
-      item.appointmentId,
+      current.appointmentId,
     );
+    if (!mounted) return;
+    if (submittedRating != null) {
+      CustomToast.showSuccess(context, 'Thanks for your review!');
+    }
   }
 
   void _onLocationToastChanged() {
@@ -364,11 +418,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   /// Opens the location picker and applies the picked location, if any.
-  Future<void> _openLocationPicker() async {
+  /// [askForGps] is false when the user just chose "Enter area manually": the
+  /// page opens straight to search and does not ask for location access.
+  Future<void> _openLocationPicker({bool askForGps = true}) async {
     final locationProvider = context.read<LocationProvider>();
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const LocationPage()),
+    // Root navigator: Select a location covers the bottom menu (Figma 21b).
+    final result = await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (context) =>
+            LocationPage(autoFetchCurrentLocation: askForGps),
+      ),
     );
 
     // Update location if user selected one
@@ -380,6 +439,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         longitude: pickedLng,
         city: result['city']?.toString(),
         area: result['area']?.toString(),
+        isManual: result['isManual'] != false,
       );
       unawaited(
         UserLocationSyncService.instance.reportManual(
@@ -451,12 +511,62 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final allowed = await NotificationPermissionSheet.show(context);
     await FirebaseNotificationService.markPermissionPromptShown();
     if (allowed) {
+      await FirebaseNotificationService.markPermissionAllowed();
       await FirebaseNotificationService.requestPermission();
     }
   }
 
-  Future<void> _getCurrentLocation() async {
+  Future<void> _openLocationSettingsSafe() async {
+    _recheckLocationOnResume = true;
+    var opened = false;
+    try {
+      opened = await Geolocator.openLocationSettings();
+    } catch (_) {}
+    if (!opened) {
+      try {
+        opened = await Geolocator.openAppSettings();
+      } catch (_) {}
+    }
+    if (!opened) {
+      try {
+        await ph.openAppSettings();
+      } catch (_) {}
+    }
+  }
+
+  Future<bool> _isLocationPermanentlyDenied() async {
+    try {
+      return await ph.Permission.locationWhenInUse.isPermanentlyDenied;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _getCurrentLocation({bool forceGps = false}) async {
+    // The system permission dialog pauses and resumes the app. Without this
+    // guard every resume started another request, so a blocked location asked
+    // again and again.
+    if (_locationRequestInFlight) return;
+    _locationRequestInFlight = true;
+    try {
+      await _fetchCurrentLocation(forceGps: forceGps);
+    } finally {
+      _locationRequestInFlight = false;
+    }
+  }
+
+  Future<void> _fetchCurrentLocation({bool forceGps = false}) async {
     final locationProvider = context.read<LocationProvider>();
+    if (!forceGps &&
+        locationProvider.isManualSelection &&
+        LocalStorageService.getDouble('user_latitude') != null) {
+      if (mounted) {
+        setState(() {
+          _isLoadingLocation = false;
+        });
+      }
+      return;
+    }
 
     try {
       // Check if location services are enabled
@@ -468,19 +578,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         debugPrint('Location services are disabled');
         if (!_gpsPromptShownThisSession && mounted) {
           _gpsPromptShownThisSession = true;
-          bool turnOn = false;
-          bool enterManually = false;
-          await LocationPermissionDialog.show(
+          final openSettings = await LocationRequiredDialog.show(
             context,
-            onAllow: () => turnOn = true,
-            onDeny: () {},
-            onEnterManually: () => enterManually = true,
+            type: LocationRequiredDialogType.serviceDisabled,
           );
-          if (turnOn) {
-            _recheckLocationOnResume = true;
-            await Geolocator.openLocationSettings();
-          } else if (enterManually && mounted) {
-            await _openLocationPicker();
+          if (openSettings == true) {
+            await _openLocationSettingsSafe();
           }
         }
         return;
@@ -488,6 +591,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
       // Check location permissions
       LocationPermission permission = await Geolocator.checkPermission();
+      var systemDialogSuppressed = false;
       if (permission == LocationPermission.denied) {
         // Show pre-permission dialog once per install
         final dialogShown =
@@ -507,27 +611,44 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               'location_permission_dialog_shown', true);
           if (!userAllowed) {
             await _setChennaiDefault();
-            if (enterManually && mounted) await _openLocationPicker();
+            if (enterManually && mounted) {
+              await _openLocationPicker(askForGps: false);
+            }
             return;
           }
         }
 
+        final sw = Stopwatch()..start();
         permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
+        sw.stop();
+        if (permission == LocationPermission.denied &&
+            sw.elapsedMilliseconds < 250) {
+          systemDialogSuppressed = await _isLocationPermanentlyDenied();
+        }
+        if (permission == LocationPermission.denied && !systemDialogSuppressed) {
           await _setChennaiDefault();
           debugPrint('Location permission denied');
           return;
         }
       }
 
-      if (permission == LocationPermission.deniedForever) {
+      if (permission == LocationPermission.deniedForever ||
+          systemDialogSuppressed ||
+          (permission == LocationPermission.denied &&
+              await _isLocationPermanentlyDenied())) {
         // Keep a location the user picked manually; otherwise fall back.
         if (LocalStorageService.getDouble('user_latitude') == null) {
           await _setChennaiDefault();
         } else {
           setState(() => _isLoadingLocation = false);
         }
-        if (mounted) setState(() => _locationBlocked = true);
+        if (mounted) {
+          setState(() => _locationBlocked = true);
+          if (!_blockedPromptShownThisSession) {
+            _blockedPromptShownThisSession = true;
+            await _fixBlockedLocation();
+          }
+        }
         debugPrint('Location permission denied forever');
         return;
       }
@@ -602,10 +723,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    if (_recheckLocationOnResume || _locationBlocked) {
+    if (_recheckLocationOnResume) {
       _recheckLocationOnResume = false;
       _getCurrentLocation();
+    } else if (_locationBlocked) {
+      _retryIfPermissionGranted();
     }
+  }
+
+  /// Blocked location is only re-tried once the user has actually granted it
+  /// (for example from the system settings); it never asks again by itself.
+  Future<void> _retryIfPermissionGranted() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always) {
+        await _getCurrentLocation();
+      }
+    } catch (_) {}
   }
 
   Future<void> _fixBlockedLocation() async {
@@ -618,7 +753,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       cancelLabel: place.isNotEmpty ? 'Keep using $place' : null,
     );
     if (openSettings == true) {
-      await Geolocator.openAppSettings();
+      _recheckLocationOnResume = true;
+      var opened = false;
+      try {
+        opened = await Geolocator.openAppSettings();
+      } catch (_) {}
+      if (!opened) {
+        try {
+          await ph.openAppSettings();
+        } catch (_) {}
+      }
     }
   }
 
@@ -730,10 +874,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    SessionLifecycleManager.instance.sessionEpoch
+        .removeListener(_onSessionEpochChanged);
     PostBookingStore.pending.removeListener(_onPostBookingPending);
     _locationProvider?.removeListener(_onLocationToastChanged);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _connectivitySub?.cancel();
     super.dispose();
   }
 
@@ -779,11 +926,40 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           backgroundColor: isDarkMode
               ? AppColors.backgroundDark
               : HomeDesignTokens.pageBackground,
-          body: BlocBuilder<HomeBloc, HomeState>(
-            builder: (context, state) {
-              return RefreshIndicator(
-                onRefresh: _refresh,
-                child: CustomScrollView(
+          body: Column(
+            children: [
+              Container(
+                height: MediaQuery.of(context).padding.top,
+                color: isDarkMode
+                    ? AppColors.surfaceDark
+                    : HomeDesignTokens.surface,
+              ),
+              if (_offline)
+                Container(
+                  key: const Key('home_offline_strip'),
+                  width: double.infinity,
+                  color: const Color(0xFFF3F4F6),
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+                  child: Text(
+                    "You're offline · Reconnecting…",
+                    style: GoogleFonts.inter(
+                      fontSize: 12.sp,
+                      color: const Color(0xFF4B5563),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: Stack(
+                    children: [
+              BlocBuilder<HomeBloc, HomeState>(
+                builder: (context, state) {
+                  return RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: CustomScrollView(
                   controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
@@ -825,6 +1001,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 avatar: const HomeProfileAvatar(),
                                 onSearchTap: () => GoRouter.of(context)
                                     .push(RouteNames.salonSearch),
+                                onMicTap: () async {
+                                  final spoken = await showVoiceSearch(context);
+                                  if (!context.mounted ||
+                                      spoken == null ||
+                                      spoken.trim().isEmpty) {
+                                    return;
+                                  }
+                                  GoRouter.of(context).push(
+                                    RouteNames.salonSearch,
+                                    extra: {'query': spoken.trim()},
+                                  );
+                                },
                                 gender: _gender,
                                 onGenderChanged: _onGenderChanged,
                                 banner: _locationBlocked
@@ -842,6 +1030,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       child: HomeHeroBanner(
                         banners: state.carouselBanners,
                         isLoading: state.isCarouselLoading,
+                        onBannerTap: (banner) {
+                          GoRouter.of(context).push(
+                            RouteNames.bannerOffers,
+                            extra: {
+                              'bannerId': banner.id,
+                              'bannerTitle': banner.name,
+                            },
+                          );
+                        },
                       ),
                     ),
 
@@ -856,7 +1053,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           onRetry: () => context
                               .read<CategoryBloc>()
                               .add(const LoadCategoriesEvent()),
-                          onSeeAll: () => context.go(RouteNames.explore),
+                          onSeeAll: () => GoRouter.of(context).push(
+                            RouteNames.category,
+                            extra: const {
+                              'categoryName': 'All',
+                              'categoryIndex': 0,
+                            },
+                          ),
                           onCategoryTap: (category, index) {
                             GoRouter.of(context).push(
                               RouteNames.category,
@@ -876,9 +1079,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       child: PopularServicesRail(
                         services: _popularServiceItems,
                         isLoading: _popularServicesLoading,
-                        onSeeAll: _openServices,
+                        onSeeAll: _openPopularServiceCategory,
                         onServiceTap: (service) =>
-                            _openServices(category: service),
+                            _openPopularServiceCategory(service: service),
                       ),
                     ),
 
@@ -887,6 +1090,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       child: SalonListHeader(
                         key: _salonListKey,
                         totalRecords: state.recommendedTotalRecords,
+                        // One "Sort: Nearest" button, as on Category and Search.
+                        showNearestChip: false,
                         filters: _filters,
                         onChanged: _onFiltersChanged,
                         onSortTap: _openSort,
@@ -976,11 +1181,32 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
 
                     // Bottom spacing
-                    SliverToBoxAdapter(child: AppSizes.heightXXL),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: _pendingRateVisit != null ? 84.h : 24.h,
+                      ),
+                    ),
                   ],
                 ),
               );
             },
+          ),
+          if (_pendingRateVisit != null)
+            Positioned(
+              left: 16.w,
+              right: 16.w,
+              bottom: 12.h,
+              child: HomeRatePromptBanner(
+                pendingReview: _pendingRateVisit!,
+                onRate: _openRateVisitFlow,
+                onDismiss: _dismissRateVisitPrompt,
+              ),
+            ),
+        ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

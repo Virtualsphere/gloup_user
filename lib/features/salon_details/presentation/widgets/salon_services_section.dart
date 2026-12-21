@@ -1,19 +1,24 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_icons.dart';
-import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/router/route_names.dart';
+import 'package:tressy/core/utils/category_image_resolver.dart';
+import 'package:tressy/features/home/data/home_gender_store.dart';
+import 'package:tressy/features/home/domain/entities/home_gender.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';
 import 'package:tressy/features/salon_details/presentation/cubit/salon_details_page_cubit.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/services_filter_sheet.dart';
 import 'package:tressy/shared/domain/entities/salon_entity.dart';
-import 'package:tressy/shared/extensions/context_extensions.dart';
 import 'package:tressy/shared/extensions/string_extensions.dart';
+import 'package:tressy/shared/widgets/category_image.dart';
 import 'package:tressy/shared/widgets/salon_network_image.dart';
 
 class SalonServicesSection extends StatefulWidget {
@@ -34,7 +39,12 @@ class SalonServicesSection extends StatefulWidget {
     required this.onServiceCategoryChanged,
     required this.onToggleService,
     this.nearbyUnisexSalons = const [],
+    this.genderNotifier,
   });
+
+  /// Told which gender's services are showing, so the Menu sheet counts the
+  /// same services as the page.
+  final ValueNotifier<String>? genderNotifier;
 
   @override
   State<SalonServicesSection> createState() => _SalonServicesSectionState();
@@ -42,9 +52,67 @@ class SalonServicesSection extends StatefulWidget {
 
 class _SalonServicesSectionState extends State<SalonServicesSection> {
   ServiceFilterState _filterState = ServiceFilterState.empty;
-  String _selectedGender = 'all'; // 'all' | 'male' | 'female'
+  late String _selectedGender; // Always 'male' or 'female' (Fixes #3)
   String _serviceSearchQuery = '';
+  final Set<String> _expandedCategories = <String>{};
   final TextEditingController _serviceSearchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedGender = _initialGenderSelection();
+    widget.genderNotifier?.value = _selectedGender;
+  }
+
+  void _setGender(String value) {
+    setState(() => _selectedGender = value);
+    widget.genderNotifier?.value = value;
+  }
+
+  /// 'male' / 'female' for a salon that serves only one gender, else null.
+  /// Such a salon has no Male/Female selector (it showed "Male 30" for a
+  /// women's salon).
+  String? get _singleGenderSalon {
+    final sg = widget.salonDetail.gender.toLowerCase();
+    if (sg.contains('unisex') || sg.contains('both')) return null;
+    final women = sg.contains('women') || sg.contains('female');
+    final men = RegExp(r'\bmen\b|\bmale\b|gents').hasMatch(sg);
+    if (women && !men) return 'female';
+    if (men && !women) return 'male';
+    return null;
+  }
+
+  String _initialGenderSelection() {
+    final only = _singleGenderSalon;
+    if (only != null) return only;
+    final maleCount = widget.salonDetail.services.where((s) {
+      final g = _resolveServiceGender(s, widget.salonDetail.gender);
+      return g == 'male' || g == 'unisex';
+    }).length;
+    final femaleCount = widget.salonDetail.services.where((s) {
+      final g = _resolveServiceGender(s, widget.salonDetail.gender);
+      return g == 'female' || g == 'unisex';
+    }).length;
+
+    HomeGender? stored;
+    try {
+      stored = HomeGenderStore.load();
+    } catch (_) {}
+
+    if (stored?.tab == HomeGenderTab.female && femaleCount > 0) return 'female';
+    if (stored?.tab == HomeGenderTab.male && maleCount > 0) return 'male';
+    final sg = widget.salonDetail.gender.toLowerCase();
+    if ((sg.contains('women') || sg.contains('female')) && femaleCount > 0) {
+      return 'female';
+    }
+    if ((sg.contains('men') || sg.contains('male')) &&
+        !sg.contains('women') &&
+        !sg.contains('female') &&
+        maleCount > 0) {
+      return 'male';
+    }
+    return maleCount >= femaleCount ? 'male' : 'female';
+  }
 
   @override
   void dispose() {
@@ -65,109 +133,99 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     return _buildServicesSection(context, isDarkMode, salonDetail);
   }
 
-  int _parseDurationMinutes(String raw) {
-    final lower = raw.toLowerCase();
-    final numMatch = RegExp(r'\d+').firstMatch(lower);
-    final val = int.tryParse(numMatch?.group(0) ?? '') ?? 30;
-    if (lower.contains('hr') || lower.contains('hour')) return val * 60;
-    return val;
-  }
-
   List<ServiceEntity> _applyFilters(
     List<ServiceEntity> source,
     ServiceFilterState f,
     String genderFilter,
     String currentCategory,
   ) {
-    var list = source.where((s) {
-      if (_serviceSearchQuery.isNotEmpty) {
-        final q = _serviceSearchQuery.toLowerCase();
-        if (!s.name.toLowerCase().contains(q) &&
-            !s.category.toLowerCase().contains(q)) {
-          return false;
-        }
-      }
-      if (genderFilter != 'all') {
-        final g = _resolveServiceGender(s, salonDetail.gender);
-        if (g != 'unisex' && g != genderFilter) return false;
-      }
-      if (f.category != null && s.category != f.category) return false;
-      if (f.category == null &&
-          currentCategory != 'Featured' &&
-          s.category != currentCategory) {
-        return false;
-      }
-      if (f.maxPrice != null && s.price > f.maxPrice!) return false;
-      if (f.maxDurationMinutes != null &&
-          _parseDurationMinutes(s.duration) > f.maxDurationMinutes!) {
-        return false;
-      }
-      if (f.withOffersOnly &&
-          !(s.originalPrice != null && s.originalPrice! > s.price)) {
-        return false;
-      }
-      if (f.popularOnly && !s.isPopular) return false;
-      return true;
-    }).toList();
-
-    switch (f.sortBy) {
-      case 'price_low':
-        list.sort((a, b) => a.price.compareTo(b.price));
-        break;
-      case 'price_high':
-        list.sort((a, b) => b.price.compareTo(a.price));
-        break;
-      case 'duration_short':
-        list.sort((a, b) => _parseDurationMinutes(a.duration)
-            .compareTo(_parseDurationMinutes(b.duration)));
-        break;
-      case 'popular':
-        list.sort((a, b) => (b.isPopular ? 1 : 0).compareTo(a.isPopular ? 1 : 0));
-        break;
-      case 'biggest_discount':
-        list.sort((a, b) {
-          final discA = (a.originalPrice != null && a.originalPrice! > a.price)
-              ? (a.originalPrice! - a.price) / a.originalPrice!
-              : 0.0;
-          final discB = (b.originalPrice != null && b.originalPrice! > b.price)
-              ? (b.originalPrice! - b.price) / b.originalPrice!
-              : 0.0;
-          return discB.compareTo(discA);
-        });
-        break;
-      default:
-        if (currentCategory == 'Featured') {
-          final popular = list.where((s) => s.isPopular).toList();
-          final others = list.where((s) => !s.isPopular).toList();
-          list = [...popular, ...others];
-        }
-    }
-    return list;
+    return ServiceFilterState.apply(
+      source,
+      filter: f,
+      salonGender: salonDetail.gender,
+      genderFilter: genderFilter,
+      currentCategory: currentCategory,
+      searchQuery: _serviceSearchQuery,
+    );
   }
 
   Widget _buildServicesSection(
       BuildContext context, bool isDarkMode, SalonDetailEntity salonDetail) {
     if (salonDetail.services.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.all(AppSizes.paddingXL),
+      return Padding(
+        padding: EdgeInsets.fromLTRB(16.w, 24.h, 16.w, 28.h),
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(20.w),
+          decoration: BoxDecoration(
+            color: isDarkMode ? AppColors.surfaceDark : Colors.white,
+            borderRadius: BorderRadius.circular(16.r),
+            border: Border.all(
+              color: isDarkMode ? AppColors.borderDark : HomeDesignTokens.border,
+            ),
+          ),
           child: Column(
             children: [
-              Icon(
-                Icons.content_cut,
-                size: 48,
-                color: isDarkMode
-                    ? AppColors.textSecondaryDark.withValues(alpha: 0.5)
-                    : AppColors.textSecondary.withValues(alpha: 0.5),
+              Container(
+                width: 56.w,
+                height: 56.w,
+                decoration: BoxDecoration(
+                  color: isDarkMode
+                      ? AppColors.backgroundDark
+                      : HomeDesignTokens.pageBackground,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.content_cut_rounded,
+                  size: 26.w,
+                  color: HomeDesignTokens.textHint,
+                ),
               ),
-              SizedBox(height: AppSizes.spaceM),
+              SizedBox(height: 14.h),
               Text(
-                'No services available',
-                style: context.textTheme.bodyMedium?.copyWith(
+                'No services listed yet',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.w700,
+                  color: isDarkMode
+                      ? AppColors.textPrimaryDark
+                      : HomeDesignTokens.textPrimary,
+                ),
+              ),
+              SizedBox(height: 6.h),
+              Text(
+                'This salon hasn\'t published its service menu yet. Explore nearby salons to book right away.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 13.sp,
                   color: isDarkMode
                       ? AppColors.textSecondaryDark
-                      : AppColors.textSecondary,
-                  fontStyle: FontStyle.italic,
+                      : HomeDesignTokens.textSecondary,
+                ),
+              ),
+              SizedBox(height: 16.h),
+              SizedBox(
+                width: double.infinity,
+                height: 44.h,
+                child: ElevatedButton(
+                  onPressed: () =>
+                      GoRouter.of(context).push(RouteNames.salonSearch),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: HomeDesignTokens.textPrimary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
+                  ),
+                  child: Text(
+                    'Explore nearby salons',
+                    style: GoogleFonts.inter(
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -212,159 +270,258 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildGenderToggleBar(maleCount, femaleCount),
-        SizedBox(height: 10.h),
-        _buildServiceSearchField(),
-        SizedBox(height: 10.h),
-        _buildFilterChipBar(serviceCategories, currentCategory),
-        Divider(
-          height: 20.h,
-          thickness: 1,
-          color: isDarkMode ? AppColors.borderDark : const Color(0xFFF1F5F9),
-        ),
-        SizedBox(
-          height: 34.h,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: categoriesWithAll.length,
-            itemBuilder: (context, index) {
-              final category = categoriesWithAll[index];
-              final isActive = activeServiceCategoryIndex == index;
-              final count = category == 'Featured'
-                  ? salonDetail.services.length
-                  : salonDetail.services
-                      .where((s) => s.category == category)
-                      .length;
-              final label =
-                  category == 'Featured' ? 'Popular · $count' : '$category · $count';
-
-              return GestureDetector(
-                onTap: () => onServiceCategoryChanged(index),
-                child: Container(
-                  margin: EdgeInsets.only(right: 8.w),
-                  padding: EdgeInsets.symmetric(horizontal: 12.w),
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? const Color(0xFFEFF6FF)
-                        : (isDarkMode ? AppColors.surfaceDark : Colors.white),
-                    borderRadius: BorderRadius.circular(8.r),
-                    border: Border.all(
-                      color: isActive
-                          ? const Color(0xFF93C5FD)
-                          : (isDarkMode
-                              ? AppColors.borderDark
-                              : const Color(0xFFE5E7EB)),
-                      width: 1,
-                    ),
-                  ),
-                  child: Center(
-                    child: Text(
-                      label,
-                      style: GoogleFonts.inter(
-                        color: isActive
-                            ? const Color(0xFF2563EB)
-                            : (isDarkMode
-                                ? AppColors.textSecondaryDark
-                                : const Color(0xFF111827)),
-                        fontSize: 12.sp,
-                        fontWeight:
-                            isActive ? FontWeight.w600 : FontWeight.w500,
-                        height: 1,
-                      ),
-                    ),
-                  ),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(0, 14.h, 0, 12.h),
+          decoration: BoxDecoration(
+            color: isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface,
+            border: Border(
+              bottom: BorderSide(
+                color: isDarkMode ? AppColors.borderDark : HomeDesignTokens.border,
+                width: 1,
+              ),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_singleGenderSalon == null)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16.w),
+                  child: _buildGenderToggleBar(maleCount, femaleCount),
                 ),
-              );
-            },
+              SizedBox(height: 12.h),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
+                child: _buildServiceSearchField(),
+              ),
+              SizedBox(height: 12.h),
+              _buildFilterChipBar(serviceCategories, currentCategory),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        if (_selectedGender != 'all' && genderServices.isEmpty)
-          _buildGenderEmptyState(
-            context,
-            maleCount: maleCount,
-            femaleCount: femaleCount,
-          )
-        else if (filteredServices.isEmpty && !_filterState.isEmpty)
-          _buildNoMatchFilterState(context, currentCategory)
-        else
-          Container(
-            decoration: BoxDecoration(
-              color: isDarkMode ? AppColors.surfaceDark : Colors.white,
-              borderRadius: BorderRadius.circular(16.r),
-              border: Border.all(
-                color: isDarkMode
-                    ? AppColors.borderDark
-                    : const Color(0xFFE5E7EB),
+        Padding(
+          padding: EdgeInsets.only(top: 12.h),
+          child: SizedBox(
+            height: 34.h,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var index = 0; index < categoriesWithAll.length; index++) ...[
+                    Builder(
+                      builder: (_) {
+                        final category = categoriesWithAll[index];
+                        final isActive = activeServiceCategoryIndex == index;
+                        // "Popular" lists the top 4 when there are other types.
+                        final count = category == 'Featured'
+                            ? (serviceCategories.length > 1
+                                ? math.min(genderServices.length, 4)
+                                : genderServices.length)
+                            : genderServices
+                                .where((s) => s.category == category)
+                                .length;
+                        final label = category == 'Featured'
+                            ? 'Popular · $count'
+                            : '$category · $count';
+                        // A type with nothing for this gender is not shown.
+                        if (count == 0 && !isActive && category != 'Featured') {
+                          return const SizedBox.shrink();
+                        }
+
+                        return GestureDetector(
+                          onTap: () => onServiceCategoryChanged(index),
+                          child: Container(
+                            height: 34.h,
+                            margin: EdgeInsets.only(
+                              right: index == categoriesWithAll.length - 1
+                                  ? 0
+                                  : 8.w,
+                            ),
+                            padding: EdgeInsets.symmetric(horizontal: 12.w),
+                            decoration: BoxDecoration(
+                              color: isActive
+                                  ? (isDarkMode
+                                      ? const Color(0xFF1E3A5F)
+                                      : HomeDesignTokens.accentBlueBg)
+                                  : (isDarkMode
+                                      ? AppColors.surfaceDark
+                                      : HomeDesignTokens.surface),
+                              borderRadius: BorderRadius.circular(10.r),
+                              border: Border.all(
+                                color: isActive
+                                    ? HomeDesignTokens.accentBlueBorder
+                                    : (isDarkMode
+                                        ? AppColors.borderDark
+                                        : HomeDesignTokens.border),
+                                width: 1,
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                label,
+                                style: GoogleFonts.inter(
+                                  color: isActive
+                                      ? (isDarkMode
+                                          ? const Color(0xFF93C5FD)
+                                          : HomeDesignTokens.accentBlue)
+                                      : (isDarkMode
+                                          ? AppColors.textPrimaryDark
+                                          : HomeDesignTokens.textPrimary),
+                                  fontSize: 13.sp,
+                                  fontWeight: isActive
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  height: 16 / 13,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
               ),
-              boxShadow: isDarkMode ? null : HomeDesignTokens.cardShadow,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 6.h),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          currentCategory == 'Featured'
-                              ? 'Popular at ${salonDetail.name}'
-                              : currentCategory,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 15.sp,
-                            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
+          child: (_selectedGender != 'all' && genderServices.isEmpty)
+              ? _buildGenderEmptyState(
+                  context,
+                  maleCount: maleCount,
+                  femaleCount: femaleCount,
+                )
+              : (filteredServices.isEmpty && !_filterState.isEmpty)
+                  ? _buildNoMatchFilterState(context, currentCategory)
+                  : filteredServices.isEmpty
+                      ? _buildEmptyCategoryState(currentCategory)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
                             color: isDarkMode
-                                ? Colors.white
-                                : const Color(0xFF111827),
+                                ? AppColors.surfaceDark
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(16.r),
+                            border: Border.all(
+                              color: isDarkMode
+                                  ? AppColors.borderDark
+                                  : HomeDesignTokens.border,
+                            ),
+                            boxShadow: isDarkMode
+                                ? null
+                                : HomeDesignTokens.cardShadow,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding:
+                                    EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 6.h),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        currentCategory == 'Featured'
+                                            ? 'Popular at ${salonDetail.name}'
+                                            : currentCategory,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 15.sp,
+                                          fontWeight: FontWeight.w700,
+                                          color: isDarkMode
+                                              ? Colors.white
+                                              : HomeDesignTokens.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(width: 8.w),
+                                    Builder(builder: (_) {
+                                      final shown = _popularCapped(
+                                              currentCategory,
+                                              serviceCategories.length,
+                                              filteredServices.length)
+                                          ? 4
+                                          : filteredServices.length;
+                                      return Text(
+                                      '$shown ${shown == 1 ? 'service' : 'services'}',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12.sp,
+                                        color: HomeDesignTokens.textSecondary,
+                                      ),
+                                    );
+                                    }),
+                                  ],
+                                ),
+                              ),
+                              Builder(
+                                builder: (_) {
+                                  final capInline = _popularCapped(
+                                      currentCategory,
+                                      serviceCategories.length,
+                                      filteredServices.length);
+                                  final displayed = capInline
+                                      ? filteredServices.take(4).toList()
+                                      : filteredServices;
+                                  return Column(
+                                    children: [
+                                      for (var i = 0; i < displayed.length; i++) ...[
+                                        _buildServiceCardWithCallback(
+                                          service: displayed[i],
+                                          isDarkMode: isDarkMode,
+                                          salonGender: salonDetail.gender,
+                                        ),
+                                        if (i < displayed.length - 1)
+                                          Padding(
+                                            padding: EdgeInsets.symmetric(
+                                                horizontal: 16.w),
+                                            child: Divider(
+                                              height: 1,
+                                              thickness: 1,
+                                              color: isDarkMode
+                                                  ? AppColors.borderDark
+                                                  : const Color(0xFFF1F5F9),
+                                            ),
+                                          ),
+                                      ],
+                                    ],
+                                  );
+                                },
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      SizedBox(width: 8.w),
-                      Text(
-                        '${filteredServices.length} ${filteredServices.length == 1 ? 'service' : 'services'}',
-                        style: GoogleFonts.inter(
-                          fontSize: 12.sp,
-                          color: HomeDesignTokens.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                for (var i = 0; i < filteredServices.length; i++) ...[
-                  _buildServiceCardWithCallback(
-                    service: filteredServices[i],
-                    isDarkMode: isDarkMode,
-                    salonGender: salonDetail.gender,
-                  ),
-                  if (i < filteredServices.length - 1)
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16.w),
-                      child: Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: isDarkMode
-                            ? AppColors.borderDark
-                            : const Color(0xFFF1F5F9),
-                      ),
+                        if (currentCategory == 'Featured' &&
+                            _filterState.category == null &&
+                            serviceCategories.isNotEmpty) ...[
+                          SizedBox(height: 12.h),
+                          _buildCategoryAccordionsCard(
+                            serviceCategories: serviceCategories,
+                            isDarkMode: isDarkMode,
+                          ),
+                        ],
+                      ],
                     ),
-                ],
-              ],
-            ),
-          ),
+        ),
       ],
     );
   }
 
   Widget _buildGenderToggleBar(int maleCount, int femaleCount) {
     return Container(
+      height: 42.h,
       padding: EdgeInsets.all(3.w),
       decoration: BoxDecoration(
-        color: isDarkMode ? AppColors.surfaceDark : const Color(0xFFE5E7EB),
-        borderRadius: BorderRadius.circular(10.r),
+        color: isDarkMode ? AppColors.surfaceDark : const Color(0xFFE9EBEE),
+        borderRadius: BorderRadius.circular(12.r),
       ),
       child: Row(
         children: [
@@ -389,39 +546,50 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     required String value,
   }) {
     final active = _selectedGender == value;
+    final iconColor = value == 'female'
+        ? HomeDesignTokens.accentBlue
+        : HomeDesignTokens.textSecondary;
+
     return Expanded(
       child: GestureDetector(
-        onTap: () => setState(
-          () => _selectedGender = _selectedGender == value ? 'all' : value,
-        ),
+        onTap: () => _setGender(value),
         child: Container(
-          padding: EdgeInsets.symmetric(vertical: 8.h),
+          height: 36.h,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: active
                 ? (isDarkMode ? AppColors.backgroundDark : Colors.white)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(8.r),
-            boxShadow: active ? HomeDesignTokens.cardShadow : null,
+            borderRadius: BorderRadius.circular(9.r),
+            boxShadow: active
+                ? const [
+                    BoxShadow(
+                      color: Color(0x14000000),
+                      blurRadius: 3,
+                      offset: Offset(0, 1),
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 icon,
-                size: 15.w,
-                color: active
-                    ? const Color(0xFF2563EB)
-                    : HomeDesignTokens.textSecondary,
+                size: 14.w,
+                color: iconColor,
               ),
-              SizedBox(width: 4.w),
+              SizedBox(width: 6.w),
               Text(
                 label,
                 style: GoogleFonts.inter(
-                  fontSize: 12.sp,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 13.sp,
+                  height: 16 / 13,
+                  fontWeight: FontWeight.w600,
                   color: active
-                      ? (isDarkMode ? Colors.white : HomeDesignTokens.textPrimary)
+                      ? (isDarkMode
+                          ? Colors.white
+                          : HomeDesignTokens.textPrimary)
                       : HomeDesignTokens.textSecondary,
                 ),
               ),
@@ -434,35 +602,39 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
 
   Widget _buildServiceSearchField() {
     return Container(
-      height: 40.h,
+      height: 44.h,
       decoration: BoxDecoration(
         color: isDarkMode ? AppColors.surfaceDark : const Color(0xFFF3F4F6),
-        borderRadius: BorderRadius.circular(10.r),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(
+          color: isDarkMode ? AppColors.borderDark : const Color(0xFFF3F4F6),
+        ),
       ),
       child: TextField(
         controller: _serviceSearchController,
         onChanged: (v) => setState(() => _serviceSearchQuery = v.trim()),
         style: GoogleFonts.inter(
-          fontSize: 13.sp,
+          fontSize: 14.sp,
           color: isDarkMode ? Colors.white : HomeDesignTokens.textPrimary,
         ),
         decoration: InputDecoration(
           hintText: 'Search in ${salonDetail.name} services',
           hintStyle: GoogleFonts.inter(
-            fontSize: 13.sp,
-            color: HomeDesignTokens.textSecondary,
+            fontSize: 14.sp,
+            height: 17 / 14,
+            color: HomeDesignTokens.textHint,
           ),
           prefixIcon: Icon(
             Icons.search_rounded,
-            size: 18.w,
-            color: HomeDesignTokens.textSecondary,
+            size: 17.w,
+            color: HomeDesignTokens.textHint,
           ),
           suffixIcon: _serviceSearchQuery.isNotEmpty
               ? IconButton(
                   icon: Icon(
                     Icons.close_rounded,
                     size: 16.w,
-                    color: HomeDesignTokens.textSecondary,
+                    color: HomeDesignTokens.textHint,
                   ),
                   onPressed: () {
                     _serviceSearchController.clear();
@@ -471,7 +643,12 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                 )
               : null,
           border: InputBorder.none,
-          contentPadding: EdgeInsets.symmetric(vertical: 10.h),
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          filled: false,
+          contentPadding: EdgeInsets.symmetric(vertical: 11.h),
         ),
       ),
     );
@@ -482,11 +659,14 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     String currentCategory,
   ) {
     final activeCount = _filterState.activeCount;
+    const chipBorder = Color(0xFFD9DDE2);
     return SizedBox(
-      height: 34.h,
-      child: ListView(
+      height: 32.h,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(horizontal: 16.w),
         scrollDirection: Axis.horizontal,
-        children: [
+        child: Row(
+          children: [
           GestureDetector(
             onTap: () async {
               final picked = await ServicesFilterSheet.show(
@@ -505,17 +685,18 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               }
             },
             child: Container(
+              height: 32.h,
               padding: EdgeInsets.symmetric(horizontal: 11.w),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: activeCount > 0
-                    ? const Color(0xFFEFF6FF)
+                    ? HomeDesignTokens.accentBlueBg
                     : HomeDesignTokens.surface,
-                borderRadius: BorderRadius.circular(8.r),
+                borderRadius: BorderRadius.circular(9.r),
                 border: Border.all(
                   color: activeCount > 0
-                      ? const Color(0xFF93C5FD)
-                      : const Color(0xFFE5E7EB),
+                      ? HomeDesignTokens.accentBlueBorder
+                      : chipBorder,
                 ),
               ),
               child: Row(
@@ -524,16 +705,18 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   Icon(Icons.tune_rounded,
                       size: 14.w,
                       color: activeCount > 0
-                          ? const Color(0xFF2563EB)
+                          ? HomeDesignTokens.accentBlue
                           : HomeDesignTokens.textPrimary),
                   SizedBox(width: 5.w),
                   Text(
                     'Filters',
                     style: GoogleFonts.inter(
-                      fontSize: 12.sp,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5.sp,
+                      height: 15 / 12.5,
+                      fontWeight:
+                          activeCount > 0 ? FontWeight.w600 : FontWeight.w500,
                       color: activeCount > 0
-                          ? const Color(0xFF2563EB)
+                          ? HomeDesignTokens.accentBlue
                           : HomeDesignTokens.textPrimary,
                     ),
                   ),
@@ -544,7 +727,7 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                       height: 17.w,
                       alignment: Alignment.center,
                       decoration: const BoxDecoration(
-                        color: Color(0xFF2563EB),
+                        color: HomeDesignTokens.accentBlue,
                         shape: BoxShape.circle,
                       ),
                       child: Text(
@@ -580,17 +763,18 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               }
             },
             child: Container(
+              height: 32.h,
               padding: EdgeInsets.symmetric(horizontal: 11.w),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: _filterState.sortBy != 'recommended'
-                    ? const Color(0xFFEFF6FF)
+                color: _filterState.sortBy != 'popular'
+                    ? HomeDesignTokens.accentBlueBg
                     : HomeDesignTokens.surface,
-                borderRadius: BorderRadius.circular(8.r),
+                borderRadius: BorderRadius.circular(9.r),
                 border: Border.all(
-                  color: _filterState.sortBy != 'recommended'
-                      ? const Color(0xFF93C5FD)
-                      : const Color(0xFFE5E7EB),
+                  color: _filterState.sortBy != 'popular'
+                      ? HomeDesignTokens.accentBlueBorder
+                      : chipBorder,
                 ),
               ),
               child: Row(
@@ -598,36 +782,74 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                 children: [
                   Icon(Icons.swap_vert_rounded,
                       size: 14.w,
-                      color: _filterState.sortBy != 'recommended'
-                          ? const Color(0xFF2563EB)
+                      color: _filterState.sortBy != 'popular'
+                          ? HomeDesignTokens.accentBlue
                           : HomeDesignTokens.textPrimary),
-                  SizedBox(width: 4.w),
+                  SizedBox(width: 5.w),
                   Text(
                     'Sort',
                     style: GoogleFonts.inter(
-                      fontSize: 12.sp,
-                      fontWeight: FontWeight.w600,
-                      color: _filterState.sortBy != 'recommended'
-                          ? const Color(0xFF2563EB)
+                      fontSize: 12.5.sp,
+                      height: 15 / 12.5,
+                      fontWeight: _filterState.sortBy != 'popular'
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      color: _filterState.sortBy != 'popular'
+                          ? HomeDesignTokens.accentBlue
                           : HomeDesignTokens.textPrimary,
                     ),
                   ),
-                  SizedBox(width: 2.w),
+                  SizedBox(width: 4.w),
                   Icon(Icons.keyboard_arrow_down_rounded,
-                      size: 15.w,
-                      color: _filterState.sortBy != 'recommended'
-                          ? const Color(0xFF2563EB)
-                          : HomeDesignTokens.textSecondary),
+                      size: 12.w,
+                      color: _filterState.sortBy != 'popular'
+                          ? HomeDesignTokens.accentBlue
+                          : HomeDesignTokens.textPrimary),
                 ],
               ),
             ),
           ),
           SizedBox(width: 8.w),
+          // Ticket #78 quick picks, then the Figma 10 ones.
           _inlineToggleChip(
-            label: 'With offers',
+            label: 'Highly booked',
+            active: _filterState.popularOnly,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                popularOnly: !_filterState.popularOnly)),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'Top offers',
             active: _filterState.withOffersOnly,
             onTap: () => setState(() => _filterState = _filterState.copyWith(
                 withOffersOnly: !_filterState.withOffersOnly)),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'Under ₹49',
+            active: _filterState.maxPrice == 49,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                  maxPrice: _filterState.maxPrice == 49 ? null : 49,
+                  clearMaxPrice: _filterState.maxPrice == 49,
+                )),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'Under ₹99',
+            active: _filterState.maxPrice == 99,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                  maxPrice: _filterState.maxPrice == 99 ? null : 99,
+                  clearMaxPrice: _filterState.maxPrice == 99,
+                )),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'Under ₹500',
+            active: _filterState.maxPrice == 500,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                  maxPrice: _filterState.maxPrice == 500 ? null : 500,
+                  clearMaxPrice: _filterState.maxPrice == 500,
+                )),
           ),
           SizedBox(width: 8.w),
           _inlineToggleChip(
@@ -647,15 +869,28 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   () => _filterState = _filterState.copyWith(clearCategory: true)),
             ),
           ],
-          if (_filterState.maxPrice != null) ...[
+          if (_filterState.maxDurationMinutes != null &&
+              _filterState.maxDurationMinutes != 30) ...[
             SizedBox(width: 8.w),
             _removableChip(
-              'Under ₹${_filterState.maxPrice!.toInt()}',
+              'Under ${_filterState.maxDurationMinutes} min',
+              () => setState(() => _filterState =
+                  _filterState.copyWith(clearMaxDuration: true)),
+            ),
+          ],
+          if (_filterState.maxPrice != null &&
+              _filterState.maxPrice != 49 &&
+              _filterState.maxPrice != 99 &&
+              _filterState.maxPrice != 500) ...[
+            SizedBox(width: 8.w),
+            _removableChip(
+              'Under ${BookingFormatters.rupees(_filterState.maxPrice!)}',
               () => setState(() =>
                   _filterState = _filterState.copyWith(clearMaxPrice: true)),
             ),
           ],
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -665,26 +900,36 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     required bool active,
     required VoidCallback onTap,
   }) {
+    final bgColor = active
+        ? (isDarkMode ? const Color(0xFF1E3A5F) : HomeDesignTokens.accentBlueBg)
+        : (isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface);
+    final borderColor = active
+        ? (isDarkMode
+            ? const Color(0xFF60A5FA)
+            : HomeDesignTokens.accentBlueBorder)
+        : (isDarkMode ? AppColors.borderDark : const Color(0xFFD9DDE2));
+    final textColor = active
+        ? (isDarkMode ? const Color(0xFF93C5FD) : HomeDesignTokens.accentBlue)
+        : (isDarkMode ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary);
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
+        height: 32.h,
         padding: EdgeInsets.symmetric(horizontal: 11.w),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? const Color(0xFFEFF6FF) : HomeDesignTokens.surface,
-          borderRadius: BorderRadius.circular(8.r),
-          border: Border.all(
-            color: active ? const Color(0xFF93C5FD) : const Color(0xFFE5E7EB),
-          ),
+          color: bgColor,
+          borderRadius: BorderRadius.circular(9.r),
+          border: Border.all(color: borderColor),
         ),
         child: Text(
           label,
           style: GoogleFonts.inter(
-            fontSize: 12.sp,
+            fontSize: 12.5.sp,
+            height: 15 / 12.5,
             fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active
-                ? const Color(0xFF2563EB)
-                : HomeDesignTokens.textPrimary,
+            color: textColor,
           ),
         ),
       ),
@@ -723,6 +968,50 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
   }
 
   /// 102-2 No-match service filter empty state + Closest matches
+  /// A category (or search) with nothing in it: same look as the filter
+  /// no-match screen instead of a bare "0 services" box.
+  Widget _buildEmptyCategoryState(String currentCategory) {
+    final label = currentCategory == 'Featured' ? 'this salon' : currentCategory;
+    return Padding(
+      key: const Key('empty_category_state'),
+      padding: EdgeInsets.symmetric(vertical: 20.h),
+      child: Column(
+        children: [
+          Container(
+            width: 64.w,
+            height: 64.w,
+            decoration: BoxDecoration(
+              color: HomeDesignTokens.pageBackground,
+              borderRadius: BorderRadius.circular(16.r),
+              border: Border.all(color: HomeDesignTokens.border),
+            ),
+            child: Icon(Icons.search_off_rounded,
+                size: 28.w, color: HomeDesignTokens.textHint),
+          ),
+          SizedBox(height: 14.h),
+          Text(
+            'No services in $label',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 16.sp,
+              fontWeight: FontWeight.w700,
+              color: HomeDesignTokens.textPrimary,
+            ),
+          ),
+          SizedBox(height: 6.h),
+          Text(
+            'Try another category or clear your search.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 13.sp,
+              color: HomeDesignTokens.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildNoMatchFilterState(BuildContext context, String currentCategory) {
     final loosened = _applyFilters(
       salonDetail.services,
@@ -795,7 +1084,6 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   if (_filterState.maxDurationMinutes != null) ...[
                     SizedBox(width: 10.w),
                     Expanded(
-                      flex: 2,
                       child: ElevatedButton(
                         onPressed: () => setState(() => _filterState =
                             _filterState.copyWith(clearMaxDuration: true)),
@@ -810,6 +1098,31 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                         ),
                         child: Text(
                           'Remove time filter',
+                          style: GoogleFonts.inter(
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ] else if (_filterState.maxPrice != null) ...[
+                    SizedBox(width: 10.w),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton(
+                        onPressed: () => setState(() => _filterState =
+                            _filterState.copyWith(clearMaxPrice: true)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: HomeDesignTokens.textPrimary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: EdgeInsets.symmetric(vertical: 12.h),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12.r),
+                          ),
+                        ),
+                        child: Text(
+                          'Remove price filter',
                           style: GoogleFonts.inter(
                             fontSize: 13.sp,
                             fontWeight: FontWeight.w600,
@@ -838,7 +1151,8 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               Text(
                 [
                   if (_filterState.category != null) _filterState.category!,
-                  if (_filterState.withOffersOnly) 'with offers',
+                  if (_filterState.popularOnly) 'highly booked',
+                  if (_filterState.withOffersOnly) 'top offers',
                 ].join(' · '),
                 style: GoogleFonts.inter(
                   fontSize: 12.sp,
@@ -939,8 +1253,7 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               if (otherCount > 0) ...[
                 SizedBox(height: 10.h),
                 TextButton(
-                  onPressed: () =>
-                      setState(() => _selectedGender = otherGender),
+                  onPressed: () => _setGender(otherGender),
                   child: Text(
                     'View $otherGender services ($otherCount)',
                     style: GoogleFonts.inter(
@@ -1053,48 +1366,16 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     );
   }
 
-  bool _isUnisexSalon(String salonGender) {
-    return salonGender.toLowerCase().trim().contains('unisex');
-  }
+  /// "Popular" shows only the top 4 when the salon has other service types.
+  bool _popularCapped(String category, int typeCount, int serviceCount) =>
+      category == 'Featured' &&
+      _filterState.isEmpty &&
+      _serviceSearchQuery.isEmpty &&
+      typeCount > 1 &&
+      serviceCount > 4;
 
-  /// male | female | unisex — unisex shows both icons (same as salon header).
-  String _resolveServiceGender(ServiceEntity service, String salonGender) {
-    final raw = service.serviceFor?.toLowerCase().trim();
-    if (raw != null && raw.isNotEmpty) {
-      if (raw.contains('unisex') || raw == 'both' || raw == 'all') {
-        return 'unisex';
-      }
-      if (raw.contains('female') || raw == 'women' || raw == 'f') {
-        return 'female';
-      }
-      // "male" must not match inside "female"
-      if ((raw.contains('male') && !raw.contains('female')) ||
-          raw == 'men' ||
-          raw == 'm') {
-        return 'male';
-      }
-    }
-
-    final name = service.name.toLowerCase();
-    if (RegExp(r'\bfemale\b').hasMatch(name) || name.contains(' women')) {
-      return 'female';
-    }
-    if (RegExp(r'\bmale\b').hasMatch(name) && !name.contains('female')) {
-      return 'male';
-    }
-
-    final salon = salonGender.toLowerCase();
-    if (salon.contains('unisex')) return 'unisex';
-    if (salon.contains('women') || salon.contains('female')) {
-      return 'female';
-    }
-    if ((salon.contains('men') || salon.contains('male')) &&
-        !salon.contains('women') &&
-        !salon.contains('female')) {
-      return 'male';
-    }
-    return 'unisex';
-  }
+  String _resolveServiceGender(ServiceEntity service, String salonGender) =>
+      resolveServiceGender(service, salonGender);
 
   String _formatDiscountLabel(String? raw) {
     if (raw == null || raw.trim().isEmpty) return '';
@@ -1103,24 +1384,11 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     return '$cleaned% off';
   }
 
-  Widget _buildServiceGenderIcons(String gender) {
-    final icons = <Widget>[];
-    if (gender == 'unisex' || gender == 'male') {
-      icons.add(SvgPicture.asset(
-        AppIcons.icMale,
-        height: 18,
-        fit: BoxFit.fitHeight,
-      ));
+  (String label, Color bg, Color fg)? _serviceBadge(ServiceEntity service) {
+    if (service.isPopular) {
+      return ('Most booked', const Color(0xFFEFF6FF), const Color(0xFF2E6FA6));
     }
-    if (gender == 'unisex' || gender == 'female') {
-      if (icons.isNotEmpty) icons.add(const SizedBox(width: 4));
-      icons.add(SvgPicture.asset(
-        AppIcons.icFemale,
-        height: 18,
-        fit: BoxFit.fitHeight,
-      ));
-    }
-    return Row(mainAxisSize: MainAxisSize.min, children: icons);
+    return null;
   }
 
   Widget _buildServiceCardWithCallback({
@@ -1129,7 +1397,6 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     required String salonGender,
   }) {
     final isSelected = selectedServices.containsKey(service.id);
-    final gender = _resolveServiceGender(service, salonGender);
     final hasStrikePrice =
         service.originalPrice != null && service.originalPrice! > service.price;
 
@@ -1138,6 +1405,9 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     final secondaryText =
         isDarkMode ? AppColors.textSecondaryDark : const Color(0xFF6B7280);
     final discountLabel = _formatDiscountLabel(service.discountPercentage);
+    final badge = _serviceBadge(service);
+    final durationText = service.duration.formattedDuration;
+    final detailLine = durationText;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 14.h),
@@ -1149,20 +1419,20 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (service.isPopular) ...[
+                if (badge != null) ...[
                   Container(
                     padding: EdgeInsets.symmetric(
                       horizontal: 8.w,
                       vertical: 3.h,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
+                      color: badge.$2,
                       borderRadius: BorderRadius.circular(6.r),
                     ),
                     child: Text(
-                      'Most booked',
+                      badge.$1,
                       style: GoogleFonts.inter(
-                        color: const Color(0xFF2563EB),
+                        color: badge.$3,
                         fontSize: 10.sp,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1173,10 +1443,6 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    if (_isUnisexSalon(salonGender)) ...[
-                      _buildServiceGenderIcons(gender),
-                      SizedBox(width: 6.w),
-                    ],
                     Expanded(
                       child: Text(
                         service.name,
@@ -1197,7 +1463,7 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Text(
-                      '₹${service.price.toStringAsFixed(0)}',
+                      BookingFormatters.rupees(service.price),
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w700,
                         fontSize: 14.sp,
@@ -1207,7 +1473,7 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                     if (hasStrikePrice) ...[
                       SizedBox(width: 6.w),
                       Text(
-                        '₹${service.originalPrice!.toStringAsFixed(0)}',
+                        BookingFormatters.rupees(service.originalPrice!),
                         style: GoogleFonts.inter(
                           color: const Color(0xFF9CA3AF),
                           fontSize: 12.sp,
@@ -1243,12 +1509,16 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                       ),
                     ),
                     SizedBox(width: 6.w),
-                    Text(
-                      service.duration.formattedDuration,
-                      style: GoogleFonts.inter(
-                        color: secondaryText,
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.w400,
+                    Flexible(
+                      child: Text(
+                        detailLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          color: secondaryText,
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
                     ),
                   ],
@@ -1263,9 +1533,143 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
     );
   }
 
+  Widget _buildCategoryAccordionsCard({
+    required List<String> serviceCategories,
+    required bool isDarkMode,
+  }) {
+    final sections = <(String, List<ServiceEntity>)>[];
+    for (final cat in serviceCategories) {
+      final matching = _applyFilters(
+        salonDetail.services,
+        _filterState,
+        _selectedGender,
+        cat,
+      );
+      if (matching.isNotEmpty) {
+        sections.add((cat, matching));
+      }
+    }
+    if (sections.isEmpty) return const SizedBox.shrink();
+
+    final dividerColor =
+        isDarkMode ? AppColors.borderDark : HomeDesignTokens.border;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface,
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(
+          color: isDarkMode ? AppColors.borderDark : HomeDesignTokens.border,
+        ),
+        boxShadow: isDarkMode ? null : HomeDesignTokens.cardShadow,
+      ),
+      child: Column(
+        children: [
+          for (var sIdx = 0; sIdx < sections.length; sIdx++) ...[
+            if (sIdx > 0) Divider(height: 1, thickness: 1, color: dividerColor),
+            Builder(
+              builder: (_) {
+                final (cat, services) = sections[sIdx];
+                final expanded = _expandedCategories.contains(cat);
+                return Column(
+                  children: [
+                    GestureDetector(
+                      key: Key('category_accordion_$cat'),
+                      onTap: () => setState(() {
+                        if (expanded) {
+                          _expandedCategories.remove(cat);
+                        } else {
+                          _expandedCategories.add(cat);
+                        }
+                      }),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16.w,
+                          vertical: 15.h,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                cat,
+                                style: GoogleFonts.inter(
+                                  fontSize: 15.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDarkMode
+                                      ? AppColors.textPrimaryDark
+                                      : HomeDesignTokens.textPrimary,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${services.length} ${services.length == 1 ? 'service' : 'services'}',
+                              style: GoogleFonts.inter(
+                                fontSize: 13.sp,
+                                fontWeight: FontWeight.w500,
+                                color: isDarkMode
+                                    ? AppColors.textSecondaryDark
+                                    : HomeDesignTokens.textSecondary,
+                              ),
+                            ),
+                            SizedBox(width: 6.w),
+                            Icon(
+                              expanded
+                                  ? Icons.keyboard_arrow_up_rounded
+                                  : Icons.keyboard_arrow_down_rounded,
+                              size: 18.w,
+                              color: isDarkMode
+                                  ? AppColors.textSecondaryDark
+                                  : HomeDesignTokens.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (expanded) ...[
+                      Divider(height: 1, thickness: 1, color: dividerColor),
+                      for (var i = 0; i < services.length; i++) ...[
+                        _buildServiceCardWithCallback(
+                          service: services[i],
+                          isDarkMode: isDarkMode,
+                          salonGender: salonDetail.gender,
+                        ),
+                        if (i < services.length - 1)
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 16.w),
+                            child: Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: dividerColor,
+                            ),
+                          ),
+                      ],
+                    ],
+                  ],
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildPhotoAddButton(ServiceEntity service, bool isSelected) {
-    final thumbUrl =
-        salonDetail.images.isNotEmpty ? salonDetail.images.first : '';
+    final fallbackUrl = salonDetail.images.isNotEmpty
+        ? salonDetail.images[service.id.abs() % salonDetail.images.length]
+        : '';
+    final specificNameAsset =
+        CategoryImageResolver.localAssetForCategory(service.name);
+    final categoryAsset =
+        CategoryImageResolver.localAssetForCategory(service.category);
+    final hasLocalAsset = specificNameAsset != null || categoryAsset != null;
+    final resolvedCategoryKey = specificNameAsset != null
+        ? service.name
+        : (service.category.isNotEmpty ? service.category : service.name);
+    final networkUrl = (service.categoryImage ?? '').isNotEmpty
+        ? service.categoryImage!
+        : (hasLocalAsset ? '' : fallbackUrl);
 
     return SizedBox(
       width: 92.w,
@@ -1275,12 +1679,13 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12.r),
-            child: SalonNetworkImage(
-              imageUrl: thumbUrl,
+            child: CategoryImage(
+              categoryName: resolvedCategoryKey,
+              imageUrl: networkUrl,
               width: 92.w,
               height: 82.h,
-              showErrorLabel: false,
-              logTag: 'SalonServiceThumb',
+              fit: BoxFit.cover,
+              isDarkMode: isDarkMode,
             ),
           ),
           Positioned(
@@ -1290,12 +1695,12 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
                 decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF1F2937) : Colors.white,
+                  color: isSelected ? HomeDesignTokens.textPrimary : Colors.white,
                   borderRadius: BorderRadius.circular(8.r),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF1F2937)
-                        : const Color(0xFF93C5FD),
+                        ? HomeDesignTokens.textPrimary
+                        : HomeDesignTokens.accentBlueBorder,
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -1326,7 +1731,7 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
                         style: GoogleFonts.inter(
                           fontSize: 11.sp,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF2563EB),
+                          color: HomeDesignTokens.accentBlue,
                         ),
                       ),
                     ],
@@ -1339,4 +1744,43 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
       ),
     );
   }
+}
+
+/// male | female | unisex — unisex shows both icons (same as salon header).
+String resolveServiceGender(ServiceEntity service, String salonGender) {
+  final raw = service.serviceFor?.toLowerCase().trim();
+  if (raw != null && raw.isNotEmpty) {
+    if (raw.contains('unisex') || raw == 'both' || raw == 'all') {
+      return 'unisex';
+    }
+    if (raw.contains('female') || raw == 'women' || raw == 'f') {
+      return 'female';
+    }
+    // "male" must not match inside "female"
+    if ((raw.contains('male') && !raw.contains('female')) ||
+        raw == 'men' ||
+        raw == 'm') {
+      return 'male';
+    }
+  }
+
+  final name = service.name.toLowerCase();
+  if (RegExp(r'\bfemale\b').hasMatch(name) || name.contains(' women')) {
+    return 'female';
+  }
+  if (RegExp(r'\bmale\b').hasMatch(name) && !name.contains('female')) {
+    return 'male';
+  }
+
+  final salon = salonGender.toLowerCase();
+  if (salon.contains('unisex')) return 'unisex';
+  if (salon.contains('women') || salon.contains('female')) {
+    return 'female';
+  }
+  if ((salon.contains('men') || salon.contains('male')) &&
+      !salon.contains('women') &&
+      !salon.contains('female')) {
+    return 'male';
+  }
+  return 'unisex';
 }

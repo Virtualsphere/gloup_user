@@ -36,6 +36,10 @@ class ApiRoutes {
   /// Latest user location for admin analytics (booking attach is server-side)
   static const String userLocation = '$baseUrl/user/app/v2/location';
 
+  /// Clustered nearby localities with exact distance and live salon counts
+  static const String nearbyLocalities =
+      '$baseUrl/user/app/v2/location/nearby-localities';
+
   /// Batch app events (screens, taps, rage taps, gestures, searches, filters, cart, checkout)
   static const String appEvents = '$baseUrl/user/app/v2/events';
 
@@ -47,6 +51,7 @@ class ApiRoutes {
 
   // Home Endpoints
   static const String getBanners = '$baseUrl/user/app/v2/getbanner';
+  static const String bannerOffers = '$baseUrl/user/app/v2/banner/offers';
   static const String getCategories = '$baseUrl/user/app/v2/getallcategory';
   static const String getNearbyStores = '$baseUrl/user/app/v2/store/nearby';
   static const String getAllStores = '$baseUrl/user/app/v2/get-all-stores';
@@ -69,6 +74,7 @@ class ApiRoutes {
   // Slot Booking Endpoints
   static const String getSlotStatus = '$baseUrl/user/app/v2/getslotstatus';
   static const String storeHolidays = '$baseUrl/user/app/v2/store/holidays';
+  static const String appConfig = '$baseUrl/user/app/v2/config';
   static const String getSlotSummary = '$baseUrl/user/app/v2/store/slot-summary';
 
   // Guest Endpoints
@@ -78,6 +84,15 @@ class ApiRoutes {
   //profile
   static const String getUserProfile = '$baseUrl/user/app/v2/profile';
   static const String deleteProfile = '$baseUrl/user/app/v2/profile';
+
+  // Wallet & Notifications
+  static const String getWalletAmount = '$baseUrl/user/app/getwalletamout';
+  static const String getWalletTransactions =
+      '$baseUrl/user/app/gettrasactions';
+  static const String createWalletOrder =
+      '$baseUrl/user/app/create_order_wallet';
+  static const String addWallet = '$baseUrl/user/app/addwallet';
+  static const String getNotificationsV2 = '$baseUrl/user/app/v2/notifications';
 
   // Appointments
   static const String getAllAppointments =
@@ -92,12 +107,22 @@ class ApiRoutes {
       '$baseUrl/user/app/v2/cancel-pending-order';
 
   // Razorpay
-  static const String razorpayKey = 'rzp_live_T01AE9lLGbNxLd';
+  /// Razorpay key id used by checkout. It must match the backend's key: the
+  /// default is the live key; UAT builds pass the test key with
+  /// `--dart-define=RAZORPAY_KEY=rzp_test_...` (the secret never goes in the app).
+  static const String razorpayKey = String.fromEnvironment(
+    'RAZORPAY_KEY',
+    defaultValue: 'rzp_live_T01AE9lLGbNxLd',
+  );
 
   // Coupons
   static const String getActiveCoupons =
       '$baseUrl/user/app/v2/get/activecoupons';
   static const String validateCoupon = '$baseUrl/user/app/validatecoupon';
+
+  // Referral / Invite
+  static const String getInvitedCode = '$baseUrl/user/app/getinvitedcode';
+  static const String verifyInviteCode = '$baseUrl/user/app/verifyinvitecode';
 
   // Reviews
   static const String addReview = '$baseUrl/user/app/addreview';
@@ -122,11 +147,13 @@ class ApiRoutes {
     'logout': logout,
     'heartbeat': heartbeat,
     'userLocation': userLocation,
+    'nearbyLocalities': nearbyLocalities,
     'appEvents': appEvents,
     'attribution': attribution,
     'feedback': feedback,
     // Home & discovery
     'getBanners': getBanners,
+    'bannerOffers': bannerOffers,
     'getCategories': getCategories,
     'getNearbyStores': getNearbyStores,
     'getAllStores': getAllStores,
@@ -152,6 +179,11 @@ class ApiRoutes {
     // Profile
     'getUserProfile': getUserProfile,
     'deleteProfile': deleteProfile,
+    'getWalletAmount': getWalletAmount,
+    'getWalletTransactions': getWalletTransactions,
+    'createWalletOrder': createWalletOrder,
+    'addWallet': addWallet,
+    'getNotificationsV2': getNotificationsV2,
     // Appointments & coupons
     'getAllAppointments': getAllAppointments,
     'updateBooking': updateBooking,
@@ -194,6 +226,8 @@ class ApiRoutes {
   /// A 401 on these must never force user logout.
   static const List<String> _publicDiscoveryPathSuffixes = [
     '/user/app/v2/getbanner',
+    '/user/app/v2/banner/offers',
+    '/user/app/v2/location/nearby-localities',
     '/user/app/v2/getallcategory',
     '/user/app/v2/store/nearby',
     '/user/app/v2/get-all-stores',
@@ -205,6 +239,7 @@ class ApiRoutes {
     '/user/app/v2/getslotstatus',
     '/user/app/v2/store/holidays',
     '/user/app/v2/store/slot-summary',
+    '/user/app/v2/config',
     '/user/app/v2/salons/map-markers-clustered',
     '/user/app/v2/get/activecoupons',
     '/user/app/validatecoupon',

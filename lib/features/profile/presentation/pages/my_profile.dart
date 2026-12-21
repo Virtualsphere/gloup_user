@@ -1,28 +1,26 @@
 import 'dart:io';
-import 'package:country_picker/country_picker.dart';
+
 import 'package:flutter/material.dart';
+import 'package:tressy/shared/widgets/wheel_date_picker_sheet.dart';
+import 'package:tressy/core/constants/app_sizes.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/app_icons.dart';
-import 'package:tressy/core/constants/enums.dart';
+import 'package:tressy/core/utils/local_storage_service.dart';
 import 'package:tressy/core/utils/validators.dart';
 import 'package:tressy/features/profile/domain/entities/profile_entity.dart';
 import 'package:tressy/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:tressy/features/profile/presentation/bloc/profile_event.dart';
 import 'package:tressy/features/profile/presentation/bloc/profile_state.dart';
-import 'package:tressy/features/widgets/custom_drop_downs.dart';
+import 'package:tressy/features/profile/presentation/widgets/account_ui_components.dart';
 import 'package:tressy/features/widgets/custom_image.dart';
-import 'package:tressy/features/widgets/profile_appbar.dart';
-import 'package:tressy/features/widgets/profile_text_field.dart';
-import 'package:tressy/shared/extensions/context_extensions.dart';
-import 'package:tressy/shared/widgets/primary_button.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:tressy/shared/widgets/custom_toast.dart';
 
-final emailRegExp = RegExp(r'^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$');
+final _editProfileEmailRegex = RegExp(r'^[\w\-.]+@([\w-]+\.)+[\w-]{2,4}$');
 
+/// Figma section `10 · Account, wallet & support` — `15 Edit profile` (node `43-2`).
 class MyProfile extends StatefulWidget {
   const MyProfile({super.key});
 
@@ -31,122 +29,249 @@ class MyProfile extends StatefulWidget {
 }
 
 class _MyProfileState extends State<MyProfile> {
-  final TextEditingController firstNameController = TextEditingController();
-  final TextEditingController lastNameController = TextEditingController();
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController mobileController = TextEditingController();
-  final TextEditingController dateOfBirthController = TextEditingController();
-  final TextEditingController countryController = TextEditingController();
-  final TextEditingController cityController = TextEditingController();
+  final TextEditingController _fullNameController = TextEditingController();
+  final TextEditingController _mobileController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _dobController = TextEditingController();
+  final TextEditingController _anniversaryController = TextEditingController();
 
-  final ValueNotifier<File?> profileImageNotifier = ValueNotifier(null);
+  final FocusNode _mobileFocus = FocusNode();
+  final FocusNode _emailFocus = FocusNode();
+  final ValueNotifier<File?> _profileImageNotifier = ValueNotifier(null);
 
-  String _selectedGender = 'Not Selected';
-  int? calculatedAge;
+  String _selectedGender = '';
+  int? _calculatedAge;
+  bool _mobileEditable = false;
 
-  // Track initial values to detect changes
-  String _initialFirstName = '';
-  String _initialLastName = '';
-  String _initialEmail = '';
+  String _initialFullName = '';
   String _initialMobile = '';
+  String _initialEmail = '';
   String _initialDob = '';
-  String _initialCountry = '';
-  String _initialCity = '';
-  String _initialGender = 'Not Selected';
+  String _initialAnniversary = '';
+  String _initialGender = '';
 
   @override
   void initState() {
     super.initState();
     final state = context.read<ProfileBloc>().state;
-    if (state is ProfileLoaded) {
-      _fillFields(state.profile);
+    final profile = _profileFromState(state);
+    if (profile != null) {
+      _fillFields(profile);
     }
   }
 
   @override
   void dispose() {
-    firstNameController.dispose();
-    lastNameController.dispose();
-    emailController.dispose();
-    mobileController.dispose();
-    dateOfBirthController.dispose();
-    countryController.dispose();
-    cityController.dispose();
-    profileImageNotifier.dispose();
+    _fullNameController.dispose();
+    _mobileController.dispose();
+    _emailController.dispose();
+    _dobController.dispose();
+    _anniversaryController.dispose();
+    _mobileFocus.dispose();
+    _emailFocus.dispose();
+    _profileImageNotifier.dispose();
     super.dispose();
   }
 
+  ProfileEntity? _profileFromState(ProfileState state) {
+    if (state is ProfileLoaded) return state.profile;
+    if (state is ProfileUpdating) return state.profile;
+    if (state is ProfileUpdateSuccess) return state.profile;
+    if (state is ProfileUpdateFailure) return state.profile;
+    return null;
+  }
+
   void _fillFields(ProfileEntity profile) {
-    firstNameController.text =
-        profile.firstname.isNotEmpty ? profile.firstname : '';
-    lastNameController.text =
-        profile.lastname.isNotEmpty ? profile.lastname : '';
-    emailController.text = profile.email.isNotEmpty ? profile.email : '';
-    mobileController.text = profile.phone != 0 ? profile.phone.toString() : '';
+    _fullNameController.text = profile.fullName;
+    _mobileController.text =
+        profile.phone > 0 ? profile.phone.toString() : '';
+    _emailController.text = profile.email.trim();
+    _dobController.text =
+        profile.dateOfBirth.trim().replaceAll('-', '/');
+    _anniversaryController.text = LocalStorageService.getAnniversary(profile.id);
 
-    if (profile.dateOfBirth.isNotEmpty) {
-      try {
-        final rawDate = profile.dateOfBirth.replaceAll('-', '/');
-        dateOfBirthController.text = rawDate;
-      } catch (_) {
-        dateOfBirthController.text = profile.dateOfBirth;
-      }
+    final rawGender = profile.gender.trim();
+    if (rawGender.isNotEmpty) {
+      final norm = rawGender[0].toUpperCase() + rawGender.substring(1).toLowerCase();
+      _selectedGender = (norm == 'Male' || norm == 'Female') ? norm : '';
     } else {
-      dateOfBirthController.text = '';
+      _selectedGender = '';
     }
 
-    countryController.text = profile.country.isNotEmpty ? profile.country : '';
-    cityController.text = profile.city.isNotEmpty ? profile.city : '';
-
-    if (profile.gender.isNotEmpty) {
-      final capitalised = profile.gender[0].toUpperCase() +
-          profile.gender.substring(1).toLowerCase();
-      const validGenders = ['Male', 'Female'];
-      setState(() {
-        _selectedGender =
-            validGenders.contains(capitalised) ? capitalised : 'Not Selected';
-      });
-    } else {
-      setState(() => _selectedGender = 'Not Selected');
-    }
-
-    // Store initial values for change detection
-    _initialFirstName = firstNameController.text;
-    _initialLastName = lastNameController.text;
-    _initialEmail = emailController.text;
-    _initialMobile = mobileController.text;
-    _initialDob = dateOfBirthController.text;
-    _initialCountry = countryController.text;
-    _initialCity = cityController.text;
+    _initialFullName = _fullNameController.text;
+    _initialMobile = _mobileController.text;
+    _initialEmail = _emailController.text;
+    _initialDob = _dobController.text;
+    _initialAnniversary = _anniversaryController.text;
     _initialGender = _selectedGender;
-    profileImageNotifier.value = null;
+    _profileImageNotifier.value = null;
+    _mobileEditable = false;
   }
 
   bool get _hasChanges {
-    final bool imageChanged = profileImageNotifier.value != null;
-
-    return imageChanged ||
-        firstNameController.text != _initialFirstName ||
-        lastNameController.text != _initialLastName ||
-        emailController.text != _initialEmail ||
-        mobileController.text != _initialMobile ||
-        dateOfBirthController.text != _initialDob ||
-        countryController.text != _initialCountry ||
-        cityController.text != _initialCity ||
+    return _profileImageNotifier.value != null ||
+        _fullNameController.text.trim() != _initialFullName ||
+        _mobileController.text.trim() != _initialMobile ||
+        _emailController.text.trim() != _initialEmail ||
+        _dobController.text.trim() != _initialDob ||
+        _anniversaryController.text.trim() != _initialAnniversary ||
         _selectedGender != _initialGender;
   }
 
   bool get _isFormValid {
-    return firstNameController.text.isNotEmpty &&
-        lastNameController.text.isNotEmpty &&
-        emailController.text.isNotEmpty &&
-        Validators.isValidGender(_selectedGender);
+    if (_fullNameController.text.trim().isEmpty) return false;
+    if (!Validators.isValidGender(_selectedGender)) return false;
+    final mobileDigits = _mobileController.text.trim();
+    if (mobileDigits.isNotEmpty &&
+        Validators.normalizeIndianMobile(mobileDigits) == null) {
+      return false;
+    }
+    final email = _emailController.text.trim();
+    if (email.isNotEmpty && !_editProfileEmailRegex.hasMatch(email)) {
+      return false;
+    }
+    return true;
+  }
+
+  String _formattedMobileDisplay(String digits) {
+    final clean = digits.replaceAll(RegExp(r'\D'), '');
+    if (clean.length == 10) {
+      return '+91 ${clean.substring(0, 5)} ${clean.substring(5)}';
+    }
+    return clean.isEmpty ? 'Add mobile number' : '+91 $clean';
+  }
+
+  Future<void> _pickPhoto() async {
+    final picker = ImagePicker();
+    await CustomImagePicker.showImagePicker(
+      context,
+      cameraOnTap: () async {
+        Navigator.pop(context);
+        final file = await picker.pickImage(source: ImageSource.camera);
+        if (file == null) return;
+        final cropped = await CustomImageCropper.cropImage(
+          file.path,
+          isProfile: true,
+        );
+        if (cropped != null && mounted) {
+          setState(() => _profileImageNotifier.value = File(cropped.path));
+        }
+      },
+      galleryOnTap: () async {
+        Navigator.pop(context);
+        final file = await picker.pickImage(source: ImageSource.gallery);
+        if (file == null) return;
+        final cropped = await CustomImageCropper.cropImage(
+          file.path,
+          isProfile: true,
+        );
+        if (cropped != null && mounted) {
+          setState(() => _profileImageNotifier.value = File(cropped.path));
+        }
+      },
+    );
+  }
+
+  Future<void> _pickDateFor(
+    TextEditingController controller, {
+    bool isDob = false,
+  }) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime? current;
+    try {
+      current = DateFormat('dd/MM/yyyy').parseStrict(controller.text.trim());
+    } catch (_) {}
+    final picked = await showWheelDatePicker(
+      context,
+      title: isDob ? 'Date of birth' : 'Anniversary',
+      initialDate:
+          current ?? (isDob ? DateTime(now.year - 24, now.month, now.day) : today),
+      firstDate: DateTime(1920),
+      // A birthday or anniversary can't be in the future.
+      lastDate: today,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      controller.text = DateFormat('dd/MM/yyyy').format(picked);
+      if (isDob) {
+        int age = now.year - picked.year;
+        if (now.month < picked.month ||
+            (now.month == picked.month && now.day < picked.day)) {
+          age--;
+        }
+        _calculatedAge = age;
+      }
+    });
+  }
+
+  Future<void> _onUpdateProfile(ProfileEntity? currentProfile) async {
+    if (currentProfile == null) return;
+
+    final gender = Validators.normalizeGender(_selectedGender);
+    if (gender == null) {
+      CustomToast.showError(context, 'Please select Male or Female.');
+      return;
+    }
+
+    final email = _emailController.text.trim();
+    if (email.isNotEmpty && !_editProfileEmailRegex.hasMatch(email)) {
+      CustomToast.showError(context, 'Please enter a valid email address.');
+      return;
+    }
+
+    final mobileRaw = _mobileController.text.trim();
+    int? parsedPhone = currentProfile.phone;
+    if (mobileRaw.isNotEmpty) {
+      final cleanMobile = Validators.normalizeIndianMobile(mobileRaw);
+      if (cleanMobile == null) {
+        CustomToast.showError(
+          context,
+          'Please enter a valid 10-digit mobile number.',
+        );
+        return;
+      }
+      parsedPhone = int.tryParse(cleanMobile);
+    }
+
+    final nameParts = _fullNameController.text
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final firstname = nameParts.isNotEmpty ? nameParts.first : '';
+    final lastname = nameParts.length > 1 ? nameParts.skip(1).join(' ') : '';
+
+    await LocalStorageService.setAnniversary(
+      currentProfile.id,
+      _anniversaryController.text.trim(),
+    );
+
+    final updated = currentProfile.copyWith(
+      firstname: firstname,
+      lastname: lastname,
+      email: email,
+      phone: parsedPhone,
+      age: _calculatedAge ?? currentProfile.age,
+      dateOfBirth: _dobController.text.trim(),
+      gender: gender,
+      profilePic:
+          _profileImageNotifier.value?.path ?? currentProfile.profilePic,
+    );
+
+    if (!mounted) return;
+    context.read<ProfileBloc>().add(UpdateProfileEvent(updated));
   }
 
   @override
   Widget build(BuildContext context) {
-    final Size size = MediaQuery.of(context).size;
-    final isDarkMode = context.theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? AppColors.backgroundDark : Colors.white;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AccountTokens.darkCard;
+    final textMuted =
+        isDark ? AppColors.textSecondaryDark : AccountTokens.mutedText;
+    final borderColor = isDark ? AppColors.borderDark : const Color(0xFFDDE2EA);
 
     return BlocConsumer<ProfileBloc, ProfileState>(
       listener: (context, state) {
@@ -154,579 +279,463 @@ class _MyProfileState extends State<MyProfile> {
           _fillFields(state.profile);
         } else if (state is ProfileUpdateSuccess) {
           _fillFields(state.profile);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Profile updated successfully'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          CustomToast.showSuccess(context, 'Profile updated successfully');
         } else if (state is ProfileUpdateFailure) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: Colors.red,
-            ),
-          );
+          CustomToast.showError(context, state.message);
         }
       },
       builder: (context, state) {
-        // Handle loading state
         if (state is ProfileLoading) {
-          return SafeArea(
-            child: Scaffold(
-              backgroundColor:
-                  isDarkMode ? AppColors.backgroundDark : AppColors.background,
-              appBar: ProfileAppBar(
-                title: "Your Profile",
-                centerTitle: false,
-                onBack: () => Navigator.of(context).pop(),
-              ),
-              body: const Center(
-                child: CircularProgressIndicator(),
-              ),
+          return Scaffold(
+            backgroundColor: bg,
+            body: const Column(
+              children: [
+                AccountTopBar(title: 'Edit profile'),
+                Expanded(child: Center(child: CircularProgressIndicator())),
+              ],
             ),
           );
         }
 
-        // Handle failure state
         if (state is ProfileFailure) {
-          return SafeArea(
-            child: Scaffold(
-              backgroundColor:
-                  isDarkMode ? AppColors.primary : AppColors.background,
-              appBar: ProfileAppBar(
-                title: "Your Profile",
-                centerTitle: false,
-                onBack: () => Navigator.of(context).pop(),
-              ),
-              body: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      state.message,
-                      style: context.textTheme.bodyMedium,
-                      textAlign: TextAlign.center,
+          return Scaffold(
+            backgroundColor: bg,
+            body: Column(
+              children: [
+                const AccountTopBar(title: 'Edit profile'),
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            state.message,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: textMuted),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () => context
+                                .read<ProfileBloc>()
+                                .add(const GetProfileEvent()),
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () {
-                        context
-                            .read<ProfileBloc>()
-                            .add(const GetProfileEvent());
-                      },
-                      child: const Text('Retry'),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           );
         }
 
-        // Get profile from state
-        ProfileEntity? profile;
-        if (state is ProfileLoaded) profile = state.profile;
-        if (state is ProfileUpdating) profile = state.profile;
-        if (state is ProfileUpdateSuccess) profile = state.profile;
-        if (state is ProfileUpdateFailure) profile = state.profile;
+        final profile = _profileFromState(state);
+        final isUpdating = state is ProfileUpdating;
+        final canSubmit = _isFormValid && _hasChanges && !isUpdating;
+
         return Scaffold(
-          backgroundColor:
-              isDarkMode ? AppColors.backgroundDark : AppColors.background,
-          appBar: ProfileAppBar(
-            title: "Your Profile",
-            centerTitle: false,
-            onBack: () => Navigator.of(context).pop(),
-          ),
+          backgroundColor: bg,
           body: Column(
             children: [
+              const AccountTopBar(title: 'Edit profile'),
               Expanded(
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    Stack(
-                      children: [
-                        // ── Form Container ──────────────────────────
-                        Container(
-                          width: size.width,
-                          margin: EdgeInsets.only(
-                            top: size.height * .12,
-                            left: 15,
-                            right: 15,
-                            bottom: 15,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isDarkMode
-                                ? AppColors.surfaceDark
-                                : AppColors.surface,
-                            borderRadius: BorderRadius.circular(10.0),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 90.0),
-
-                              // First Name
-                              ProfileTextField(
-                                labelText: "First Name",
-                                controller: firstNameController,
-                                inputType: TextInputType.name,
-                                inputAction: TextInputAction.next,
-                                showClear: true,
-                                onChanged: (value) => setState(() {}),
-                              ),
-                              const SizedBox(height: 20.0),
-
-                              // Last Name
-                              ProfileTextField(
-                                labelText: "Last Name",
-                                controller: lastNameController,
-                                inputType: TextInputType.name,
-                                inputAction: TextInputAction.next,
-                                showClear: true,
-                                onChanged: (value) => setState(() {}),
-                              ),
-                              const SizedBox(height: 20.0),
-
-                              // Email
-                              ProfileTextField(
-                                labelText: "Email",
-                                controller: emailController,
-                                inputType: TextInputType.emailAddress,
-                                inputAction: TextInputAction.next,
-                                showChange: true,
-                                onChanged: (value) => setState(() {}),
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Please enter email id';
-                                  }
-                                  if (!emailRegExp.hasMatch(value)) {
-                                    return 'Please enter valid email id';
-                                  }
-                                  return null;
-                                },
-                              ),
-
-                              // Gender Dropdown
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 16.0,
-                                  right: 16.0,
-                                  top: 20.0,
-                                  bottom: 20.0,
-                                ),
-                                child: CustomDropDownField(
-                                  labelText: 'Gender',
-                                  dropdownValue: _selectedGender == 'Not Selected'
-                                      ? null
-                                      : _selectedGender,
-                                  items: const ['Male', 'Female'],
-                                  onChanged: (value) {
-                                    setState(() => _selectedGender =
-                                        value ?? 'Not Selected');
-                                  },
-                                  hintText: 'Select Male or Female',
-                                  color: isDarkMode
-                                      ? AppColors.white
-                                      : AppColors.borderColor,
-                                  validator: (value) {
-                                    if (value == null ||
-                                        value == 'Not Selected' ||
-                                        (value != 'Male' &&
-                                            value != 'Female')) {
-                                      return 'Please select Male or Female';
-                                    }
-                                    return null;
-                                  },
-                                ),
-                              ),
-
-                              // Date of Birth
-                              ProfileTextField(
-                                labelText: "Date of Birth",
-                                controller: dateOfBirthController,
-                                inputType: TextInputType.number,
-                                inputAction: TextInputAction.next,
-                                showClear: true,
-                                onTap: () async {
-                                  final selectedDate = await pickDate(context);
-                                  if (selectedDate != null) {
-                                    dateOfBirthController.text =
-                                        DateFormat('dd-MM-yyyy')
-                                            .format(selectedDate);
-                                    calculatedAge = calculateAge(selectedDate);
-                                    setState(() {});
-                                  }
-                                },
-                              ),
-                              const SizedBox(height: 20.0),
-
-                              // Mobile with country picker
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16.0,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Mobile',
-                                      style: context.textTheme.bodyMedium
-                                          ?.copyWith(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                        color: isDarkMode
-                                            ? AppColors.white
-                                            : AppColors.black,
-                                      ),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(AppSizes.pageGutter, AppSizes.pageGutter, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Centered Avatar + Change photo
+                      Center(
+                        child: Column(
+                          children: [
+                            ValueListenableBuilder<File?>(
+                              valueListenable: _profileImageNotifier,
+                              builder: (context, pickedFile, _) {
+                                if (pickedFile != null) {
+                                  return ClipOval(
+                                    child: Image.file(
+                                      pickedFile,
+                                      width: 72,
+                                      height: 72,
+                                      fit: BoxFit.cover,
                                     ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      children: [
-                                        IntrinsicWidth(
-                                          child: CustomCountryPicker(
-                                            onChanged: (value) {},
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: ProfileTextField(
-                                            includeOuterPadding: false,
-                                            controller: mobileController,
-                                            inputType: TextInputType.number,
-                                            inputAction: TextInputAction.done,
-                                            showChange: true,
-                                            maxLength: 10,
-                                            validator: (value) {
-                                              if (value == null ||
-                                                  value.isEmpty) {
-                                                return 'Please enter mobile number';
-                                              }
-                                              if (value.length != 10) {
-                                                return 'Please enter 10 digit mobile number';
-                                              }
-                                              return null;
-                                            },
-                                            onChanged: (value) =>
-                                                setState(() {}),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 20.0),
-
-                              // Country
-                              ProfileTextField(
-                                labelText: "Country",
-                                controller: countryController,
-                                inputType: TextInputType.text,
-                                showClear: true,
-                                isReadOnly: true,
-                                onTap: () {
-                                  showCountryPicker(
-                                    context: context,
-                                    showPhoneCode: false,
-                                    countryListTheme: CountryListThemeData(
-                                      backgroundColor: isDarkMode
-                                          ? Colors.grey.shade900
-                                          : AppColors.white,
-                                      borderRadius: BorderRadius.circular(15),
-                                      textStyle:
-                                          context.textTheme.bodyLarge?.copyWith(
-                                        fontSize: 14.0,
-                                        fontWeight: FontWeight.w500,
-                                        color: isDarkMode
-                                            ? AppColors.white
-                                            : AppColors.black,
-                                      ),
-                                      searchTextStyle:
-                                          context.textTheme.bodyLarge?.copyWith(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w400,
-                                        color: isDarkMode
-                                            ? AppColors.white
-                                            : AppColors.black,
-                                      ),
-                                      inputDecoration: InputDecoration(
-                                        isDense: true,
-                                        filled: true,
-                                        fillColor: isDarkMode
-                                            ? AppColors.black
-                                            : Colors.grey.shade100,
-                                        hintText: 'Search country',
-                                        prefixIcon: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10),
-                                          child: SvgPicture.asset(
-                                            AppIcons.search,
-                                            colorFilter: ColorFilter.mode(
-                                              isDarkMode
-                                                  ? AppColors.white
-                                                  : AppColors.greyColor,
-                                              BlendMode.srcIn,
-                                            ),
-                                          ),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(10.0),
-                                          borderSide: BorderSide(
-                                            color: isDarkMode
-                                                ? AppColors.white
-                                                : AppColors.border,
-                                            width: 1,
-                                          ),
-                                        ),
-                                        focusedBorder: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(10.0),
-                                          borderSide: BorderSide(
-                                            color: isDarkMode
-                                                ? AppColors.white
-                                                : AppColors.border,
-                                            width: 1,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    onSelect: (Country country) {
-                                      countryController.text = country.name;
-                                      setState(() {});
-                                    },
                                   );
-                                },
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Please enter country';
-                                  }
-                                  return null;
-                                },
-                                onChanged: (value) {
-                                  countryController.text = '';
-                                  setState(() {});
-                                },
+                                }
+                                return AccountAvatar(
+                                  name: _fullNameController.text.isNotEmpty
+                                      ? _fullNameController.text
+                                      : (profile?.fullName ?? 'U'),
+                                  imageUrl: profile?.fullProfilePicUrl ?? '',
+                                  size: 72,
+                                  fontSize: 28,
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            TextButton(
+                              onPressed: _pickPhoto,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
-                              const SizedBox(height: 20.0),
-
-                              // City
-                              ProfileTextField(
-                                labelText: "City",
-                                controller: cityController,
-                                inputType: TextInputType.text,
-                                inputAction: TextInputAction.done,
-                                showClear: true,
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Please enter city';
-                                  }
-                                  return null;
-                                },
-                                onChanged: (value) => setState(() {}),
+                              child: const Text(
+                                'Change photo',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AccountTokens.linkBlue,
+                                ),
                               ),
-                              const SizedBox(height: 20.0),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
+                      ),
 
-                        // ── Profile Picture ──────────────────────────
-                        Positioned(
-                          top: 60,
-                          left: 0,
-                          right: 0,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            fit: StackFit.loose,
-                            children: [
-                              Container(
-                                height: 96,
-                                width: 96,
-                                clipBehavior: Clip.hardEdge,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isDarkMode
-                                      ? AppColors.backgroundDark
-                                      : AppColors.background,
-                                ),
-                                child: ValueListenableBuilder<File?>(
-                                  valueListenable: profileImageNotifier,
-                                  builder: (context, file, child) {
-                                    return Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        file != null
-                                            ? Image.file(
-                                                File(file.path),
-                                                fit: BoxFit.cover,
-                                              )
-                                            : CustomNetworkImage(
-                                                imageUrl: profile
-                                                        ?.fullProfilePicUrl ??
-                                                    '',
-                                                imageType: ImageType.profilepic,
-                                              ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                              ),
+                      const SizedBox(height: 20),
 
-                              // Edit icon
-                              Positioned(
-                                bottom: 10,
-                                right: 15,
-                                left: size.width * .25,
-                                child: InkWell(
-                                  onTap: () {
-                                    CustomImagePicker.showImagePicker(
-                                      context,
-                                      cameraOnTap: () {
-                                        _pickImage(ImageSource.camera);
-                                        Navigator.pop(context);
-                                      },
-                                      galleryOnTap: () {
-                                        _pickImage(ImageSource.gallery);
-                                        Navigator.pop(context);
-                                      },
-                                    );
-                                  },
-                                  child: Container(
-                                    height: 30,
-                                    width: 30,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: isDarkMode
-                                          ? AppColors.primaryDarkTheme
-                                          : AppColors.primary,
-                                    ),
-                                    child: Center(
-                                      child: SvgPicture.asset(
-                                        AppIcons.edit,
-                                        colorFilter: isDarkMode
-                                            ? const ColorFilter.mode(
-                                                AppColors.black,
-                                                BlendMode.srcIn,
-                                              )
-                                            : null,
-                                      ),
-                                    ),
+                      // Full name
+                      AccountFloatingField(
+                        label: 'Full name',
+                        controller: _fullNameController,
+                        hintText: 'Enter your full name',
+                        borderColor: borderColor,
+                        textPrimary: textPrimary,
+                        textMuted: textMuted,
+                        keyboardType: TextInputType.name,
+                        onChanged: (_) => setState(() {}),
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // Mobile number + inline CHANGE
+                      _mobileEditable
+                          ? AccountFloatingField(
+                              label: 'Mobile number',
+                              controller: _mobileController,
+                              focusNode: _mobileFocus,
+                              hintText: '10-digit mobile number',
+                              borderColor: borderColor,
+                              textPrimary: textPrimary,
+                              textMuted: textMuted,
+                              keyboardType: TextInputType.phone,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(10),
+                              ],
+                              suffix: TextButton(
+                                onPressed: () =>
+                                    setState(() => _mobileEditable = false),
+                                child: const Text(
+                                  'DONE',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AccountTokens.linkBlue,
                                   ),
                                 ),
                               ),
-                            ],
+                              onChanged: (_) => setState(() {}),
+                            )
+                          : InputDecorator(
+                              decoration: _outlinedDecoration(
+                                label: 'Mobile number',
+                                borderColor: borderColor,
+                                textMuted: textMuted,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _formattedMobileDisplay(
+                                        _mobileController.text,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () {
+                                      setState(() => _mobileEditable = true);
+                                      WidgetsBinding.instance
+                                          .addPostFrameCallback((_) {
+                                        if (mounted) {
+                                          _mobileFocus.requestFocus();
+                                        }
+                                      });
+                                    },
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 2,
+                                      ),
+                                      child: Text(
+                                        'CHANGE',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: AccountTokens.linkBlue,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                      const SizedBox(height: 20),
+
+                      // Gender * + Male/Female pills
+                      RichText(
+                        text: TextSpan(
+                          text: 'Gender ',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: textPrimary,
+                          ),
+                          children: const [
+                            TextSpan(
+                              text: '*',
+                              style: TextStyle(
+                                color: AccountTokens.requiredRed,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AccountGenderPill(
+                              label: 'Male',
+                              icon: Icons.male_rounded,
+                              selected: _selectedGender == 'Male',
+                              onTap: () =>
+                                  setState(() => _selectedGender = 'Male'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: AccountGenderPill(
+                              label: 'Female',
+                              icon: Icons.female_rounded,
+                              selected: _selectedGender == 'Female',
+                              onTap: () =>
+                                  setState(() => _selectedGender = 'Female'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'We use this to show salons and services meant for you. You can switch anytime from Home.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.4,
+                          color: textMuted,
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+                      Divider(height: 1, thickness: 1, color: borderColor),
+                      const SizedBox(height: 18),
+
+                      // More about you
+                      Text(
+                        'More about you',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Optional · helps us send birthday and anniversary offers',
+                        style: TextStyle(fontSize: 12, color: textMuted),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Email address + inline ADD / CHANGE
+                      AccountFloatingField(
+                        label: 'Email address',
+                        controller: _emailController,
+                        focusNode: _emailFocus,
+                        hintText: 'Email address',
+                        borderColor: borderColor,
+                        textPrimary: textPrimary,
+                        textMuted: textMuted,
+                        keyboardType: TextInputType.emailAddress,
+                        suffix: InkWell(
+                          onTap: () => _emailFocus.requestFocus(),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              _emailController.text.trim().isEmpty
+                                  ? 'ADD'
+                                  : 'CHANGE',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AccountTokens.linkBlue,
+                              ),
+                            ),
                           ),
                         ),
-                      ],
+                        onChanged: (_) => setState(() {}),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // Date of birth
+                      AccountFloatingField(
+                        label: 'Date of birth',
+                        controller: _dobController,
+                        hintText: 'Date of birth',
+                        borderColor: borderColor,
+                        textPrimary: textPrimary,
+                        textMuted: textMuted,
+                        readOnly: true,
+                        onTap: () => _pickDateFor(_dobController, isDob: true),
+                        suffix: Icon(
+                          Icons.calendar_today_outlined,
+                          size: 18,
+                          color: textMuted,
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // Anniversary
+                      AccountFloatingField(
+                        label: 'Anniversary',
+                        controller: _anniversaryController,
+                        hintText: 'Anniversary',
+                        borderColor: borderColor,
+                        textPrimary: textPrimary,
+                        textMuted: textMuted,
+                        readOnly: true,
+                        onTap: () => _pickDateFor(_anniversaryController),
+                        suffix: Icon(
+                          Icons.calendar_today_outlined,
+                          size: 18,
+                          color: textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Bottom Primary CTA
+              Container(
+                padding: EdgeInsets.fromLTRB(AppSizes.pageGutter, 12, AppSizes.pageGutter, 16),
+                decoration: BoxDecoration(
+                  color: bg,
+                  border: Border(
+                    top: BorderSide(
+                      color: isDark
+                          ? AppColors.borderDark
+                          : AccountTokens.cardBorder,
+                      width: 0.8,
                     ),
-                  ],
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: AppSizes.buttonHeightMain,
+                    child: ElevatedButton(
+                      onPressed: canSubmit
+                          ? () => _onUpdateProfile(profile)
+                          : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isDark
+                            ? AppColors.textPrimaryDark
+                            : AccountTokens.darkCard,
+                        foregroundColor:
+                            isDark ? AccountTokens.darkCard : Colors.white,
+                        disabledBackgroundColor:
+                            AccountTokens.darkCard.withValues(alpha: 0.35),
+                        disabledForegroundColor:
+                            Colors.white.withValues(alpha: 0.7),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: isUpdating
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                          : const Text(
+                              'Update profile',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                    ),
+                  ),
                 ),
               ),
             ],
-          ),
-          bottomNavigationBar: SafeArea(
-            child: Container(
-              color: isDarkMode ? AppColors.surfaceDark : AppColors.surface,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 15.0, vertical: 15.0),
-                child: PrimaryButton(
-                  text: 'Update Profile',
-                  isLoading: state is ProfileUpdating,
-                  onPressed: (_isFormValid && _hasChanges)
-                      ? () {
-                          _onUpdateProfile();
-                        }
-                      : null,
-                ),
-              ),
-            ),
           ),
         );
       },
     );
   }
 
-  void _onUpdateProfile() {
-    final currentState = context.read<ProfileBloc>().state;
-
-    ProfileEntity? currentProfile;
-    if (currentState is ProfileLoaded) {
-      currentProfile = currentState.profile;
-    } else if (currentState is ProfileUpdateSuccess) {
-      currentProfile = currentState.profile;
-    } else if (currentState is ProfileUpdateFailure) {
-      currentProfile = currentState.profile;
-    }
-
-    if (currentProfile != null) {
-      final gender = Validators.normalizeGender(_selectedGender);
-      if (gender == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please select Male or Female'),
-            backgroundColor: Colors.red,
-          ),
-        );
-        return;
-      }
-
-      final updatedProfile = currentProfile.copyWith(
-        firstname: firstNameController.text.trim(),
-        lastname: lastNameController.text.trim(),
-        email: emailController.text.trim(),
-        phone: int.tryParse(mobileController.text.trim()),
-        age: calculatedAge,
-        dateOfBirth: dateOfBirthController.text.trim(),
-        country: countryController.text.trim(),
-        city: cityController.text.trim(),
-        gender: gender,
-        profilePic:
-            profileImageNotifier.value?.path ?? currentProfile.profilePic,
-      );
-
-      context.read<ProfileBloc>().add(UpdateProfileEvent(updatedProfile));
-    }
-  }
-
-  Future<void> _pickImage(ImageSource source) async {
-    final picker = ImagePicker();
-    try {
-      final pickedFile = await picker.pickImage(source: source);
-      if (pickedFile != null) {
-        final croppedFile = await CustomImageCropper.cropImage(
-          pickedFile.path,
-          isProfile: true,
-        );
-        if (croppedFile != null) {
-          profileImageNotifier.value = File(croppedFile.path);
-          setState(() {});
-        }
-      }
-    } catch (e) {
-      debugPrint('Error picking image: $e');
-    }
-  }
-
-  //calculate age:-
-  int calculateAge(DateTime birthDate) {
-    final today = DateTime.now();
-    int age = today.year - birthDate.year;
-
-    if (today.month < birthDate.month ||
-        (today.month == birthDate.month && today.day < birthDate.day)) {
-      age--;
-    }
-
-    return age;
-  }
-
-  Future<DateTime?> pickDate(BuildContext context) async {
-    return await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2100),
+  InputDecoration _outlinedDecoration({
+    required String label,
+    required Color borderColor,
+    required Color textMuted,
+    String? hintText,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hintText,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      labelStyle: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: textMuted,
+      ),
+      hintStyle: TextStyle(
+        fontSize: 14,
+        color: textMuted.withValues(alpha: 0.75),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: borderColor, width: 1),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide:
+            const BorderSide(color: AccountTokens.darkCard, width: 1.4),
+      ),
     );
   }
 }

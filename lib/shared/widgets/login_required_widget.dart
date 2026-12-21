@@ -42,13 +42,19 @@ class _LoginRequiredWidgetState extends State<LoginRequiredWidget>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    LocalStorageService.authRevision.addListener(_onAuthRevisionChanged);
     _checkAuthentication();
   }
 
   @override
   void dispose() {
+    LocalStorageService.authRevision.removeListener(_onAuthRevisionChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onAuthRevisionChanged() {
+    _checkAuthentication();
   }
 
   @override
@@ -59,15 +65,18 @@ class _LoginRequiredWidgetState extends State<LoginRequiredWidget>
   }
 
   void _checkAuthentication() {
+    if (!mounted) return;
     final wasAuthenticated = _isAuthenticated;
     final nowAuthenticated = LocalStorageService.accessToken != null &&
         LocalStorageService.accessToken!.isNotEmpty;
 
-    setState(() {
-      _isAuthenticated = nowAuthenticated;
-    });
+    if (wasAuthenticated != nowAuthenticated) {
+      setState(() {
+        _isAuthenticated = nowAuthenticated;
+      });
+    }
 
-    // Fire callback only when auth transitions false → true (just logged in)
+    // Fire callback only when auth transitions false -> true (just logged in)
     if (!wasAuthenticated && nowAuthenticated) {
       widget.onLoginSuccess?.call();
     }

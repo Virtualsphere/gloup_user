@@ -28,14 +28,7 @@ class FavoriteSalonCard extends StatelessWidget {
 
   /// "Hair · Skin · Spa · 1.2 km", dropping parts that are unknown.
   static String detailLine(SalonEntity salon) {
-    var services = HomeSalonCard.servicesLine(salon);
-    if (services.isEmpty && salon.categories.isNotEmpty) {
-      services = salon.categories
-          .map((c) => c.trim())
-          .where((c) => c.isNotEmpty)
-          .take(HomeSalonCard.maxServicesShown)
-          .join(' · ');
-    }
+    final services = HomeSalonCard.servicesLine(salon);
     final km =
         salon.distance > 0 ? '${salon.distance.toStringAsFixed(1)} km' : '';
     return [services, km].where((p) => p.isNotEmpty).join(' · ');
@@ -46,7 +39,16 @@ class FavoriteSalonCard extends StatelessWidget {
     final image =
         salon.images.isNotEmpty ? salon.images.first : salon.salonImage;
     final detail = detailLine(salon);
-    final area = salon.displayAddress.trim();
+    // Figma: one footer row, "Next slot · 1:00 PM" on the left and the offer on
+    // the right; a closed salon says so instead.
+    // "today, 1:00 PM" -> "1:00 PM" so the time is never cut off.
+    final next = (salon.nextSlot ?? '')
+        .trim()
+        .replaceFirst(RegExp(r'^today,\s*', caseSensitive: false), '');
+    final closedToday = next.isEmpty && salon.isOpen == false;
+    final slotText = next.isNotEmpty
+        ? 'Next slot · $next'
+        : (closedToday ? 'Closed today' : null);
 
     return AnimatedSize(
       duration: const Duration(milliseconds: 250),
@@ -196,23 +198,31 @@ class FavoriteSalonCard extends StatelessWidget {
                                   ),
                                 ),
                               ],
-                              if (area.isNotEmpty ||
+                              if (slotText != null ||
                                   salon.offerBadge != null) ...[
                                 SizedBox(height: 6.h),
                                 Row(
+                                  key: const Key('fav_next_slot'),
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    if (area.isNotEmpty)
-                                      Expanded(
+                                    // The slot keeps its full width; the offer
+                                    // text shrinks first, so the time shows.
+                                    if (slotText != null)
+                                      Flexible(
+                                        flex: 3,
+                                        fit: FlexFit.tight,
                                         child: Text(
-                                          area,
+                                          slotText,
                                           maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                          softWrap: false,
+                                          overflow: TextOverflow.fade,
                                           style: GoogleFonts.inter(
                                             fontSize: 12.sp,
-                                            fontWeight: FontWeight.w500,
-                                            color: HomeDesignTokens.accentBlue,
+                                            fontWeight: FontWeight.w600,
+                                            color: closedToday
+                                                ? HomeDesignTokens.textSecondary
+                                                : HomeDesignTokens.accentBlue,
                                           ),
                                         ),
                                       )
@@ -221,6 +231,7 @@ class FavoriteSalonCard extends StatelessWidget {
                                     if (salon.offerBadge != null) ...[
                                       SizedBox(width: 8.w),
                                       Flexible(
+                                        flex: 2,
                                         child: Text(
                                           salon.offerBadge!.label,
                                           key: const Key('fav_offer'),

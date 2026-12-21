@@ -8,7 +8,15 @@ class GetActiveCouponsUseCase {
 
   GetActiveCouponsUseCase(this.repository);
 
-  Future<Either<Failure, List<CouponEntity>>> call() async {
-    return await repository.getActiveCoupons();
+  Future<Either<Failure, List<CouponEntity>>> call({
+    int? storeId,
+    String? city,
+    List<int>? serviceIds,
+  }) async {
+    return await repository.getActiveCoupons(
+      storeId: storeId,
+      city: city,
+      serviceIds: serviceIds,
+    );
   }
 }

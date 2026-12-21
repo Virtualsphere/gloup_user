@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tressy/core/constants/app_colors.dart';
-import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/enums.dart';
 import 'package:tressy/core/services/review_service.dart';
+import 'package:tressy/features/my_reviews/rate_visit_page.dart';
 import 'package:tressy/features/profile/presentation/model/review_data.dart';
 import 'package:tressy/features/widgets/add_rating_dialogue.dart';
 import 'package:tressy/features/widgets/custom_button.dart';
 import 'package:tressy/features/widgets/custom_dialogues.dart';
 import 'package:tressy/features/widgets/custom_image.dart';
 import 'package:tressy/features/widgets/custom_rating_bar.dart';
-import 'package:tressy/features/widgets/profile_appbar.dart';
+import 'package:tressy/features/profile/presentation/widgets/account_ui_components.dart';
 import 'package:tressy/shared/extensions/context_extensions.dart';
 
 class MyReviews extends StatefulWidget {
@@ -22,6 +22,7 @@ class MyReviews extends StatefulWidget {
 
 class _MyReviewsState extends State<MyReviews> {
   List<UserReview> _reviews = [];
+  List<PendingReview> _pending = [];
   bool _isLoading = true;
   String? _error;
 
@@ -37,11 +38,16 @@ class _MyReviewsState extends State<MyReviews> {
       _error = null;
     });
 
-    final result = await ReviewService.fetchMyReviews();
+    final results = await Future.wait<Object?>([
+      ReviewService.fetchMyReviews(),
+      ReviewService.fetchPendingReviews(),
+    ]);
     if (!mounted) return;
+    final result = results[0] as MyReviewsResult?;
 
     setState(() {
       _isLoading = false;
+      _pending = results[1] as List<PendingReview>;
       if (result == null) {
         _error = 'Could not load your reviews. Please try again.';
         _reviews = [];
@@ -50,6 +56,26 @@ class _MyReviewsState extends State<MyReviews> {
       }
     });
   }
+
+  Future<void> _handleRate(PendingReview pending) async {
+    final rating = await Navigator.of(context, rootNavigator: true).push<int?>(
+      MaterialPageRoute<int?>(
+        builder: (_) => RateVisitPage(
+          args: RateVisitArgs.fromPendingReview(pending),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (rating != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Thanks for your review!')),
+      );
+    }
+    await _loadReviews();
+  }
+
+  int get _headerCount =>
+      (_pending.isNotEmpty ? 1 : 0) + (_reviews.isNotEmpty ? 1 : 0);
 
   Future<void> _handleEdit(UserReview review) async {
     final reviewData = review.toReviewData();
@@ -108,12 +134,16 @@ class _MyReviewsState extends State<MyReviews> {
     final isDarkMode = context.theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: ProfileAppBar(
-        title: 'My Reviews',
-        centerTitle: true,
-        onBack: () => GoRouter.of(context).pop(),
+      backgroundColor: isDarkMode ? AppColors.backgroundDark : AccountTokens.pageBg,
+      body: Column(
+        children: [
+          AccountTopBar(
+            title: 'My reviews',
+            onBack: () => GoRouter.of(context).pop(),
+          ),
+          Expanded(child: SafeArea(top: false, child: _buildBody(isDarkMode))),
+        ],
       ),
-      body: SafeArea(child: _buildBody(isDarkMode)),
     );
   }
 
@@ -145,7 +175,7 @@ class _MyReviewsState extends State<MyReviews> {
       );
     }
 
-    if (_reviews.isEmpty) {
+    if (_reviews.isEmpty && _pending.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -179,9 +209,32 @@ class _MyReviewsState extends State<MyReviews> {
     return RefreshIndicator(
       onRefresh: _loadReviews,
       child: ListView.builder(
-        padding: EdgeInsets.only(top: AppSizes.paddingL),
-        itemCount: _reviews.length,
+        padding: const EdgeInsets.only(top: 16),
+        itemCount: _pending.length + _reviews.length + _headerCount,
         itemBuilder: (context, index) {
+          if (_pending.isNotEmpty) {
+            if (index == 0) {
+              return _SectionTitle(
+                'Waiting for your review (${_pending.length})',
+                isDarkMode: isDarkMode,
+              );
+            }
+            if (index <= _pending.length) {
+              final pending = _pending[index - 1];
+              return _PendingReviewCard(
+                pending: pending,
+                isDarkMode: isDarkMode,
+                onRate: () => _handleRate(pending),
+              );
+            }
+            index -= _pending.length + 1;
+          }
+          if (_reviews.isNotEmpty) {
+            if (index == 0) {
+              return _SectionTitle('Your reviews', isDarkMode: isDarkMode);
+            }
+            index -= 1;
+          }
           final review = _reviews[index];
           return MyReviewContainer(
             reviewData: review.toReviewData(),
@@ -190,6 +243,122 @@ class _MyReviewsState extends State<MyReviews> {
             isDarkMode: isDarkMode,
           );
         },
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {required this.isDarkMode});
+
+  final String text;
+  final bool isDarkMode;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: isDarkMode ? AppColors.white : AccountTokens.darkCard,
+        ),
+      ),
+    );
+  }
+}
+
+class _PendingReviewCard extends StatelessWidget {
+  const _PendingReviewCard({
+    required this.pending,
+    required this.isDarkMode,
+    required this.onRate,
+  });
+
+  final PendingReview pending;
+  final bool isDarkMode;
+  final VoidCallback onRate;
+
+  @override
+  Widget build(BuildContext context) {
+    final imagePath = pending.primaryImagePath;
+    final services = pending.items.map((e) => e.serviceName).join(', ');
+    final textColor = isDarkMode ? AppColors.white : AccountTokens.darkCard;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isDarkMode ? AppColors.surfaceDark : AppColors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDarkMode ? AppColors.borderDark : AccountTokens.cardBorder,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(10)),
+            clipBehavior: Clip.antiAlias,
+            child: imagePath != null
+                ? CustomNetworkImage(
+                    imageUrl: imagePath,
+                    imageType: ImageType.images,
+                  )
+                : ColoredBox(
+                    color: isDarkMode
+                        ? AppColors.backgroundDark
+                        : AppColors.borderColor,
+                    child: Icon(Icons.store_outlined, color: Colors.grey[500]),
+                  ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  pending.storeName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.bodyLarge?.copyWith(
+                    color: textColor,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+                if (services.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    services,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: AccountTokens.mutedText,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            key: Key('rate_pending_${pending.appointmentId}'),
+            onPressed: onRate,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryButton,
+              minimumSize: const Size(72, 40),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text('Rate'),
+          ),
+        ],
       ),
     );
   }
@@ -226,11 +395,14 @@ class MyReviewContainer extends StatelessWidget {
         : '';
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(15, 0, 15, 15),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isDarkMode ? AppColors.surfaceDark : AppColors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDarkMode ? AppColors.borderDark : AccountTokens.cardBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,8 +441,8 @@ class MyReviewContainer extends StatelessWidget {
                     style: context.textTheme.bodyLarge?.copyWith(
                       color: isDarkMode
                           ? AppColors.white
-                          : AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
+                          : AccountTokens.darkCard,
+                      fontWeight: FontWeight.w700,
                       fontSize: 15,
                     ),
                   ),
@@ -285,9 +457,9 @@ class MyReviewContainer extends StatelessWidget {
                             style: context.textTheme.bodyLarge?.copyWith(
                               color: isDarkMode
                                   ? AppColors.white
-                                  : AppColors.textSecondary,
-                              fontWeight: FontWeight.w500,
-                              fontSize: 15,
+                                  : AccountTokens.mutedText,
+                              fontWeight: FontWeight.w400,
+                              fontSize: 13,
                             ),
                           ),
                         ),
@@ -331,17 +503,12 @@ class MyReviewContainer extends StatelessWidget {
           if ((reviewData.reviewDescription ?? '').isNotEmpty)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(5),
+                borderRadius: BorderRadius.circular(12),
                 color: isDarkMode
                     ? AppColors.backgroundDark
-                    : AppColors.borderColor,
-                border: Border.all(
-                  color: isDarkMode
-                      ? AppColors.borderDark
-                      : AppColors.borderColor,
-                ),
+                    : AccountTokens.pageBg,
               ),
               child: Text(
                 reviewData.reviewDescription!,
