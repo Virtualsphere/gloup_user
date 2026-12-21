@@ -4,7 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Voice search -->
+    <!-- Voice search is optional. Devices without a microphone can use text search. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     
     <!-- ✅ Notification permission for Android 13+ (API 33+) -->
@@ -20,6 +21,12 @@
 
     <!-- 👁️ Required for Android 11+ (API 30+) for app visibility -->
     <queries>
+        <!-- "Calendar" on Booking confirmed: open the calendar app's new-event screen -->
+        <intent>
+            <action android:name="android.intent.action.INSERT" />
+            <data android:mimeType="vnd.android.cursor.item/event" />
+        </intent>
+
         <!-- Voice search (speech recognition service) -->
         <intent>
             <action android:name="android.speech.RecognitionService" />

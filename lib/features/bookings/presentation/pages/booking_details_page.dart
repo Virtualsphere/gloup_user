@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/config/feature_flags.dart';
 import 'package:go_router/go_router.dart';
@@ -41,10 +42,22 @@ class BookingDetailsPage extends StatelessWidget {
 
   bool get _isUpcoming => !_isCancelled && !_isCompleted;
 
-  Future<void> _openMaps() async {
+  Future<void> _openMaps(BuildContext context) async {
     final lat = double.tryParse(appointment.latitude);
     final lng = double.tryParse(appointment.longitude);
     final hasCoords = lat != null && lng != null && lat != 0 && lng != 0;
+    // In-app route; the Maps search is only for a salon without a map pin.
+    if (hasCoords) {
+      await SalonRoutePage.open(
+        context,
+        salonName: appointment.salonName,
+        salonLat: lat,
+        salonLng: lng,
+        address: appointment.shortAddress,
+        phone: appointment.storePhone,
+      );
+      return;
+    }
     final uri = hasCoords
         ? Uri.parse(
             'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
@@ -483,7 +496,7 @@ class BookingDetailsPage extends StatelessWidget {
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: _openMaps,
+                          onPressed: () => _openMaps(context),
                           icon: const Icon(Icons.near_me_outlined, size: 16),
                           label: const Text('Directions'),
                           style: OutlinedButton.styleFrom(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
 import 'package:tressy/core/config/feature_flags.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';
@@ -130,11 +131,22 @@ class _PostBookingSheetBody extends StatelessWidget {
     return '${data.primaryServiceName} + $extra more';
   }
 
-  Future<void> _openDirections() async {
+  Future<void> _openDirections(BuildContext context) async {
     final hasCoords = data.salonLat != null &&
         data.salonLng != null &&
         data.salonLat != 0 &&
         data.salonLng != 0;
+    // In-app route; the Maps search is only for a salon without a map pin.
+    if (hasCoords) {
+      await SalonRoutePage.open(
+        context,
+        salonName: data.salonName,
+        salonLat: data.salonLat,
+        salonLng: data.salonLng,
+        address: data.salonAddress,
+      );
+      return;
+    }
     final uri = hasCoords
         ? Uri.parse(
             'https://www.google.com/maps/dir/?api=1&destination=${data.salonLat},${data.salonLng}&travelmode=driving',
@@ -370,7 +382,7 @@ class _PostBookingSheetBody extends StatelessWidget {
                     child: SizedBox(
                       height: 46,
                       child: OutlinedButton.icon(
-                        onPressed: _openDirections,
+                        onPressed: () => _openDirections(context),
                         icon: const Icon(Icons.near_me_outlined, size: 16),
                         label: const Text(
                           'Directions',

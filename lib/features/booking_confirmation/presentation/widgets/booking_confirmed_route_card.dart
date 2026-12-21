@@ -1,4 +1,6 @@
+import 'package:add_2_calendar/add_2_calendar.dart';
 import 'package:flutter/material.dart';
+import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
 import 'package:tressy/core/config/feature_flags.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
@@ -41,37 +43,41 @@ class BookingConfirmedRouteCard extends StatelessWidget {
     return meters / 1000.0;
   }
 
-  String _leaveByLabel() {
-    try {
-      if (selectedTime == null || selectedTime!.trim().isEmpty) {
-        return '15 min before';
-      }
-      final raw = selectedTime!.trim();
-      DateTime? parsed;
-      if (raw.contains('AM') || raw.contains('PM')) {
-        parsed = DateFormat('h:mm a').tryParse(raw) ??
-            DateFormat('hh:mm a').tryParse(raw);
-      } else if (RegExp(r'^\d{1,2}:\d{2}').hasMatch(raw)) {
-        final parts = raw.split(':');
-        parsed = DateTime(
-          2000,
-          1,
-          1,
-          int.tryParse(parts[0]) ?? 0,
-          int.tryParse(parts[1]) ?? 0,
-        );
-      }
-      if (parsed == null) return '15 min before';
-      final leaveAt = parsed.subtract(const Duration(minutes: 15));
-      return 'Leave by\n${DateFormat('h:mm a').format(leaveAt)}';
-    } catch (_) {
-      return '15 min before';
-    }
+  /// Start of the slot from "16:00", "4:00 PM" or "4:00 PM - 4:30 PM" (the
+  /// range used to fail to parse, so the calendar event landed at 11 AM).
+  DateTime? _slotStart() {
+    final m = RegExp(r'(\d{1,2}):(\d{2})\s*([AaPp][Mm])?')
+        .firstMatch(selectedTime ?? '');
+    if (m == null) return null;
+    var hour = int.parse(m.group(1)!);
+    final minute = int.parse(m.group(2)!);
+    final meridiem = m.group(3)?.toUpperCase();
+    if (meridiem == 'PM' && hour < 12) hour += 12;
+    if (meridiem == 'AM' && hour == 12) hour = 0;
+    return DateTime(2000, 1, 1, hour, minute);
   }
 
-  Future<void> _openMapsDirections() async {
+  String _leaveByLabel() {
+    final start = _slotStart();
+    if (start == null) return '15 min before';
+    final leaveAt = start.subtract(const Duration(minutes: 15));
+    return 'Leave by\n${DateFormat('h:mm a').format(leaveAt)}';
+  }
+
+  Future<void> _openMapsDirections(BuildContext context) async {
     final hasCoords =
         salonLat != null && salonLng != null && salonLat != 0 && salonLng != 0;
+    // In-app route; the Maps search is only for a salon without a map pin.
+    if (hasCoords) {
+      await SalonRoutePage.open(
+        context,
+        salonName: salonName,
+        salonLat: salonLat,
+        salonLng: salonLng,
+        address: salonAddress,
+      );
+      return;
+    }
     final Uri uri = hasCoords
         ? Uri.parse(
             'https://www.google.com/maps/dir/?api=1&destination=$salonLat,$salonLng&travelmode=driving',
@@ -83,36 +89,35 @@ class BookingConfirmedRouteCard extends StatelessWidget {
   }
 
   Future<void> _openAddToCalendar() async {
-    DateTime start = DateTime.now().add(const Duration(days: 1));
-    try {
-      final date =
-          selectedDate != null ? DateTime.tryParse(selectedDate!) : null;
-      if (date != null) {
-        int hour = 11;
-        int minute = 0;
-        final rawTime = selectedTime?.trim() ?? '';
-        DateTime? t;
-        if (rawTime.contains('AM') || rawTime.contains('PM')) {
-          t = DateFormat('h:mm a').tryParse(rawTime) ??
-              DateFormat('hh:mm a').tryParse(rawTime);
-        } else if (RegExp(r'^\d{1,2}:\d{2}').hasMatch(rawTime)) {
-          final p = rawTime.split(':');
-          t = DateTime(
-              2000, 1, 1, int.tryParse(p[0]) ?? 11, int.tryParse(p[1]) ?? 0);
-        }
-        if (t != null) {
-          hour = t.hour;
-          minute = t.minute;
-        }
-        start = DateTime(date.year, date.month, date.day, hour, minute);
-      }
-    } catch (_) {}
+    var start = DateTime.now().add(const Duration(days: 1));
+    final date = selectedDate != null ? DateTime.tryParse(selectedDate!) : null;
+    final time = _slotStart();
+    if (date != null) {
+      start = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time?.hour ?? 11,
+        time?.minute ?? 0,
+      );
+    }
 
     final end = start.add(const Duration(minutes: 60));
+    // The phone's own calendar app (new-event screen), not a web page.
+    final added = await Add2Calendar.addEvent2Cal(Event(
+      title: 'GloUp appointment at $salonName',
+      location: salonAddress ?? salonName,
+      startDate: start,
+      endDate: end,
+      iosParams: const IOSParams(reminder: Duration(hours: 1)),
+      androidParams: const AndroidParams(emailInvites: []),
+    ));
+    if (added) return;
+    // No calendar app: fall back to Google Calendar on the web.
     final fmt = DateFormat("yyyyMMdd'T'HHmmss");
     final uri = Uri.parse(
       'https://calendar.google.com/calendar/render?action=TEMPLATE'
-      '&text=${Uri.encodeComponent('GloUp Appointment at $salonName')}'
+      '&text=${Uri.encodeComponent('GloUp appointment at $salonName')}'
       '&dates=${fmt.format(start)}/${fmt.format(end)}'
       '&location=${Uri.encodeComponent(salonAddress ?? salonName)}',
     );
@@ -377,7 +382,7 @@ class BookingConfirmedRouteCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        'Estimated from your current location. Not live tracking — navigation opens in your maps app.',
+                        'Estimated from your current location. Start navigation shows the live route in the app.',
                         style: TextStyle(
                           fontSize: 11,
                           height: 1.35,
@@ -393,9 +398,9 @@ class BookingConfirmedRouteCard extends StatelessWidget {
                         Expanded(
                           flex: 6,
                           child: SizedBox(
-                            height: 44,
+                            height: 48,
                             child: ElevatedButton.icon(
-                              onPressed: _openMapsDirections,
+                              onPressed: () => _openMapsDirections(context),
                               icon: const Icon(Icons.near_me_outlined, size: 17),
                               label: const Text(
                                 'Start navigation',
@@ -405,7 +410,7 @@ class BookingConfirmedRouteCard extends StatelessWidget {
                                 ),
                               ),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF1C2329),
+                                backgroundColor: AppColors.primaryButton,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
@@ -419,7 +424,7 @@ class BookingConfirmedRouteCard extends StatelessWidget {
                         Expanded(
                           flex: 4,
                           child: SizedBox(
-                            height: 44,
+                            height: 48,
                             child: OutlinedButton.icon(
                               onPressed: _openAddToCalendar,
                               icon: const Icon(Icons.calendar_today_outlined,

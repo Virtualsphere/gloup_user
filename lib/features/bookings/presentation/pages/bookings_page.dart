@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
 import 'package:tressy/shared/domain/entities/salon_entity.dart';
 import 'package:tressy/features/home/presentation/widgets/home_salon_card.dart';
 import 'package:tressy/features/home/presentation/bloc/home_bloc.dart';
@@ -132,6 +133,18 @@ class _BookingsPageState extends State<BookingsPage>
     final lat = double.tryParse(appointment.latitude);
     final lng = double.tryParse(appointment.longitude);
     final hasCoords = lat != null && lng != null && lat != 0 && lng != 0;
+    // In-app route; the Maps search is only for a salon without a map pin.
+    if (hasCoords) {
+      await SalonRoutePage.open(
+        context,
+        salonName: appointment.salonName,
+        salonLat: lat,
+        salonLng: lng,
+        address: appointment.shortAddress,
+        phone: appointment.storePhone,
+      );
+      return;
+    }
     final uri = hasCoords
         ? Uri.parse(
             'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',

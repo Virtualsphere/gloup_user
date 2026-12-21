@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
 import 'package:tressy/features/home/presentation/widgets/home_salon_card.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
@@ -589,14 +589,14 @@ class SalonHeaderSection extends StatelessWidget {
           width: double.infinity,
           height: 34,
           child: OutlinedButton.icon(
-            onPressed: () async {
-              final lat = salonDetail.location.latitude;
-              final lng = salonDetail.location.longitude;
-              final uri = Uri.parse(
-                'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
-              );
-              await launchUrl(uri, mode: LaunchMode.externalApplication);
-            },
+            onPressed: () => SalonRoutePage.open(
+              context,
+              salonName: salonDetail.name,
+              salonLat: salonDetail.location.latitude,
+              salonLng: salonDetail.location.longitude,
+              address: salonDetail.address,
+              phone: salonDetail.phone,
+            ),
             icon: Icon(
               Icons.near_me_outlined,
               size: 14,
