@@ -32,7 +32,12 @@ class ContactBottomSheet extends StatelessWidget {
     final backgroundColor = isDarkMode ? AppColors.surfaceDark : AppColors.white;
 
     return Container(
-      padding: const EdgeInsets.only(left: 20, right: 20, top: 12, bottom: 32),
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 12,
+        bottom: 32 + MediaQuery.paddingOf(context).bottom,
+      ),
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),

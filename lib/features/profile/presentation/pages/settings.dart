@@ -94,74 +94,78 @@ class _SettingsViewState extends State<SettingsView> {
       child: Scaffold(
         backgroundColor:
             isDarkMode ? AppColors.backgroundDark : AccountTokens.pageBg,
-        body: Column(
-          children: [
-            const AccountTopBar(title: 'Settings'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                children: [
-                  _SettingsProfileCard(profile: widget.profile),
-                  const SizedBox(height: 22),
-                  const AccountSectionOverline('Account'),
-                  AccountGroupedCard(
-                    dividerIndent: 58,
-                    children: [
-                      _SettingsRow(
-                        key: const Key('settings_edit_profile'),
-                        icon: Icons.person_outline_rounded,
-                        label: 'Edit profile',
-                        onTap: () =>
-                            context.pushNamed(RouteNames.personalProfile),
-                      ),
-                      // Saved guests live on their own page (they used to be
-                      // listed here too).
-                      BlocBuilder<GuestBloc, GuestState>(
-                        builder: (context, state) => _SettingsRow(
-                          key: const Key('settings_saved_guests'),
-                          icon: Icons.group_outlined,
-                          label: 'Saved guests',
-                          trailingText: state.guests.isEmpty
-                              ? null
-                              : '${state.guests.length}',
+        body: SafeArea(
+          // 3-button / gesture nav bar: keep content above it.
+          top: false,
+          child: Column(
+            children: [
+              const AccountTopBar(title: 'Settings'),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  children: [
+                    _SettingsProfileCard(profile: widget.profile),
+                    const SizedBox(height: 22),
+                    const AccountSectionOverline('Account'),
+                    AccountGroupedCard(
+                      dividerIndent: 58,
+                      children: [
+                        _SettingsRow(
+                          key: const Key('settings_edit_profile'),
+                          icon: Icons.person_outline_rounded,
+                          label: 'Edit profile',
                           onTap: () =>
-                              context.pushNamed(RouteNames.savedGuests),
+                              context.pushNamed(RouteNames.personalProfile),
+                        ),
+                        // Saved guests live on their own page (they used to be
+                        // listed here too).
+                        BlocBuilder<GuestBloc, GuestState>(
+                          builder: (context, state) => _SettingsRow(
+                            key: const Key('settings_saved_guests'),
+                            icon: Icons.group_outlined,
+                            label: 'Saved guests',
+                            trailingText: state.guests.isEmpty
+                                ? null
+                                : '${state.guests.length}',
+                            onTap: () =>
+                                context.pushNamed(RouteNames.savedGuests),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    const AccountSectionOverline('Danger zone'),
+                    AccountGroupedCard(
+                      dividerIndent: 58,
+                      children: [
+                        _SettingsRow(
+                          key: const Key('settings_delete_account'),
+                          icon: Icons.delete_outline_rounded,
+                          label: 'Delete account',
+                          destructive: true,
+                          onTap: _confirmDelete,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        'Deleting your account removes your bookings, saved guests and wallet balance.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: isDarkMode
+                              ? AppColors.textSecondaryDark
+                              : AccountTokens.mutedText,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 22),
-                  const AccountSectionOverline('Danger zone'),
-                  AccountGroupedCard(
-                    dividerIndent: 58,
-                    children: [
-                      _SettingsRow(
-                        key: const Key('settings_delete_account'),
-                        icon: Icons.delete_outline_rounded,
-                        label: 'Delete account',
-                        destructive: true,
-                        onTap: _confirmDelete,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      'Deleting your account removes your bookings, saved guests and wallet balance.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: isDarkMode
-                            ? AppColors.textSecondaryDark
-                            : AccountTokens.mutedText,
-                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -171,7 +175,8 @@ class _SettingsViewState extends State<SettingsView> {
     const deleteReasons = [
       ReasonOption(code: 'not_using', label: 'Not using the app anymore'),
       ReasonOption(code: 'too_expensive', label: 'Services are too expensive'),
-      ReasonOption(code: 'too_many_notifications', label: 'Too many notifications'),
+      ReasonOption(
+          code: 'too_many_notifications', label: 'Too many notifications'),
       ReasonOption(code: 'app_issues', label: 'Encountered app issues or bugs'),
       ReasonOption(code: 'privacy', label: 'Privacy concerns'),
       ReasonOption(code: 'other', label: 'Other reason'),

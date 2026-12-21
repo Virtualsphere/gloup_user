@@ -199,7 +199,15 @@ class _LoginBottomSheetState extends State<LoginBottomSheet> {
               ),
               child: SingleChildScrollView(
                 controller: scrollController,
-                padding: EdgeInsets.all(AppSizes.paddingXL),
+                // Clear of the system nav bar (3-button or gesture) and keyboard.
+                padding: EdgeInsets.fromLTRB(
+                  AppSizes.paddingXL,
+                  AppSizes.paddingXL,
+                  AppSizes.paddingXL,
+                  AppSizes.paddingXL +
+                      MediaQuery.paddingOf(context).bottom +
+                      MediaQuery.viewInsetsOf(context).bottom,
+                ),
                 child: Form(
                   key: _formKey,
                   child: Column(

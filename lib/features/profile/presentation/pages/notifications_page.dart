@@ -138,11 +138,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
         merged.add(
           AppNotificationItem(
             id: 'upcoming_${appt.id}',
-            title: 'Upcoming booking · ${BookingFormatters.startsInLabel(appt)}',
-            description:
-                FeatureFlags.partnerV2Ready
-                    ? '${appt.salonName} · $slotTime. Show PIN ${appt.effectiveServicePin} at reception.'
-                    : '${appt.salonName} · $slotTime.',
+            title:
+                'Upcoming booking · ${BookingFormatters.startsInLabel(appt)}',
+            description: FeatureFlags.partnerV2Ready
+                ? '${appt.salonName} · $slotTime. Show PIN ${appt.effectiveServicePin} at reception.'
+                : '${appt.salonName} · $slotTime.',
             category: 'booking',
             badgeText: _monogram(appt.salonName),
             date: DateTime(
@@ -169,8 +169,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           AppNotificationItem(
             id: 'refund_${appt.id}',
             title: '${BookingFormatters.rupees(amt)} refund processed',
-            description:
-                'For your cancelled booking at ${appt.salonName}',
+            description: 'For your cancelled booking at ${appt.salonName}',
             category: 'wallet',
             badgeText: '₹',
             isWalletCredit: true,
@@ -214,7 +213,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
         name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
     if (parts.isEmpty) return 'GL';
     if (parts.length == 1) {
-      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+      return parts.first
+          .substring(0, parts.first.length >= 2 ? 2 : 1)
+          .toUpperCase();
     }
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
@@ -302,174 +303,180 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
     return Scaffold(
       backgroundColor: pageBg,
-      body: Column(
-        children: [
-          AccountTopBar(
-            title: 'Notifications',
-            trailing: TextButton(
-              onPressed: _items.isEmpty ? null : _markAllRead,
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              ),
-              child: const Text(
-                'Mark all read',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AccountTokens.linkBlue,
+      body: SafeArea(
+        // 3-button / gesture nav bar: keep content above it.
+        top: false,
+        child: Column(
+          children: [
+            AccountTopBar(
+              title: 'Notifications',
+              trailing: TextButton(
+                onPressed: _items.isEmpty ? null : _markAllRead,
+                style: TextButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                ),
+                child: const Text(
+                  'Mark all read',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AccountTokens.linkBlue,
+                  ),
                 ),
               ),
             ),
-          ),
 
-          // Filter Pills Strip
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            decoration: BoxDecoration(
-              color: headerBg,
-              border: Border(bottom: BorderSide(color: border, width: 1)),
+            // Filter Pills Strip
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              decoration: BoxDecoration(
+                color: headerBg,
+                border: Border(bottom: BorderSide(color: border, width: 1)),
+              ),
+              child: Row(
+                children: [
+                  _FilterChipPill(
+                    label: 'All',
+                    selected: _filter == NotificationCategory.all,
+                    onTap: () =>
+                        setState(() => _filter = NotificationCategory.all),
+                  ),
+                  const SizedBox(width: 8),
+                  _FilterChipPill(
+                    label: 'Bookings',
+                    selected: _filter == NotificationCategory.bookings,
+                    onTap: () =>
+                        setState(() => _filter = NotificationCategory.bookings),
+                  ),
+                  const SizedBox(width: 8),
+                  _FilterChipPill(
+                    label: 'Offers',
+                    selected: _filter == NotificationCategory.offers,
+                    onTap: () =>
+                        setState(() => _filter = NotificationCategory.offers),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              children: [
-                _FilterChipPill(
-                  label: 'All',
-                  selected: _filter == NotificationCategory.all,
-                  onTap: () =>
-                      setState(() => _filter = NotificationCategory.all),
-                ),
-                const SizedBox(width: 8),
-                _FilterChipPill(
-                  label: 'Bookings',
-                  selected: _filter == NotificationCategory.bookings,
-                  onTap: () =>
-                      setState(() => _filter = NotificationCategory.bookings),
-                ),
-                const SizedBox(width: 8),
-                _FilterChipPill(
-                  label: 'Offers',
-                  selected: _filter == NotificationCategory.offers,
-                  onTap: () =>
-                      setState(() => _filter = NotificationCategory.offers),
-                ),
-              ],
-            ),
-          ),
 
-          // Feed
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : filtered.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
+            // Feed
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : filtered.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? AppColors.surfaceDark
+                                        : AccountTokens.iceBg,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: const Icon(
+                                    Icons.notifications_none_rounded,
+                                    size: 28,
+                                    color: AccountTokens.linkBlue,
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  'No notifications yet',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Booking updates, reminders and offers will show up here.',
+                                  textAlign: TextAlign.center,
+                                  style:
+                                      TextStyle(fontSize: 13, color: textMuted),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : RefreshIndicator(
+                          onRefresh: _loadNotifications,
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                             children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? AppColors.surfaceDark
-                                      : AccountTokens.iceBg,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Icon(
-                                  Icons.notifications_none_rounded,
-                                  size: 28,
-                                  color: AccountTokens.linkBlue,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              Text(
-                                'No notifications yet',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Booking updates, reminders and offers will show up here.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 13, color: textMuted),
-                              ),
+                              if (todayItems.isNotEmpty) ...[
+                                const AccountSectionOverline('TODAY'),
+                                for (final item in todayItems) ...[
+                                  _NotificationCard(
+                                    item: item,
+                                    unread: !_readIds.contains(item.id),
+                                    dateLabel: _relativeDateLabel(item.date),
+                                    onTap: () async {
+                                      await _markRead(item.id);
+                                      if (!context.mounted) return;
+                                      if (item.booking != null) {
+                                        await Navigator.of(
+                                          context,
+                                          rootNavigator: true,
+                                        ).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => BookingDetailsPage(
+                                              appointment: item.booking!,
+                                            ),
+                                          ),
+                                        );
+                                      } else if (item.pendingReview != null) {
+                                        await _openRateFromNotification(
+                                          item.pendingReview!,
+                                          0,
+                                          item.id,
+                                        );
+                                      }
+                                    },
+                                    onViewBooking: item.booking != null
+                                        ? () async {
+                                            await _markRead(item.id);
+                                            if (!context.mounted) return;
+                                            context.go(RouteNames.bookings);
+                                          }
+                                        : null,
+                                    onRateStar: item.pendingReview != null
+                                        ? (stars) => _openRateFromNotification(
+                                              item.pendingReview!,
+                                              stars,
+                                              item.id,
+                                            )
+                                        : null,
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
+                                const SizedBox(height: 8),
+                              ],
+                              if (earlierItems.isNotEmpty) ...[
+                                const AccountSectionOverline('EARLIER'),
+                                for (final item in earlierItems) ...[
+                                  _NotificationCard(
+                                    item: item,
+                                    unread: !_readIds.contains(item.id),
+                                    dateLabel: _relativeDateLabel(item.date),
+                                    onTap: () => _markRead(item.id),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
+                              ],
                             ],
                           ),
                         ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadNotifications,
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                          children: [
-                            if (todayItems.isNotEmpty) ...[
-                              const AccountSectionOverline('TODAY'),
-                              for (final item in todayItems) ...[
-                                _NotificationCard(
-                                  item: item,
-                                  unread: !_readIds.contains(item.id),
-                                  dateLabel: _relativeDateLabel(item.date),
-                                  onTap: () async {
-                                    await _markRead(item.id);
-                                    if (!context.mounted) return;
-                                    if (item.booking != null) {
-                                      await Navigator.of(
-                                        context,
-                                        rootNavigator: true,
-                                      ).push(
-                                        MaterialPageRoute(
-                                          builder: (_) => BookingDetailsPage(
-                                            appointment: item.booking!,
-                                          ),
-                                        ),
-                                      );
-                                    } else if (item.pendingReview != null) {
-                                      await _openRateFromNotification(
-                                        item.pendingReview!,
-                                        0,
-                                        item.id,
-                                      );
-                                    }
-                                  },
-                                  onViewBooking: item.booking != null
-                                      ? () async {
-                                          await _markRead(item.id);
-                                          if (!context.mounted) return;
-                                          context.go(RouteNames.bookings);
-                                        }
-                                      : null,
-                                  onRateStar: item.pendingReview != null
-                                      ? (stars) => _openRateFromNotification(
-                                            item.pendingReview!,
-                                            stars,
-                                            item.id,
-                                          )
-                                      : null,
-                                ),
-                                const SizedBox(height: 10),
-                              ],
-                              const SizedBox(height: 8),
-                            ],
-                            if (earlierItems.isNotEmpty) ...[
-                              const AccountSectionOverline('EARLIER'),
-                              for (final item in earlierItems) ...[
-                                _NotificationCard(
-                                  item: item,
-                                  unread: !_readIds.contains(item.id),
-                                  dateLabel: _relativeDateLabel(item.date),
-                                  onTap: () => _markRead(item.id),
-                                ),
-                                const SizedBox(height: 10),
-                              ],
-                            ],
-                          ],
-                        ),
-                      ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

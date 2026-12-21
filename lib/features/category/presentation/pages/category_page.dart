@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:tressy/core/utils/category_image_resolver.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
@@ -129,8 +130,7 @@ class _CategoryPageState extends State<CategoryPage> {
         _selectedCategoryIndex = 0;
         return;
       }
-      final idxById =
-          categories.indexWhere((c) => c.id == _selectedCategoryId);
+      final idxById = categories.indexWhere((c) => c.id == _selectedCategoryId);
       if (idxById >= 0) {
         _selectedCategoryIndex = idxById + 1;
         return;
@@ -284,6 +284,19 @@ class _CategoryPageState extends State<CategoryPage> {
     return _buildContent(context, isDarkMode);
   }
 
+  /// "All" under Haircut shows the Haircut picture the user just tapped (the
+  /// line-drawn chair was hard to see, and vanished in dark mode).
+  String _allChipImage() {
+    final name = _selectedCategoryName.trim().toLowerCase();
+    for (final c in context.read<CategoryBloc>().state.categories) {
+      if (c.label.trim().toLowerCase() == name && c.imageUrl.isNotEmpty) {
+        return c.imageUrl;
+      }
+    }
+    return CategoryImageResolver.localAssetForCategory(_selectedCategoryName) ??
+        CategoryImageResolver.defaultAsset;
+  }
+
   Widget _buildTitle(BuildContext context, CategoryState state) {
     final location = context.watch<LocationProvider>();
     final area = location.area.trim().isNotEmpty
@@ -371,7 +384,8 @@ class _CategoryPageState extends State<CategoryPage> {
   }
 
   Widget _buildContent(BuildContext context, bool isDarkMode) {
-    final surface = isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface;
+    final surface =
+        isDarkMode ? AppColors.surfaceDark : HomeDesignTokens.surface;
     final textPrimary =
         isDarkMode ? AppColors.textPrimaryDark : HomeDesignTokens.textPrimary;
 
@@ -429,165 +443,170 @@ class _CategoryPageState extends State<CategoryPage> {
             ),
           ],
         ),
-        body: CustomScrollView(
-          controller: _scrollController,
-          slivers: [
-            // Sticky circular category chip row
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _CategorySectionDelegate(
-                selectedCategoryIndex:
-                    _subtypes.isEmpty ? _selectedCategoryIndex : _subtypeIndex,
-                allImageUrl: _subtypes.isEmpty
-                    ? null
-                    : 'assets/images/png/salon_chair.png',
-                onCategoryTap:
-                    _subtypes.isEmpty ? _onCategoryTap : _onSubtypeTap,
-                categories: _subtypes.isEmpty
-                    ? null
-                    : [
-                        for (var i = 0; i < _subtypes.length; i++)
-                          CategoryEntity(
-                            id: 'sub_$i',
-                            label: _subtypes[i].label,
-                            imageUrl: _subtypes[i].image,
-                          ),
-                      ],
+        body: SafeArea(
+          // 3-button / gesture nav bar: keep content above it.
+          top: false,
+          child: CustomScrollView(
+            controller: _scrollController,
+            slivers: [
+              // Sticky circular category chip row
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _CategorySectionDelegate(
+                  selectedCategoryIndex: _subtypes.isEmpty
+                      ? _selectedCategoryIndex
+                      : _subtypeIndex,
+                  allImageUrl: _subtypes.isEmpty ? null : _allChipImage(),
+                  onCategoryTap:
+                      _subtypes.isEmpty ? _onCategoryTap : _onSubtypeTap,
+                  categories: _subtypes.isEmpty
+                      ? null
+                      : [
+                          for (var i = 0; i < _subtypes.length; i++)
+                            CategoryEntity(
+                              id: 'sub_$i',
+                              label: _subtypes[i].label,
+                              imageUrl: _subtypes[i].image,
+                            ),
+                        ],
+                ),
               ),
-            ),
 
-            // Filters / Sort / Gender / Rating strip with bottom divider
-            SliverToBoxAdapter(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: surface,
-                  border: Border(
-                    bottom: BorderSide(
-                      color: isDarkMode
-                          ? AppColors.borderDark
-                          : HomeDesignTokens.border,
-                      width: 1,
+              // Filters / Sort / Gender / Rating strip with bottom divider
+              SliverToBoxAdapter(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: surface,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: isDarkMode
+                            ? AppColors.borderDark
+                            : HomeDesignTokens.border,
+                        width: 1,
+                      ),
                     ),
                   ),
-                ),
-                padding: EdgeInsets.only(top: 6.h, bottom: 12.h),
-                child: SalonListHeader(
-                  showHeading: false,
-                  totalRecords: null,
-                  filters: _filters,
-                  showNearestChip: false,
-                  showGenderChip: true,
-                  showOpenNowChip: true,
-                  onChanged: _onFiltersChanged,
-                  onSortTap: _openSort,
-                  onFiltersTap: _openFilters,
+                  padding: EdgeInsets.only(top: 6.h, bottom: 12.h),
+                  child: SalonListHeader(
+                    showHeading: false,
+                    totalRecords: null,
+                    filters: _filters,
+                    showNearestChip: false,
+                    showGenderChip: true,
+                    showOpenNowChip: true,
+                    onChanged: _onFiltersChanged,
+                    onSortTap: _openSort,
+                    onFiltersTap: _openFilters,
+                  ),
                 ),
               ),
-            ),
 
-            SliverToBoxAdapter(child: _buildOffersStrip()),
+              SliverToBoxAdapter(child: _buildOffersStrip()),
 
-            SliverToBoxAdapter(child: SizedBox(height: AppSizes.spaceM)),
+              SliverToBoxAdapter(child: SizedBox(height: AppSizes.spaceM)),
 
-            BlocBuilder<CategoryBloc, CategoryState>(
-              builder: (context, state) {
-                if (state.isSalonsLoading && state.salons.isEmpty) {
-                  return CategoryShimmers.buildSliverSalonListShimmer(context,
-                      count: 5);
-                }
+              BlocBuilder<CategoryBloc, CategoryState>(
+                builder: (context, state) {
+                  if (state.isSalonsLoading && state.salons.isEmpty) {
+                    return CategoryShimmers.buildSliverSalonListShimmer(context,
+                        count: 5);
+                  }
 
-                if (state.salonsError != null && state.salons.isEmpty) {
-                  return SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.all(AppSizes.paddingXL),
-                      child: Column(
-                        children: [
-                          Text(
-                            state.salonsError!,
-                            style: context.textTheme.bodyMedium?.copyWith(
-                              color: Colors.red,
+                  if (state.salonsError != null && state.salons.isEmpty) {
+                    return SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.all(AppSizes.paddingXL),
+                        child: Column(
+                          children: [
+                            Text(
+                              state.salonsError!,
+                              style: context.textTheme.bodyMedium?.copyWith(
+                                color: Colors.red,
+                              ),
+                              textAlign: TextAlign.center,
                             ),
-                            textAlign: TextAlign.center,
+                            TextButton(
+                              key: const Key('category_retry'),
+                              onPressed: _loadSalons,
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  if (state.salons.isEmpty) {
+                    return SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.all(AppSizes.paddingXL),
+                        child: Center(
+                          child: Text(
+                            _filters.activeCount > 0
+                                ? 'No salons match these filters'
+                                : 'No salons offer $_selectedCategoryName nearby',
+                            key: const Key('category_empty'),
+                            style: context.textTheme.bodyMedium?.copyWith(
+                              color: context.colorScheme.onSurface
+                                  .withValues(alpha: 0.5),
+                            ),
                           ),
-                          TextButton(
-                            key: const Key('category_retry'),
-                            onPressed: _loadSalons,
-                            child: const Text('Retry'),
-                          ),
-                        ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  return SliverPadding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: HomeDesignTokens.screenGutter.w,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final salon = state.salons[index];
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: 14.h),
+                            child: CategorySalonRow(
+                              salon: salon,
+                              categoryName: _selectedCategoryName,
+                              onTap: () =>
+                                  _openSalon(salon.id, salon.salonName),
+                              onBook: () =>
+                                  _openSalon(salon.id, salon.salonName),
+                            ),
+                          );
+                        },
+                        childCount: state.salons.length,
                       ),
                     ),
                   );
-                }
+                },
+              ),
 
-                if (state.salons.isEmpty) {
+              // Loading indicator for infinite scroll
+              BlocBuilder<CategoryBloc, CategoryState>(
+                builder: (context, state) {
+                  if (!state.isLoadingMoreSalons) {
+                    return const SliverToBoxAdapter(child: SizedBox.shrink());
+                  }
                   return SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.all(AppSizes.paddingXL),
-                      child: Center(
-                        child: Text(
-                          _filters.activeCount > 0
-                              ? 'No salons match these filters'
-                              : 'No salons offer $_selectedCategoryName nearby',
-                          key: const Key('category_empty'),
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: context.colorScheme.onSurface
-                                .withValues(alpha: 0.5),
-                          ),
+                      padding: EdgeInsets.all(AppSizes.paddingL),
+                      child: const Center(
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
                         ),
                       ),
                     ),
                   );
-                }
+                },
+              ),
 
-                return SliverPadding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: HomeDesignTokens.screenGutter.w,
-                  ),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final salon = state.salons[index];
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: 14.h),
-                          child: CategorySalonRow(
-                            salon: salon,
-                            categoryName: _selectedCategoryName,
-                            onTap: () => _openSalon(salon.id, salon.salonName),
-                            onBook: () => _openSalon(salon.id, salon.salonName),
-                          ),
-                        );
-                      },
-                      childCount: state.salons.length,
-                    ),
-                  ),
-                );
-              },
-            ),
-
-            // Loading indicator for infinite scroll
-            BlocBuilder<CategoryBloc, CategoryState>(
-              builder: (context, state) {
-                if (!state.isLoadingMoreSalons) {
-                  return const SliverToBoxAdapter(child: SizedBox.shrink());
-                }
-                return SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.all(AppSizes.paddingL),
-                    child: const Center(
-                      child: SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-
-            SliverToBoxAdapter(child: SizedBox(height: AppSizes.spaceXXL)),
-          ],
+              SliverToBoxAdapter(child: SizedBox(height: AppSizes.spaceXXL)),
+            ],
+          ),
         ),
       ),
     );

@@ -810,21 +810,36 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
             ),
           ),
           SizedBox(width: 8.w),
-          // Figma 10 quick picks: With offers · Under 30 min · Under ₹500.
+          // Ticket #78 quick picks, then the Figma 10 ones.
           _inlineToggleChip(
-            label: 'With offers',
+            label: 'Highly booked',
+            active: _filterState.popularOnly,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                popularOnly: !_filterState.popularOnly)),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'Top offers',
             active: _filterState.withOffersOnly,
             onTap: () => setState(() => _filterState = _filterState.copyWith(
                 withOffersOnly: !_filterState.withOffersOnly)),
           ),
           SizedBox(width: 8.w),
           _inlineToggleChip(
-            label: 'Under 30 min',
-            active: _filterState.maxDurationMinutes == 30,
+            label: 'Under ₹49',
+            active: _filterState.maxPrice == 49,
             onTap: () => setState(() => _filterState = _filterState.copyWith(
-                  maxDurationMinutes:
-                      _filterState.maxDurationMinutes == 30 ? null : 30,
-                  clearMaxDuration: _filterState.maxDurationMinutes == 30,
+                  maxPrice: _filterState.maxPrice == 49 ? null : 49,
+                  clearMaxPrice: _filterState.maxPrice == 49,
+                )),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'Under ₹99',
+            active: _filterState.maxPrice == 99,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                  maxPrice: _filterState.maxPrice == 99 ? null : 99,
+                  clearMaxPrice: _filterState.maxPrice == 99,
                 )),
           ),
           SizedBox(width: 8.w),
@@ -834,6 +849,16 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
             onTap: () => setState(() => _filterState = _filterState.copyWith(
                   maxPrice: _filterState.maxPrice == 500 ? null : 500,
                   clearMaxPrice: _filterState.maxPrice == 500,
+                )),
+          ),
+          SizedBox(width: 8.w),
+          _inlineToggleChip(
+            label: 'Under 30 min',
+            active: _filterState.maxDurationMinutes == 30,
+            onTap: () => setState(() => _filterState = _filterState.copyWith(
+                  maxDurationMinutes:
+                      _filterState.maxDurationMinutes == 30 ? null : 30,
+                  clearMaxDuration: _filterState.maxDurationMinutes == 30,
                 )),
           ),
           if (_filterState.category != null) ...[
@@ -854,6 +879,8 @@ class _SalonServicesSectionState extends State<SalonServicesSection> {
             ),
           ],
           if (_filterState.maxPrice != null &&
+              _filterState.maxPrice != 49 &&
+              _filterState.maxPrice != 99 &&
               _filterState.maxPrice != 500) ...[
             SizedBox(width: 8.w),
             _removableChip(

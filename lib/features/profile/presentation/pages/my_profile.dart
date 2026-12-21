@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:tressy/shared/widgets/wheel_date_picker_sheet.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -176,11 +177,19 @@ class _MyProfileState extends State<MyProfile> {
     bool isDob = false,
   }) async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: isDob ? DateTime(now.year - 24, now.month, now.day) : now,
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime? current;
+    try {
+      current = DateFormat('dd/MM/yyyy').parseStrict(controller.text.trim());
+    } catch (_) {}
+    final picked = await showWheelDatePicker(
+      context,
+      title: isDob ? 'Date of birth' : 'Anniversary',
+      initialDate:
+          current ?? (isDob ? DateTime(now.year - 24, now.month, now.day) : today),
       firstDate: DateTime(1920),
-      lastDate: DateTime(now.year + 1),
+      // A birthday or anniversary can't be in the future.
+      lastDate: today,
     );
     if (picked == null || !mounted) return;
     setState(() {
