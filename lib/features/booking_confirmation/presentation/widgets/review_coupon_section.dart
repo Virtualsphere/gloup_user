@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 
 /// Displays either the applied coupon card + "Remove" CTA or an "Apply coupon" card,

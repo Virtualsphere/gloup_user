@@ -17,9 +17,9 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # for android build-number
-version: 2.9.0+76
+# version: 2.9.0+76
 # for ios build-number 
-# version: 2.9.13+75
+version: 2.9.15+77
 
 environment:
   sdk: ^3.6.0
@@ -141,6 +141,8 @@ dependencies:
   speech_to_text: ^7.5.0
   add_2_calendar: ^3.1.1
 
+  material_ui: any
+  cupertino_ui: any
 dependency_overrides:
   # 2.14.x has a known main-thread hang/crash when the map's platform view is
   # destroyed during back navigation; fixed in later releases.
@@ -173,6 +175,8 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  config:
+    enable-swift-package-manager: false
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

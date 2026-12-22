@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Single- or multi-line text that ellipsizes overflow and shows full text on long-press.
 class ResponsiveEllipsisText extends StatelessWidget {

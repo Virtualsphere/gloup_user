@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tressy/core/utils/duration_utils.dart';
 import 'package:intl/intl.dart';
 import 'package:tressy/core/constants/app_colors.dart';

@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tressy/core/utils/image_cache_dimensions.dart';
 
 /// Network image tuned for sharp rendering on high-DPI screens.

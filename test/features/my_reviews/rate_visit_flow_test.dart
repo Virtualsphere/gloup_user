@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tressy/core/services/review_service.dart';
 import 'package:tressy/features/home/presentation/widgets/home_rate_prompt_banner.dart';

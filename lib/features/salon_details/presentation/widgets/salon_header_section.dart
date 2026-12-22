@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
 import 'package:tressy/features/home/presentation/widgets/home_salon_card.dart';
 import 'package:intl/intl.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/config/feature_flags.dart';

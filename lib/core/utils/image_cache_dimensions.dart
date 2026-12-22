@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Computes physical pixel dimensions for [CachedNetworkImage] cache hints.
 ///

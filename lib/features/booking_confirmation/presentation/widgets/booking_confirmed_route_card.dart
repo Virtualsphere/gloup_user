@@ -1,5 +1,5 @@
 import 'package:add_2_calendar/add_2_calendar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
 import 'package:tressy/core/config/feature_flags.dart';
 import 'package:geolocator/geolocator.dart';

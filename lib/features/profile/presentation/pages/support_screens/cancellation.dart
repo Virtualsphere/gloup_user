@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tressy/core/constants/cancellation_policy.dart';
 import 'package:tressy/features/profile/presentation/pages/support_screens/legal_content_widgets.dart';
 import 'package:tressy/features/widgets/profile_appbar.dart';

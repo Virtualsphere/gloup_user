@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Figma Gloup-Onboarding-screens — store detail (2554:3100 / 2573:5164)
 abstract final class SalonDetailDesignTokens {

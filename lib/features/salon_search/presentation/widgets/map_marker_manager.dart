@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/features/map_markers/domain/entities/map_marker_entities.dart';

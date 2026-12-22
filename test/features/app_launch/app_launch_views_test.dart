@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tressy/features/app_launch/presentation/pages/app_launch_first_open_view.dart';
 import 'package:tressy/features/app_launch/presentation/pages/app_launch_chair_loader_view.dart';

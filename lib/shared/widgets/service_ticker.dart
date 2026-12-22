@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/shared/extensions/context_extensions.dart';

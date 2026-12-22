@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tressy/features/salon_details/data/models/salon_detail_model.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';

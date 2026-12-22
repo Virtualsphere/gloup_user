@@ -1,6 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:carousel_slider/carousel_slider.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/salon_detail_design_tokens.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';

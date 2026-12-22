@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tressy/core/utils/duration_utils.dart';
 import 'package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart';

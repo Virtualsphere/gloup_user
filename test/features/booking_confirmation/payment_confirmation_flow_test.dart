@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tressy/core/config/feature_flags.dart';
 import 'package:tressy/features/booking_confirmation/presentation/pages/booking_confirmed_page.dart';
