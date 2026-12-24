@@ -458,10 +458,10 @@ class _SupportState extends State<Support> {
                         ),
                       _ContactRow(
                         overline: 'GloUp customer support',
-                        value: '+91 80 4718 2200',
+                        value: '+91 80658 83992',
                         helper: 'Every day, 9 AM – 9 PM',
                         actionLabel: 'Call',
-                        onPressed: () => _launchPhone('+918047182200'),
+                        onPressed: () => _launchPhone('+918065883992'),
                       ),
                       _ContactRow(
                         overline: 'Email',

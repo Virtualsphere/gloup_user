@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:tressy/features/bookings/data/pending_payment_store.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -180,8 +181,6 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     });
   }
 
-  int? _selectedStylistId;
-  String? _selectedStylistName;
   bool _guestsPreloaded = false;
   String? _verifyRazorpayOrderId;
   String? _verifyPaymentId;
@@ -347,7 +346,7 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
       selectedDate: selectedDate,
       selectedTime: selectedTime,
       selectedTimeSlot: data['selectedTimeSlot'] as String?,
-      stylistName: _selectedStylistName ?? (data['professionalName'] as String?),
+      stylistName: data['professionalName'] as String?,
       customerName: contact?.name,
       customerPhone: contact?.phone,
       services: services,
@@ -363,6 +362,21 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
 
     final primaryService =
         services.isNotEmpty ? (services.first['name'] as String? ?? 'Service') : 'Salon booking';
+
+    // Confirmed: no longer pending.
+    if ((_verifyRazorpayOrderId ?? '').isNotEmpty) {
+      unawaited(PendingPaymentStore.remove(_verifyRazorpayOrderId!));
+    }
+    // The server finishes the booking a moment after the payment: load the list
+    // now and again shortly, so Upcoming shows it without a manual refresh.
+    sl<AppointmentsBloc>().add(const LoadAppointmentsEvent());
+    for (final delay in const [Duration(seconds: 3), Duration(seconds: 9)]) {
+      Future.delayed(delay, () {
+        if (sl.isRegistered<AppointmentsBloc>()) {
+          sl<AppointmentsBloc>().add(const LoadAppointmentsEvent());
+        }
+      });
+    }
 
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -402,15 +416,6 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
       if (coupon.couponCode == code) return coupon;
     }
     return null;
-  }
-
-  List<Map<String, dynamic>> get _teamMembersList {
-    final raw = widget.bookingData?['teamMembers'];
-    if (raw is! List) return const [];
-    return raw
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
   }
 
   void _requestProfileIfNeeded() {
@@ -578,6 +583,22 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
     _verifyPaymentId = response.paymentId ?? '';
     _verifySignature = response.signature ?? '';
     _verifyStartedAt = DateTime.now();
+    // Paid at Razorpay: until the server confirms, My bookings shows it as
+    // "Payment pending" rather than not at all.
+    final rawStoreId = widget.bookingData?['salonId'];
+    unawaited(PendingPaymentStore.add(PendingPaymentBooking(
+      orderId: _verifyRazorpayOrderId!.isNotEmpty
+          ? _verifyRazorpayOrderId!
+          : (_verifyPaymentId ?? DateTime.now().toIso8601String()),
+      storeId: rawStoreId is int ? rawStoreId : int.tryParse('$rawStoreId'),
+      salonName: widget.bookingData?['salonName'] as String? ?? 'Salon',
+      bookingDate: (widget.bookingData?['selectedDate'] as String? ?? '')
+          .split('T')
+          .first,
+      slotLabel: _slotSummaryLabel(),
+      amount: _currentPayableBreakdown().finalTotal,
+      savedAt: DateTime.now(),
+    )));
     _orderBloc.add(
       VerifyPaymentEvent(
         razorpayOrderId: _verifyRazorpayOrderId!,
@@ -950,31 +971,11 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                             'selectedTimeFormatted'])
                                     as String?,
                             services: _allSelectedServices,
-                            stylistName: _selectedStylistName ??
-                                (widget.bookingData!['professionalName']
+                            stylistName:                                 (widget.bookingData!['professionalName']
                                     as String?),
-                            onChangePressed: () async {
-                              final result = await showStylistAndSlotSheet(
-                                context,
-                                teamMembers: _teamMembersList,
-                                selectedStylistId: _selectedStylistId ??
-                                    (widget.bookingData!['professionalId']
-                                        as int?),
-                              );
-                              if (result == null ||
-                                  !mounted ||
-                                  !context.mounted) {
-                                return;
-                              }
-                              if (result.changeSlot) {
-                                Navigator.of(context).pop();
-                                return;
-                              }
-                              setState(() {
-                                _selectedStylistId = result.stylistId;
-                                _selectedStylistName = result.stylistName;
-                              });
-                            },
+                            // No stylist picker in the design: Change goes
+                            // back to pick another slot.
+                            onChangePressed: () => Navigator.of(context).pop(),
                           ),
                           const SizedBox(height: 12),
 
@@ -1834,9 +1835,8 @@ class _ReviewConfirmPageState extends State<ReviewConfirmPage>
                                 isCombo: false,
                                 bookingFor: selectedBookingFor,
                                 guestId: selectedGuest?.guestId,
-                                professionalId: _selectedStylistId ??
-                                    widget.bookingData!['professionalId']
-                                        as int?,
+                                professionalId: widget
+                                    .bookingData!['professionalId'] as int?,
                                 storeId: widget.bookingData!['salonId'],
                                 gst: gst,
                                 platformFee: platformFee,

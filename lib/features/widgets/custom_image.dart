@@ -95,7 +95,12 @@ class CustomNetworkImage extends StatelessWidget {
     }
     switch (imageType) {
       case ImageType.images:
-        return '${ApiRoutes.baseUrl}/${Keys.images}/$imageUrl';
+        // Store pictures live in the image storage ("/store/154/images/x.png"),
+        // not under the API address, which made every My reviews picture blank.
+        return ImageUrlResolver.resolveCdnAsset(
+          path: imageUrl,
+          imageBaseUrl: ApiRoutes.imageBaseUrl,
+        );
       case ImageType.profilepic:
         return '${ApiRoutes.baseUrl}/${Keys.profilePic}/$imageUrl';
       case ImageType.documents:

@@ -356,7 +356,12 @@ class _ProfilePageContentState extends State<_ProfilePageContent> {
             color: isDark ? AppColors.surfaceDark : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            14,
+            20,
+            24 + MediaQuery.paddingOf(ctx).bottom,
+          ),
           child: SafeArea(
             top: false,
             child: Column(

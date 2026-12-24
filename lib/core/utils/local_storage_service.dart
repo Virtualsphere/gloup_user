@@ -119,6 +119,8 @@ class LocalStorageService {
     await _prefs.remove('selected_gender');
     await _prefs.remove(_keyDismissedPendingReviews);
     await _prefs.remove(_keyReadNotificationIds);
+    await _prefs.remove('bookings_offline_cache_v1');
+    await _prefs.remove('pending_payment_bookings_v1');
     final anniversaryKeys = _prefs
         .getKeys()
         .where((key) => key.startsWith('user_anniversary_'))

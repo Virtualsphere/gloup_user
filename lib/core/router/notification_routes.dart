@@ -21,7 +21,6 @@ enum _NotificationRouteKind {
   profile,
   wallet,
   favorites,
-  explore,
   category,
   personalProfile,
   inviteAndEarn,
@@ -59,7 +58,7 @@ class NotificationRoutes {
     'personal_profile': _NotificationRouteKind.personalProfile,
     'wallet': _NotificationRouteKind.wallet,
     'favorites': _NotificationRouteKind.favorites,
-    'explore': _NotificationRouteKind.explore,
+    'explore': _NotificationRouteKind.home,
     'category': _NotificationRouteKind.category,
     'invite': _NotificationRouteKind.inviteAndEarn,
     'invite_and_earn': _NotificationRouteKind.inviteAndEarn,
@@ -81,8 +80,8 @@ class NotificationRoutes {
     'bookings': RouteNames.bookings,
     '/favorites': RouteNames.favorites,
     'favorites': RouteNames.favorites,
-    '/explore': RouteNames.explore,
-    'explore': RouteNames.explore,
+    '/explore': RouteNames.home,
+    'explore': RouteNames.home,
     '/profile': '/profile',
     'profile': '/profile',
     '/edit_profile': '/profile',
@@ -218,8 +217,6 @@ class NotificationRoutes {
         return const NotificationTarget(location: RouteNames.bookings);
       case _NotificationRouteKind.favorites:
         return const NotificationTarget(location: RouteNames.favorites);
-      case _NotificationRouteKind.explore:
-        return const NotificationTarget(location: RouteNames.explore);
       case _NotificationRouteKind.profile:
         return const NotificationTarget(location: '/profile');
       case _NotificationRouteKind.personalProfile:

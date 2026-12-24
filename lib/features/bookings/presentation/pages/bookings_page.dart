@@ -1,4 +1,8 @@
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
+import 'package:tressy/features/bookings/data/pending_payment_store.dart';
+import 'package:tressy/features/bookings/presentation/widgets/pending_payment_card.dart';
+import 'package:tressy/core/router/tab_events.dart';
 import 'package:tressy/features/directions/presentation/pages/salon_route_page.dart';
 import 'package:tressy/shared/domain/entities/salon_entity.dart';
 import 'package:tressy/features/home/presentation/widgets/home_salon_card.dart';
@@ -39,7 +43,7 @@ class BookingsPage extends StatefulWidget {
 }
 
 class _BookingsPageState extends State<BookingsPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
   late AppointmentsBloc _appointmentsBloc;
 
@@ -59,12 +63,33 @@ class _BookingsPageState extends State<BookingsPage>
       if (mounted) setState(() {});
     });
     _appointmentsBloc = sl<AppointmentsBloc>();
-    final isAuthenticated = LocalStorageService.accessToken != null &&
-        LocalStorageService.accessToken!.isNotEmpty;
-    if (isAuthenticated) {
-      _appointmentsBloc.add(const LoadAppointmentsEvent());
-      _loadPendingReviews();
-    }
+    WidgetsBinding.instance.addObserver(this);
+    TabEvents.taps.addListener(_onTabTapped);
+    _refresh();
+  }
+
+  bool get _isAuthenticated =>
+      LocalStorageService.accessToken != null &&
+      LocalStorageService.accessToken!.isNotEmpty;
+
+  /// Bookings live behind the bottom tabs, so the list is only as fresh as the
+  /// last load. A booking completed in the admin panel, or just paid for, must
+  /// show up (and be rateable) without restarting the app.
+  void _refresh() {
+    if (!_isAuthenticated) return;
+    PendingPaymentStore.reload();
+    _appointmentsBloc.add(const LoadAppointmentsEvent());
+    _loadPendingReviews();
+  }
+
+  void _onTabTapped() {
+    final tap = TabEvents.taps.value;
+    if (tap != null && tap.index == 1) _refresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) _refresh();
   }
 
   Future<void> _loadPendingReviews() async {
@@ -228,7 +253,9 @@ class _BookingsPageState extends State<BookingsPage>
     final targetFraction = itemCount > 1 ? 0.90 : 1.0;
     if (_upcomingPageController == null ||
         _upcomingPageController!.viewportFraction != targetFraction) {
-      _upcomingPageController?.dispose();
+      TabEvents.taps.removeListener(_onTabTapped);
+    WidgetsBinding.instance.removeObserver(this);
+    _upcomingPageController?.dispose();
       _upcomingPageController = PageController(viewportFraction: targetFraction);
       _upcomingPageIndex = 0;
     }
@@ -237,6 +264,8 @@ class _BookingsPageState extends State<BookingsPage>
 
   @override
   void dispose() {
+    TabEvents.taps.removeListener(_onTabTapped);
+    WidgetsBinding.instance.removeObserver(this);
     _upcomingPageController?.dispose();
     _tabController.dispose();
     super.dispose();
@@ -360,6 +389,23 @@ class _BookingsPageState extends State<BookingsPage>
                 ),
               ),
 
+              if (state.isOffline && !state.isLoading)
+                Container(
+                  key: const Key('bookings_offline_banner'),
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  color: const Color(0xFFFFF4E5),
+                  child: Text(
+                    "You're offline · showing your bookings and PINs saved "
+                    '${state.offlineSavedAt == null ? 'earlier' : 'at ${DateFormat('h:mm a, d MMM').format(state.offlineSavedAt!)}'}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF92400E),
+                    ),
+                  ),
+                ),
               Expanded(
                 child: state.isLoading
                     ? BookingsShimmer.bookingListShimmer(context)
@@ -376,11 +422,32 @@ class _BookingsPageState extends State<BookingsPage>
                         : TabBarView(
                             controller: _tabController,
                             children: [
-                              _buildUpcomingTab(
-                                state.upcoming,
-                                isDarkMode,
-                                titleColor,
-                                mutedColor,
+                              ValueListenableBuilder<
+                                  List<PendingPaymentBooking>>(
+                                valueListenable: PendingPaymentStore.items,
+                                builder: (context, pending, _) {
+                                  final list = _buildUpcomingTab(
+                                    state.upcoming,
+                                    isDarkMode,
+                                    titleColor,
+                                    mutedColor,
+                                  );
+                                  if (pending.isEmpty) return list;
+                                  return Column(
+                                    children: [
+                                      for (final p in pending)
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                              16, 12, 16, 0),
+                                          child: PendingPaymentCard(
+                                            booking: p,
+                                            onCheckStatus: _refresh,
+                                          ),
+                                        ),
+                                      Expanded(child: list),
+                                    ],
+                                  );
+                                },
                               ),
                               _buildPastTab(
                                 state.completed,

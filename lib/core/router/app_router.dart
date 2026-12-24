@@ -18,7 +18,6 @@ import 'package:tressy/features/auth/presentation/pages/location_access_page.dar
 import 'package:tressy/features/auth/presentation/pages/login_page.dart';
 import 'package:tressy/features/auth/presentation/pages/otp_page.dart';
 import 'package:tressy/features/bookings/presentation/pages/bookings_page.dart';
-import 'package:tressy/features/explore/presentation/pages/explore_page.dart';
 import 'package:tressy/features/favorites/presentation/pages/favorites_page.dart';
 import 'package:tressy/features/home/presentation/pages/home_page.dart';
 import 'package:tressy/features/onboarding/presentation/pages/onboarding_page.dart';
@@ -262,12 +261,6 @@ class AppRouter {
       ],
     ),
 
-    // Explore route
-    GoRoute(
-      path: RouteNames.explore,
-      name: RouteNames.explore,
-      builder: (context, state) => const ExplorePage(),
-    ),
     // Salon Details route
     GoRoute(
       path: RouteNames.salonDetails,

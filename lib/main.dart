@@ -132,17 +132,28 @@ class _MyAppState extends State<MyApp> {
                     // builds (e.g. 2.8.8) that lack the native in_app_update
                     // plugin — Shorebird can still patch this path. Newer
                     // builds also get Play Immediate via ForceUpdateService.
-                    return AnalyticsTapTracker(
-                      child: UpgradeAlert(
-                        showIgnore: false,
-                        showLater: false,
-                        barrierDismissible: false,
-                        shouldPopScope: () => false,
-                        dialogStyle: UpgradeDialogStyle.cupertino,
-                        upgrader: Upgrader(
-                          durationUntilAlertAgain: Duration.zero,
+                    // Large system font sizes made fixed-height buttons, pills and
+                    // sheets look half cut (wallet, Gold). Text still grows with
+                    // the setting, up to 1.2x.
+                    final media = MediaQuery.of(context);
+                    return MediaQuery(
+                      data: media.copyWith(
+                        textScaler: media.textScaler.clamp(
+                          maxScaleFactor: 1.2,
                         ),
-                        child: content,
+                      ),
+                      child: AnalyticsTapTracker(
+                        child: UpgradeAlert(
+                          showIgnore: false,
+                          showLater: false,
+                          barrierDismissible: false,
+                          shouldPopScope: () => false,
+                          dialogStyle: UpgradeDialogStyle.cupertino,
+                          upgrader: Upgrader(
+                            durationUntilAlertAgain: Duration.zero,
+                          ),
+                          child: content,
+                        ),
                       ),
                     );
                   },

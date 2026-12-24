@@ -21,7 +21,6 @@ class SalonDetailsSections extends StatelessWidget {
   final SalonDetailEntity salonDetail;
   final GlobalKey? sectionKey;
   final Widget servicesSection;
-  final Widget teamSection;
   final Widget reviewsSection;
   final VoidCallback? onReviewsSeeAll;
 
@@ -32,7 +31,6 @@ class SalonDetailsSections extends StatelessWidget {
     required this.salonDetail,
     required this.sectionKey,
     required this.servicesSection,
-    required this.teamSection,
     required this.reviewsSection,
     this.onReviewsSeeAll,
   });
@@ -149,8 +147,6 @@ class SalonDetailsSections extends StatelessWidget {
             _buildAboutSection(context, isDarkMode, salonDetail)
           else if (title == 'Amenities')
             _buildAmbientsSection(context, isDarkMode, salonDetail)
-          else if (title == 'Team')
-            teamSection
           else if (title == 'Photos')
             _buildPhotosSection(context, isDarkMode, salonDetail, photos)
           else if (title == 'Reviews')
@@ -581,8 +577,6 @@ class SalonDetailsSections extends StatelessWidget {
             SalonDetailsShimmers.buildAboutShimmer(context, isDarkMode)
           else if (title == 'Amenities')
             SalonDetailsShimmers.buildAmbientsShimmer(context, isDarkMode)
-          else if (title == 'Team')
-            SalonDetailsShimmers.buildTeamShimmer(context, isDarkMode)
           else if (title == 'Reviews')
             SalonDetailsShimmers.buildReviewsShimmer(context, isDarkMode)
           else if (title == 'Opening Hours')

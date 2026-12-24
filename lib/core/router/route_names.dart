@@ -21,7 +21,6 @@ class RouteNames {
 
   // Main App Routes (Shell Routes with Bottom Nav)
   static const String home = '/home';
-  static const String explore = '/explore';
   static const String favorites = '/favorites';
   static const String bookings = '/bookings';
 

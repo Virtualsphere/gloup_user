@@ -32,7 +32,6 @@ import 'package:tressy/features/salon_details/presentation/widgets/salon_gallery
 import 'package:tressy/features/salon_details/presentation/widgets/salon_header_section.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_reviews_section.dart';
 import 'package:tressy/features/salon_details/presentation/widgets/salon_services_section.dart';
-import 'package:tressy/features/salon_details/presentation/widgets/salon_team_section.dart';
 import 'package:tressy/shared/extensions/context_extensions.dart';
 import 'package:tressy/shared/widgets/error_widget.dart' as custom;
 
@@ -866,10 +865,6 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
       nearbyUnisexSalons: _nearbyUnisexSalons,
       genderNotifier: _servicesGender,
     );
-    final teamSection = SalonTeamSection(
-      isDarkMode: isDarkMode,
-      salonDetail: salonDetail,
-    );
     final reviewsSection = SalonReviewsSection(
       isDarkMode: isDarkMode,
       salonDetail: salonDetail,
@@ -909,7 +904,6 @@ class _SalonDetailsPageState extends State<SalonDetailsPage>
                     )
                 : null,
             servicesSection: servicesSection,
-            teamSection: teamSection,
             reviewsSection: reviewsSection,
           ),
         ],

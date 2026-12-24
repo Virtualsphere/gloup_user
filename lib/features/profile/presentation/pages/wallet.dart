@@ -729,8 +729,9 @@ class _WalletState extends State<Wallet> {
                               Row(
                                 children: [
                                   Expanded(
-                                    child: SizedBox(
-                                      height: 42,
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(minHeight: 42),
                                       child: ElevatedButton(
                                         onPressed: _processingTopUp
                                             ? null
@@ -755,11 +756,15 @@ class _WalletState extends State<Wallet> {
                                                   strokeWidth: 2,
                                                 ),
                                               )
-                                            : const Text(
-                                                'Add money',
-                                                style: TextStyle(
-                                                  fontSize: 13.5,
-                                                  fontWeight: FontWeight.w700,
+                                            : const FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  'Add money',
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
                                                 ),
                                               ),
                                       ),
@@ -767,8 +772,9 @@ class _WalletState extends State<Wallet> {
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
-                                    child: SizedBox(
-                                      height: 42,
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(minHeight: 42),
                                       child: OutlinedButton(
                                         onPressed: _openHowItWorksSheet,
                                         style: OutlinedButton.styleFrom(
@@ -782,11 +788,15 @@ class _WalletState extends State<Wallet> {
                                                 BorderRadius.circular(12),
                                           ),
                                         ),
-                                        child: const Text(
-                                          'How it works',
-                                          style: TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w600,
+                                        child: const FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'How it works',
+                                            maxLines: 1,
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -840,14 +850,18 @@ class _WalletState extends State<Wallet> {
                                 ),
                               ),
                               alignment: Alignment.center,
-                              child: Text(
-                                '+ ${BookingFormatters.rupees(amt)}',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: textPrimary,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '+ ${BookingFormatters.rupees(amt)}',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: textPrimary,
+                                  ),
                                 ),
                               ),
                             ),

@@ -6,6 +6,7 @@ import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/app_icons.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/router/root_back_handler.dart';
+import 'package:tressy/core/router/tab_events.dart';
 import 'package:tressy/core/services/app_analytics_service.dart';
 import 'package:tressy/shared/extensions/context_extensions.dart';
 
@@ -78,6 +79,7 @@ class _MainScaffoldState extends State<MainScaffold> {
     if (index >= 0 && index < navElements.length) {
       AppAnalyticsService.instance.trackTap(navElements[index]);
     }
+    TabEvents.tapped(index, wasCurrent: index == navigationShell.currentIndex);
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,

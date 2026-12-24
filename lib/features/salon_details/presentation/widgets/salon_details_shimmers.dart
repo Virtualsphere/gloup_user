@@ -407,65 +407,6 @@ class SalonDetailsShimmers {
     );
   }
 
-  /// Build shimmer effect for team section
-  static Widget buildTeamShimmer(BuildContext context, bool isDarkMode) {
-    return Shimmer.fromColors(
-      baseColor: isDarkMode ? AppColors.surfaceDark : AppColors.divider,
-      highlightColor: isDarkMode ? AppColors.borderDark : AppColors.background,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final cardWidth =
-              (constraints.maxWidth - (AppSizes.paddingL * 3)) / 4;
-
-          return Wrap(
-            spacing: AppSizes.paddingL,
-            runSpacing: AppSizes.paddingL,
-            children: List.generate(
-              4,
-              (index) => SizedBox(
-                width: cardWidth,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Profile circle shimmer
-                    Container(
-                      width: 70,
-                      height: 70,
-                      decoration: BoxDecoration(
-                        color: AppColors.border,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    AppSizes.heightS,
-                    // Name shimmer
-                    Container(
-                      width: 60,
-                      height: 14,
-                      decoration: BoxDecoration(
-                        color: AppColors.border,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    // Role shimmer
-                    Container(
-                      width: 50,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: AppColors.border,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   /// Build shimmer effect for ambients section
   static Widget buildAmbientsShimmer(BuildContext context, bool isDarkMode) {
     return Shimmer.fromColors(

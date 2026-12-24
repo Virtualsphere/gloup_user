@@ -4,6 +4,7 @@ import 'package:app_links/app_links.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tressy/core/network/connectivity_status.dart';
+import 'package:tressy/core/router/salon_links.dart';
 import 'package:tressy/core/services/app_analytics_service.dart';
 import 'package:tressy/core/services/attribution_service.dart';
 import 'package:tressy/core/services/firebase_notification_service.dart';
@@ -122,7 +123,10 @@ class AppLifecycleCoordinator with WidgetsBindingObserver {
       unawaited(UserLocationSyncService.initialize());
 
       _deepLinkSub ??= AppLinks().uriLinkStream.listen(
-        (uri) => debugPrint('App Link Received: $uri'),
+        (uri) {
+          debugPrint('App Link Received: $uri');
+          SalonLinks.handle(uri);
+        },
         onError: (Object error) => debugPrint('App Link Error: $error'),
       );
     }

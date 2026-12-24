@@ -9,12 +9,21 @@ class AppLaunchFailureView extends StatelessWidget {
   final String? errorMessage;
   final String? errorCode;
 
+  /// No internet (rather than a server error): Figma 36 copy and a
+  /// "Reconnecting…" status while the app waits for the connection.
+  final bool isOffline;
+
+  /// Opens My bookings from the copy saved on the phone; null hides it.
+  final VoidCallback? onViewBookings;
+
   const AppLaunchFailureView({
     super.key,
     required this.onTryAgain,
     required this.onOpenNetworkSettings,
     this.errorMessage,
     this.errorCode,
+    this.isOffline = false,
+    this.onViewBookings,
   });
 
   @override
@@ -26,6 +35,26 @@ class AppLaunchFailureView extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 20.w),
           child: Column(
             children: [
+              if (isOffline) ...[
+                SizedBox(height: 12.h),
+                Container(
+                  key: const Key('launch_reconnecting'),
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF4E5),
+                    borderRadius: BorderRadius.circular(20.r),
+                  ),
+                  child: Text(
+                    "You're offline · Reconnecting…",
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF92400E),
+                    ),
+                  ),
+                ),
+              ],
               const Spacer(flex: 3),
 
               // Grey static chair circle
@@ -36,7 +65,7 @@ class AppLaunchFailureView extends StatelessWidget {
 
               // Title
               Text(
-                'We couldn\'t load GloUp',
+                isOffline ? 'No internet connection' : 'We couldn\'t load GloUp',
                 style: TextStyle(
                   fontSize: 18.sp,
                   fontWeight: FontWeight.w700,
@@ -49,8 +78,11 @@ class AppLaunchFailureView extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20.w),
                 child: Text(
-                  errorMessage ??
-                      'Check your mobile data or Wi-Fi and try again. Nothing you booked is lost.',
+                  isOffline
+                      ? 'Check your Wi-Fi or mobile data.'
+                          '${onViewBookings != null ? ' Your bookings and service PIN are still available offline.' : ''}'
+                      : errorMessage ??
+                          'Check your mobile data or Wi-Fi and try again. Nothing you booked is lost.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13.5.sp,
@@ -81,9 +113,11 @@ class AppLaunchFailureView extends StatelessWidget {
               ),
               SizedBox(height: 12.h),
               LaunchActionButton(
-                title: 'Open network settings',
+                title: onViewBookings != null
+                    ? 'View my bookings'
+                    : 'Open network settings',
                 isPrimary: false,
-                onPressed: onOpenNetworkSettings,
+                onPressed: onViewBookings ?? onOpenNetworkSettings,
               ),
               SizedBox(height: 16.h),
             ],

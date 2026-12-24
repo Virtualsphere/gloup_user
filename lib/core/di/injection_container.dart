@@ -39,8 +39,6 @@ import 'package:tressy/features/home/domain/usecases/get_popular_services_usecas
 import 'package:tressy/features/home/domain/usecases/get_top_salons_usecase.dart';
 import 'package:tressy/features/home/presentation/bloc/home_bloc.dart';
 
-// Explore Feature
-import 'package:tressy/features/explore/presentation/bloc/explore_bloc.dart';
 import 'package:tressy/features/salon_details/data/datasources/salon_detail_remote_datasource.dart';
 import 'package:tressy/features/salon_details/data/repositories/salon_detail_repository_impl.dart';
 import 'package:tressy/features/salon_details/domain/repositories/salon_detail_repository.dart';
@@ -204,12 +202,6 @@ Future<void> initializeDependencies() async {
         getCarouselBannersUseCase: sl(),
         getPopularServicesUseCase: sl(),
         getTopSalonsUseCase: sl(),
-        getSalonsUseCase: sl(), // Using shared use case
-      ));
-
-  // Explore Feature
-  // BLoC
-  sl.registerFactory<ExploreBloc>(() => ExploreBloc(
         getSalonsUseCase: sl(), // Using shared use case
       ));
 

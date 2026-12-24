@@ -35,6 +35,10 @@ class SalonListHeader extends StatelessWidget {
   /// Optional custom handler for the Gender chip; cycles when omitted.
   final VoidCallback? onGenderTap;
 
+  /// Home's extra quick picks: High offers, Premium, Under 5 / 3 km on the
+  /// top row and Men's / Women's / Unisex on a second row.
+  final bool showQuickPicks;
+
   const SalonListHeader({
     super.key,
     required this.totalRecords,
@@ -48,6 +52,7 @@ class SalonListHeader extends StatelessWidget {
     this.showGenderChip = false,
     this.showOpenNowChip = false,
     this.onGenderTap,
+    this.showQuickPicks = false,
   });
 
   static const double ratingQuickPick = 4.0;
@@ -92,7 +97,8 @@ class SalonListHeader extends StatelessWidget {
                 for (final g in GenderFilter.values) (_genderLabel(g), g),
               ])
                 ListTile(
-                  key: Key('gender_option_${option.$2 == any ? 'any' : (option.$2 as GenderFilter).name}'),
+                  key: Key(
+                      'gender_option_${option.$2 == any ? 'any' : (option.$2 as GenderFilter).name}'),
                   contentPadding: EdgeInsets.zero,
                   title: Text(
                     option.$1,
@@ -103,8 +109,8 @@ class SalonListHeader extends StatelessWidget {
                     ),
                   ),
                   trailing: (option.$2 == any
-                              ? filters.gender == null
-                              : filters.gender == option.$2)
+                          ? filters.gender == null
+                          : filters.gender == option.$2)
                       ? const Icon(Icons.check_rounded,
                           color: HomeDesignTokens.accentBlue)
                       : null,
@@ -191,7 +197,8 @@ class SalonListHeader extends StatelessWidget {
                 _Chip(
                   key: const Key('chip_filters'),
                   label: 'Filters',
-                  badgeCount: filters.activeCount > 0 ? filters.activeCount : null,
+                  badgeCount:
+                      filters.activeCount > 0 ? filters.activeCount : null,
                   icon: Icons.tune_rounded,
                   selected: false,
                   onTap: onFiltersTap!,
@@ -222,7 +229,7 @@ class SalonListHeader extends StatelessWidget {
                 ),
               _Chip(
                 key: const Key('chip_rating'),
-                label: 'Rating 4.0+',
+                label: showQuickPicks ? 'High ratings' : 'Rating 4.0+',
                 selected: _topRated,
                 onTap: () => onChanged(
                   _topRated
@@ -239,18 +246,78 @@ class SalonListHeader extends StatelessWidget {
                     filters.copyWith(openNow: !filters.openNow),
                   ),
                 ),
-              if (showOffersChip)
+              if (showOffersChip || showQuickPicks)
                 _Chip(
                   key: const Key('chip_offers'),
-                  label: 'Offers',
+                  label: showQuickPicks ? 'High offers' : 'Offers',
                   selected: filters.hasOffers,
                   onTap: () => onChanged(
                     filters.copyWith(hasOffers: !filters.hasOffers),
                   ),
                 ),
+              if (showQuickPicks) ...[
+                _Chip(
+                  key: const Key('chip_premium'),
+                  label: 'Premium salons',
+                  selected: filters.premium,
+                  onTap: () => onChanged(
+                    filters.copyWith(premium: !filters.premium),
+                  ),
+                ),
+                for (final km in const [5, 3])
+                  _Chip(
+                    key: Key('chip_under_${km}km'),
+                    label: 'Under $km km',
+                    selected: filters.maxDistanceKm == km.toDouble(),
+                    onTap: () => onChanged(
+                      filters.maxDistanceKm == km.toDouble()
+                          ? filters.copyWith(clearMaxDistance: true)
+                          : filters.copyWith(maxDistanceKm: km.toDouble()),
+                    ),
+                  ),
+                _Chip(
+                  key: const Key('chip_nearby'),
+                  label: 'Nearby',
+                  selected: filters.sort == SalonSort.distance,
+                  onTap: () => onChanged(filters.copyWith(
+                    sort: filters.sort == SalonSort.distance
+                        ? SalonSort.relevance
+                        : SalonSort.distance,
+                  )),
+                ),
+              ],
             ]),
           ),
         ),
+        if (showQuickPicks) ...[
+          SizedBox(height: 8.h),
+          SizedBox(
+            height: 34.h,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(
+                horizontal: HomeDesignTokens.screenGutter.w,
+              ),
+              child: Row(children: [
+                for (final option in const [
+                  (GenderFilter.male, "Men's salon"),
+                  (GenderFilter.female, "Women's salon"),
+                  (GenderFilter.unisex, 'Unisex salon'),
+                ])
+                  _Chip(
+                    key: Key('chip_salon_${option.$1.name}'),
+                    label: option.$2,
+                    selected: filters.gender == option.$1,
+                    onTap: () => onChanged(
+                      filters.gender == option.$1
+                          ? filters.copyWith(clearGender: true)
+                          : filters.copyWith(gender: option.$1),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ],
       ],
     );
   }

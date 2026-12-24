@@ -26,6 +26,7 @@ class FilterState extends Equatable {
   final double? maxDistanceKm;
   final Set<String> serviceIds;
   final bool openNow;
+  final bool premium;
 
   const FilterState({
     this.sort = SalonSort.relevance,
@@ -37,6 +38,7 @@ class FilterState extends Equatable {
     this.maxDistanceKm,
     this.serviceIds = const {},
     this.openNow = false,
+    this.premium = false,
   });
 
   static const FilterState empty = FilterState();
@@ -49,7 +51,8 @@ class FilterState extends Equatable {
       (hasOffers ? 1 : 0) +
       (maxDistanceKm != null ? 1 : 0) +
       (serviceIds.isNotEmpty ? 1 : 0) +
-      (openNow ? 1 : 0);
+      (openNow ? 1 : 0) +
+      (premium ? 1 : 0);
 
   bool get isEmpty => activeCount == 0 && sort == SalonSort.relevance;
 
@@ -63,6 +66,7 @@ class FilterState extends Equatable {
     double? maxDistanceKm,
     Set<String>? serviceIds,
     bool? openNow,
+    bool? premium,
     bool clearGender = false,
     bool clearMinRating = false,
     bool clearPrice = false,
@@ -79,6 +83,7 @@ class FilterState extends Equatable {
           clearMaxDistance ? null : (maxDistanceKm ?? this.maxDistanceKm),
       serviceIds: serviceIds ?? this.serviceIds,
       openNow: openNow ?? this.openNow,
+      premium: premium ?? this.premium,
     );
   }
 
@@ -93,6 +98,7 @@ class FilterState extends Equatable {
         maxDistanceKm: maxDistanceKm,
         serviceIds: serviceIds,
         openNow: openNow,
+        premium: premium,
       );
 
   String? get _sortKey {
@@ -124,6 +130,7 @@ class FilterState extends Equatable {
       if (maxDistanceKm != null) 'maxDistance': maxDistanceKm,
       if (serviceIds.isNotEmpty) 'serviceIds': (serviceIds.toList()..sort()),
       if (openNow) 'openNow': true,
+      if (premium) 'premium': true,
     };
   }
 
@@ -138,5 +145,6 @@ class FilterState extends Equatable {
         maxDistanceKm,
         serviceIds,
         openNow,
+        premium,
       ];
 }

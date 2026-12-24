@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/core/constants/home_design_tokens.dart';
 import 'package:tressy/core/providers/location_provider.dart';
+import 'package:tressy/features/directions/data/route_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Directions inside the app (like Blinkit): a map with your live position,
@@ -42,7 +42,10 @@ class SalonRoutePage extends StatefulWidget {
     String? phone,
     VoidCallback? onNoLocation,
   }) async {
-    if (salonLat == null || salonLng == null || salonLat == 0 || salonLng == 0) {
+    if (salonLat == null ||
+        salonLng == null ||
+        salonLat == 0 ||
+        salonLng == 0) {
       onNoLocation?.call();
       return;
     }
@@ -61,37 +64,14 @@ class SalonRoutePage extends StatefulWidget {
 
   /// Google's encoded polyline format to points.
   @visibleForTesting
-  static List<LatLng> decodePolyline(String encoded) {
-    final points = <LatLng>[];
-    var index = 0, lat = 0, lng = 0;
-    while (index < encoded.length) {
-      for (var coord = 0; coord < 2; coord++) {
-        var shift = 0, result = 0, b = 0;
-        do {
-          b = encoded.codeUnitAt(index++) - 63;
-          result |= (b & 0x1f) << shift;
-          shift += 5;
-        } while (b >= 0x20 && index < encoded.length);
-        final delta = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
-        if (coord == 0) {
-          lat += delta;
-        } else {
-          lng += delta;
-        }
-      }
-      points.add(LatLng(lat / 1e5, lng / 1e5));
-    }
-    return points;
-  }
+  static List<LatLng> decodePolyline(String encoded) =>
+      RouteService.decodePolyline(encoded);
 
   @override
   State<SalonRoutePage> createState() => _SalonRoutePageState();
 }
 
 class _SalonRoutePageState extends State<SalonRoutePage> {
-  // Same Google Maps Platform key the app uses for Places; Routes API is on.
-  static const String _mapsKey = 'AIzaSyBACvmG9-ekKRhJYRhSTVa7Et10IArFzUs';
-
   GoogleMapController? _map;
   StreamSubscription<Position>? _positionSub;
   LatLng? _me;
@@ -165,59 +145,24 @@ class _SalonRoutePageState extends State<SalonRoutePage> {
 
   Future<void> _loadRoute(LatLng from) async {
     _routedFrom = from;
-    try {
-      final response = await Dio().post(
-        'https://routes.googleapis.com/directions/v2:computeRoutes',
-        options: Options(headers: {
-          'X-Goog-Api-Key': _mapsKey,
-          'X-Goog-FieldMask':
-              'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline',
-        }),
-        data: {
-          'origin': {
-            'location': {
-              'latLng': {'latitude': from.latitude, 'longitude': from.longitude},
-            },
-          },
-          'destination': {
-            'location': {
-              'latLng': {'latitude': _salon.latitude, 'longitude': _salon.longitude},
-            },
-          },
-          'travelMode': 'DRIVE',
-        },
-      );
-      final routes = response.data is Map ? response.data['routes'] : null;
-      if (routes is List && routes.isNotEmpty) {
-        final r = routes.first as Map;
-        final encoded = r['polyline']?['encodedPolyline']?.toString() ?? '';
-        final secs = int.tryParse(
-            (r['duration']?.toString() ?? '').replaceAll('s', ''));
-        if (!mounted) return;
-        setState(() {
-          _route = encoded.isEmpty
-              ? [from, _salon]
-              : SalonRoutePage.decodePolyline(encoded);
-          _routeMeters = (r['distanceMeters'] as num?)?.toInt();
-          _routeSeconds = secs;
-          _loadingRoute = false;
-        });
-        _fitCamera();
-        return;
-      }
-    } catch (_) {
-      // Falls back to a straight line below.
-    }
+    final route = await RouteService.drive(from, _salon);
     if (!mounted) return;
     setState(() {
-      _route = [from, _salon];
-      _routeMeters = Geolocator.distanceBetween(
-        from.latitude,
-        from.longitude,
-        _salon.latitude,
-        _salon.longitude,
-      ).round();
-      _routeSeconds = null;
+      if (route != null) {
+        _route = route.points;
+        _routeMeters = route.meters;
+        _routeSeconds = route.seconds;
+      } else {
+        // No road route (offline, or the API refused): a straight line.
+        _route = [from, _salon];
+        _routeMeters = Geolocator.distanceBetween(
+          from.latitude,
+          from.longitude,
+          _salon.latitude,
+          _salon.longitude,
+        ).round();
+        _routeSeconds = null;
+      }
       _loadingRoute = false;
     });
     _fitCamera();
@@ -248,9 +193,7 @@ class _SalonRoutePageState extends State<SalonRoutePage> {
     final secs = _routeSeconds;
     if (secs != null) {
       final mins = (secs / 60).ceil();
-      return mins < 60
-          ? '$mins min'
-          : '${mins ~/ 60} hr ${mins % 60} min';
+      return mins < 60 ? '$mins min' : '${mins ~/ 60} hr ${mins % 60} min';
     }
     if (_loadingRoute) return 'Finding the route…';
     return _me == null ? 'Turn on location' : 'Route';

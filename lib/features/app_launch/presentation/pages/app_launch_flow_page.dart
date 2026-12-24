@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +9,9 @@ import 'package:tressy/core/di/injection_container.dart';
 import 'package:tressy/core/router/notification_routes.dart';
 import 'package:tressy/core/router/route_names.dart';
 import 'package:tressy/core/services/firebase_notification_service.dart';
+import 'package:tressy/core/network/connectivity_status.dart';
 import 'package:tressy/core/utils/local_storage_service.dart';
+import 'package:tressy/features/bookings/data/bookings_offline_cache.dart';
 import 'package:tressy/features/app_launch/domain/entities/app_launch_status.dart';
 import 'package:tressy/features/app_launch/presentation/bloc/app_launch_bloc.dart';
 import 'package:tressy/features/app_launch/presentation/bloc/app_launch_event.dart';
@@ -31,6 +36,7 @@ class AppLaunchFlowPage extends StatefulWidget {
 
 class _AppLaunchFlowPageState extends State<AppLaunchFlowPage> {
   late AppLaunchBloc _bloc;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
   @override
   void initState() {
@@ -43,7 +49,29 @@ class _AppLaunchFlowPageState extends State<AppLaunchFlowPage> {
       forceFailure: widget.forcedPhase == AppLaunchPhase.failure,
       forceHomeSkeleton: widget.forcedPhase == AppLaunchPhase.homeSkeleton,
     ));
+    // "Reconnecting…": try again by itself as soon as the phone is back online.
+    try {
+      _connectivitySub =
+          Connectivity().onConnectivityChanged.listen((results) {
+        if (_bloc.state.phase == AppLaunchPhase.failure &&
+            _isOfflineFailure(_bloc.state) &&
+            hasActiveConnectivity(results)) {
+          _bloc.add(const RetryAppLaunchTriggered());
+        }
+      }, onError: (Object _) {});
+    } catch (_) {
+      // No connectivity plugin (tests): Try again still works.
+    }
   }
+
+  @override
+  void dispose() {
+    _connectivitySub?.cancel();
+    super.dispose();
+  }
+
+  static bool _isOfflineFailure(AppLaunchState state) =>
+      state.errorCode?.contains('GL-001') ?? false;
 
   void _proceedToMainApp() {
     if (!mounted) return;
@@ -142,6 +170,12 @@ class _AppLaunchFlowPageState extends State<AppLaunchFlowPage> {
                   _bloc.add(const RetryAppLaunchTriggered());
                 },
                 onOpenNetworkSettings: _openNetworkSettings,
+                isOffline: _isOfflineFailure(state),
+                onViewBookings: _isOfflineFailure(state) &&
+                        LocalStorageService.isLoggedIn &&
+                        BookingsOfflineCache.hasBookings
+                    ? () => context.go(RouteNames.bookings)
+                    : null,
               );
 
             case AppLaunchPhase.homeSkeleton:

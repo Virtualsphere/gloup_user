@@ -225,11 +225,11 @@ void main() {
     expect(find.text('My plans changed'), findsOneWidget);
     expect(find.text('Refund summary'), findsOneWidget);
     expect(find.text('GloUp wallet'), findsOneWidget);
-    expect(find.text('Original payment method'), findsOneWidget);
+    expect(find.text('Return to your account'), findsOneWidget);
     expect(find.text('Keep booking'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Original payment method'), 200);
-    await tester.tap(find.text('Original payment method'));
+    await tester.scrollUntilVisible(find.text('Return to your account'), 200);
+    await tester.tap(find.text('Return to your account'));
     await tester.pump();
   });
 

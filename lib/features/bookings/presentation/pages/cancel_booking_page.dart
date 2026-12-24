@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:tressy/core/constants/app_sizes.dart';
 import 'package:tressy/core/constants/app_colors.dart';
@@ -57,6 +58,22 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  /// "₹0 · free till 9:30 AM" before the deadline; the whole amount after.
+  static String _cancellationFeeText(
+    AppointmentEntity a,
+    double paid,
+    bool isRefundEligible,
+  ) {
+    if (!isRefundEligible) {
+      return '${BookingFormatters.rupees(paid)} · within '
+          '${CancellationPolicy.hoursLabel} of slot';
+    }
+    final start = BookingFormatters.appointmentStart(a);
+    if (start == null) return '₹0';
+    final deadline = start.subtract(CancellationPolicy.refundWindow);
+    return '₹0 · free till ${DateFormat('h:mm a').format(deadline)}';
   }
 
   @override
@@ -271,18 +288,20 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Cancellation policy',
+                      Text('Cancellation fee',
                           style: TextStyle(fontSize: 13, color: mutedColor)),
-                      Text(
-                        isRefundEligible
-                            ? 'Full refund (${CancellationPolicy.hoursLabel}+ before slot)'
-                            : 'No refund (within ${CancellationPolicy.hoursLabel} of slot)',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: isRefundEligible
-                              ? const Color(0xFF15803D)
-                              : const Color(0xFFC94B38),
+                      Flexible(
+                        child: Text(
+                          key: const Key('cancellation_fee'),
+                          _cancellationFeeText(a, paid, isRefundEligible),
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: isRefundEligible
+                                ? const Color(0xFF15803D)
+                                : const Color(0xFFC94B38),
+                          ),
                         ),
                       ),
                     ],
@@ -323,7 +342,7 @@ class _CancelBookingPageState extends State<CancelBookingPage> {
                     ),
                     const SizedBox(height: 8),
                     _RefundMethodOption(
-                      title: 'Original payment method',
+                      title: 'Return to your account',
                       subtitle: '3–5 working days',
                       selected: _refundTo == 'original',
                       isDarkMode: isDarkMode,
@@ -475,9 +494,7 @@ class _RefundMethodOption extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: selected
-              ? (isDarkMode
-                  ? const Color(0xFF172536)
-                  : const Color(0xFFEAF4FE))
+              ? (isDarkMode ? const Color(0xFF172536) : const Color(0xFFEAF4FE))
               : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(

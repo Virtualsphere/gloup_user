@@ -1,3 +1,4 @@
+import 'package:tressy/features/bookings/data/bookings_offline_cache.dart';
 import 'package:dio/dio.dart';
 import 'package:tressy/core/constants/api_routes.dart';
 import 'package:tressy/core/network/api_exception.dart';
@@ -44,6 +45,7 @@ class AppointmentsRemoteDataSourceImpl implements AppointmentsRemoteDataSource {
           .map((e) => AppointmentModel.fromJson(e as Map<String, dynamic>))
           .toList();
 
+      await BookingsOfflineCache.save(data);
       return {'upcoming': upcoming, 'completed': completed, 'cancelled': cancelled};
     } on DioException catch (e) {
       throw _handleDioException(e);

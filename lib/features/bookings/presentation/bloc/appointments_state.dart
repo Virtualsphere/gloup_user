@@ -7,12 +7,18 @@ class AppointmentsState {
   final List<AppointmentEntity> cancelled;
   final String? errorMessage;
 
+  /// Shown from the copy saved on the phone because there is no internet.
+  final bool isOffline;
+  final DateTime? offlineSavedAt;
+
   const AppointmentsState({
     this.isLoading = false,
     this.upcoming = const [],
     this.completed = const [],
     this.cancelled = const [],
     this.errorMessage,
+    this.isOffline = false,
+    this.offlineSavedAt,
   });
 
   AppointmentsState copyWith({
@@ -21,6 +27,8 @@ class AppointmentsState {
     List<AppointmentEntity>? completed,
     List<AppointmentEntity>? cancelled,
     String? errorMessage,
+    bool? isOffline,
+    DateTime? offlineSavedAt,
   }) {
     return AppointmentsState(
       isLoading: isLoading ?? this.isLoading,
@@ -28,6 +36,8 @@ class AppointmentsState {
       completed: completed ?? this.completed,
       cancelled: cancelled ?? this.cancelled,
       errorMessage: errorMessage,
+      isOffline: isOffline ?? this.isOffline,
+      offlineSavedAt: offlineSavedAt ?? this.offlineSavedAt,
     );
   }
 }

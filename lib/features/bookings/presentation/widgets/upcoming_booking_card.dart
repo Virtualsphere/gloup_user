@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:tressy/core/config/feature_flags.dart';
 import 'package:tressy/core/constants/app_colors.dart';
 import 'package:tressy/features/bookings/domain/entities/appointment_entity.dart';
 import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
+import 'package:tressy/features/directions/data/route_service.dart';
+import 'package:tressy/features/directions/presentation/widgets/route_preview_map.dart';
 
 /// Card matching Figma "22 My bookings — Upcoming" (`node-id=152-2`).
 class UpcomingBookingCard extends StatelessWidget {
@@ -52,7 +55,8 @@ class UpcomingBookingCard extends StatelessWidget {
     // A salon in another city is not a drive: no minutes, no distance.
     final nearby = distKm != null && distKm <= BookingFormatters.maxDriveKm;
     final driveMins = nearby ? (distKm * 3.2).round().clamp(3, 90) : null;
-    final etaTitle = driveMins != null ? '≈ $driveMins min drive' : 'Directions ready';
+    final etaTitle =
+        driveMins != null ? '≈ $driveMins min drive' : 'Directions ready';
     final etaSub = [
       if (nearby) '${distKm.toStringAsFixed(1)} km',
       BookingFormatters.leaveByLabel(appointment, driveMins: driveMins ?? 0),
@@ -172,130 +176,20 @@ class UpcomingBookingCard extends StatelessWidget {
           ),
 
           // Embedded route map preview
+          // Route preview: a real map with the road route when we know where
+          // you and the salon are, the painted sketch otherwise.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                height: 124,
-                width: double.infinity,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _MiniRoutePainter(isDarkMode: isDarkMode),
-                      ),
-                    ),
-                    Positioned(
-                      left: 10,
-                      top: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              isDarkMode ? AppColors.surfaceDark : Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x140F172A),
-                              blurRadius: 6,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              etaTitle,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: titleColor,
-                              ),
-                            ),
-                            Text(
-                              etaSub,
-                              style: TextStyle(fontSize: 10.5, color: mutedColor),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 12,
-                      top: 16,
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 24,
-                            height: 24,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF262A30),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.location_on_outlined,
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Container(
-                            constraints: const BoxConstraints(maxWidth: 112),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF262A30),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              appointment.salonName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Positioned(
-                      left: 88,
-                      bottom: 14,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(6),
-                          boxShadow: const [
-                            BoxShadow(color: Color(0x140F172A), blurRadius: 4),
-                          ],
-                        ),
-                        child: const Text(
-                          'You',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF262A30),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            child: _RoutePreview(
+              appointment: appointment,
+              userLat: userLat,
+              userLng: userLng,
+              etaTitle: etaTitle,
+              etaSub: etaSub,
+              nearby: nearby,
+              isDarkMode: isDarkMode,
+              titleColor: titleColor,
+              mutedColor: mutedColor,
             ),
           ),
 
@@ -325,7 +219,7 @@ class UpcomingBookingCard extends StatelessWidget {
           ),
           Center(
             child: Text(
-              'Route preview from your location · opens in your maps app',
+              'Route from your location · tap Get directions',
               style: TextStyle(fontSize: 10.5, color: mutedColor),
             ),
           ),
@@ -335,44 +229,46 @@ class UpcomingBookingCard extends StatelessWidget {
 
           // Service PIN row (held back until the new partner app can check PINs)
           if (FeatureFlags.partnerV2Ready) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                Text(
-                  'Service PIN',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: mutedColor,
-                  ),
-                ),
-                const Spacer(),
-                ...pinDigits.map(
-                  (d) => Container(
-                    width: 28,
-                    height: 30,
-                    margin: const EdgeInsets.only(left: 5),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: isDarkMode ? AppColors.backgroundDark : Colors.white,
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: borderColor),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Text(
+                    'Service PIN',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: mutedColor,
                     ),
-                    child: Text(
-                      d,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: titleColor,
+                  ),
+                  const Spacer(),
+                  ...pinDigits.map(
+                    (d) => Container(
+                      width: 28,
+                      height: 30,
+                      margin: const EdgeInsets.only(left: 5),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isDarkMode
+                            ? AppColors.backgroundDark
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Text(
+                        d,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: titleColor,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Divider(height: 1, thickness: 1, color: borderColor),
+            Divider(height: 1, thickness: 1, color: borderColor),
           ],
 
           Divider(height: 1, thickness: 1, color: borderColor),
@@ -409,6 +305,170 @@ class UpcomingBookingCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The map strip of the card. With both positions known it shows the real
+/// road route (and its real drive time); without them the painted sketch.
+class _RoutePreview extends StatefulWidget {
+  final AppointmentEntity appointment;
+  final double? userLat;
+  final double? userLng;
+  final String etaTitle;
+  final String etaSub;
+  final bool nearby;
+  final bool isDarkMode;
+  final Color titleColor;
+  final Color mutedColor;
+
+  const _RoutePreview({
+    required this.appointment,
+    required this.userLat,
+    required this.userLng,
+    required this.etaTitle,
+    required this.etaSub,
+    required this.nearby,
+    required this.isDarkMode,
+    required this.titleColor,
+    required this.mutedColor,
+  });
+
+  @override
+  State<_RoutePreview> createState() => _RoutePreviewState();
+}
+
+class _RoutePreviewState extends State<_RoutePreview> {
+  RouteInfo? _road;
+
+  LatLng? get _from {
+    final lat = widget.userLat, lng = widget.userLng;
+    if (lat == null || lng == null || (lat == 0 && lng == 0)) return null;
+    return LatLng(lat, lng);
+  }
+
+  LatLng? get _to {
+    final lat = double.tryParse(widget.appointment.latitude);
+    final lng = double.tryParse(widget.appointment.longitude);
+    if (lat == null || lng == null || (lat == 0 && lng == 0)) return null;
+    return LatLng(lat, lng);
+  }
+
+  bool get _hasRoad => _road?.seconds != null && _road?.meters != null;
+
+  String get _roadTitle {
+    final mins = (_road!.seconds! / 60).ceil().clamp(1, 24 * 60);
+    return mins < 60
+        ? '$mins min drive'
+        : '${mins ~/ 60} hr ${mins % 60} min drive';
+  }
+
+  String get _roadSub {
+    final m = _road!.meters!;
+    final dist = m < 1000 ? '$m m' : '${(m / 1000).toStringAsFixed(1)} km';
+    final leave = BookingFormatters.leaveByLabel(
+      widget.appointment,
+      driveMins: (_road!.seconds! / 60).ceil(),
+    );
+    return '$dist · $leave';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final from = _from, to = _to;
+    // A salon in another city is not a drive: keep the sketch, no map.
+    final showMap = from != null && to != null && widget.nearby;
+    final title = _hasRoad ? _roadTitle : widget.etaTitle;
+    final sub = _hasRoad ? _roadSub : widget.etaSub;
+    final dark = widget.isDarkMode;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        height: 124,
+        width: double.infinity,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: showMap
+                  ? IgnorePointer(
+                      child: RoutePreviewMap(
+                        from: from,
+                        to: to,
+                        salonName: widget.appointment.salonName,
+                        onRoute: (r) {
+                          if (mounted) setState(() => _road = r);
+                        },
+                      ),
+                    )
+                  : CustomPaint(painter: _MiniRoutePainter(isDarkMode: dark)),
+            ),
+            Positioned(
+              left: 10,
+              top: 10,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: dark ? AppColors.surfaceDark : Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x140F172A),
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: widget.titleColor,
+                      ),
+                    ),
+                    Text(
+                      sub,
+                      style:
+                          TextStyle(fontSize: 10.5, color: widget.mutedColor),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // The sketch has no real pins, so it keeps its own labels.
+            if (!showMap) ...[
+              Positioned(
+                right: 12,
+                top: 16,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 112),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF262A30),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    widget.appointment.salonName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -523,14 +583,14 @@ class _MiniRoutePainter extends CustomPainter {
     final roadPaint = Paint()
       ..color = isDarkMode ? const Color(0xFF273244) : Colors.white
       ..strokeWidth = 8;
-    canvas.drawLine(
-        Offset(0, size.height * 0.45), Offset(size.width, size.height * 0.45), roadPaint);
-    canvas.drawLine(
-        Offset(0, size.height * 0.78), Offset(size.width, size.height * 0.78), roadPaint);
-    canvas.drawLine(
-        Offset(size.width * 0.25, 0), Offset(size.width * 0.25, size.height), roadPaint);
-    canvas.drawLine(
-        Offset(size.width * 0.68, 0), Offset(size.width * 0.68, size.height), roadPaint);
+    canvas.drawLine(Offset(0, size.height * 0.45),
+        Offset(size.width, size.height * 0.45), roadPaint);
+    canvas.drawLine(Offset(0, size.height * 0.78),
+        Offset(size.width, size.height * 0.78), roadPaint);
+    canvas.drawLine(Offset(size.width * 0.25, 0),
+        Offset(size.width * 0.25, size.height), roadPaint);
+    canvas.drawLine(Offset(size.width * 0.68, 0),
+        Offset(size.width * 0.68, size.height), roadPaint);
 
     final start = Offset(size.width * 0.22, size.height * 0.78);
     final mid1 = Offset(size.width * 0.50, size.height * 0.78);

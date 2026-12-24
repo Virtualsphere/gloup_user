@@ -2,6 +2,12 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:tressy/core/router/salon_links.dart';
+import 'package:tressy/features/home/presentation/widgets/home_upcoming_booking_banner.dart';
+import 'package:tressy/features/home/presentation/widgets/no_salons_nearby_view.dart';
+import 'package:tressy/features/bookings/domain/entities/appointment_entity.dart';
+import 'package:tressy/features/bookings/presentation/widgets/booking_formatters.dart';
+import 'package:tressy/core/router/tab_events.dart';
 import 'package:tressy/shared/widgets/voice_search_sheet.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -94,8 +100,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _homeDataRequested = false;
   bool _pendingReviewChecked = false;
   PendingReview? _pendingRateVisit;
+  final Set<int> _dismissedBookingBanners = {};
   LocationProvider? _locationProvider;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  StreamSubscription<dynamic>? _appointmentsSub;
   bool _offline = false;
 
   @override
@@ -104,6 +112,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _watchConnectivity();
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
+    TabEvents.taps.addListener(_onTabTapped);
+    SalonLinks.pending.addListener(_openLinkedSalon);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openLinkedSalon());
     _loadPopularServices();
     _loadCategoriesIfNeeded();
     _getCurrentLocation().whenComplete(() async {
@@ -111,9 +122,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await _maybeShowWelcomeOffer();
     });
     _checkPendingReviews();
-    SessionLifecycleManager.instance.sessionEpoch.addListener(_onSessionEpochChanged);
+    if (sl.isRegistered<AppointmentsBloc>()) {
+      _appointmentsSub = sl<AppointmentsBloc>().stream.listen((_) {
+        if (mounted) setState(() {});
+      });
+      if (LocalStorageService.isLoggedIn) {
+        sl<AppointmentsBloc>().add(const LoadAppointmentsEvent());
+      }
+    }
+    SessionLifecycleManager.instance.sessionEpoch
+        .addListener(_onSessionEpochChanged);
     PostBookingStore.pending.addListener(_onPostBookingPending);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onPostBookingPending());
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _onPostBookingPending());
   }
 
   void _onSessionEpochChanged() {
@@ -425,8 +446,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // Root navigator: Select a location covers the bottom menu (Figma 21b).
     final result = await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
-        builder: (context) =>
-            LocationPage(autoFetchCurrentLocation: askForGps),
+        builder: (context) => LocationPage(autoFetchCurrentLocation: askForGps),
       ),
     );
 
@@ -625,7 +645,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             sw.elapsedMilliseconds < 250) {
           systemDialogSuppressed = await _isLocationPermanentlyDenied();
         }
-        if (permission == LocationPermission.denied && !systemDialogSuppressed) {
+        if (permission == LocationPermission.denied &&
+            !systemDialogSuppressed) {
           await _setChennaiDefault();
           debugPrint('Location permission denied');
           return;
@@ -657,12 +678,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         setState(() => _locationBlocked = false);
       }
 
-      // Get current position
-      Position position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      // Get current position. High accuracy can take minutes (or never answer)
+      // indoors, which left Home on the Chennai default until the user tapped
+      // "Use my location": ask for a balanced fix with a time limit and fall
+      // back to the last known position.
+      Position position;
+      try {
+        position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 12),
+          ),
+        );
+      } catch (_) {
+        final lastKnown = await Geolocator.getLastKnownPosition();
+        if (lastKnown == null) rethrow;
+        position = lastKnown;
+      }
 
       debugPrint('Got position: ${position.latitude}, ${position.longitude}');
 
@@ -695,15 +727,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             area: area,
             silent: true, // Don't show toast for GPS updates
           );
+        } else {
+          await locationProvider.updateLocation(
+            latitude: position.latitude,
+            longitude: position.longitude,
+            city: '',
+            area: 'Current location',
+            silent: true,
+          );
         }
       } catch (e) {
         debugPrint('Error getting address: $e');
-        // Keep existing location on error
+        // No address (geocoder offline or missing): the position is still right,
+        // so use it. Keeping the old coordinates left Home on Chennai.
+        await locationProvider.updateLocation(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          city: '',
+          area: 'Current location',
+          silent: true,
+        );
       }
 
-      setState(() {
-        _isLoadingLocation = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoadingLocation = false;
+        });
+      }
 
       // Reload home data with new coordinates
       _homeBloc.add(LoadAllHomeDataEvent(
@@ -878,10 +928,83 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         .removeListener(_onSessionEpochChanged);
     PostBookingStore.pending.removeListener(_onPostBookingPending);
     _locationProvider?.removeListener(_onLocationToastChanged);
+    TabEvents.taps.removeListener(_onTabTapped);
+    SalonLinks.pending.removeListener(_openLinkedSalon);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _connectivitySub?.cancel();
+    _appointmentsSub?.cancel();
     super.dispose();
+  }
+
+  /// The next booking worth a countdown card (within 24 hours, not dismissed).
+  AppointmentEntity? get _bannerBooking {
+    if (!LocalStorageService.isLoggedIn || !sl.isRegistered<AppointmentsBloc>()) {
+      return null;
+    }
+    final upcoming = sl<AppointmentsBloc>().state.upcoming;
+    AppointmentEntity? best;
+    DateTime? bestStart;
+    for (final a in upcoming) {
+      if (_dismissedBookingBanners.contains(a.id)) continue;
+      if (HomeUpcomingBookingBanner.timeLeft(a) == null) continue;
+      final start = BookingFormatters.appointmentStart(a);
+      if (start == null) continue;
+      if (bestStart == null || start.isBefore(bestStart)) {
+        best = a;
+        bestStart = start;
+      }
+    }
+    return best;
+  }
+
+  /// No salons at this location: nearby areas that have salons, Change
+  /// location and Notify me (Figma 34).
+  Widget _buildNoSalonsNearby(BuildContext context) {
+    final loc = context.read<LocationProvider>();
+    return NoSalonsNearbyView(
+      area: loc.area,
+      city: loc.city,
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      onChangeLocation: _openLocationPicker,
+      onPickArea: (a) async {
+        await loc.updateLocation(
+          latitude: a.latitude,
+          longitude: a.longitude,
+          city: a.city,
+          area: a.area,
+          isManual: true,
+        );
+        if (!mounted) return;
+        _homeBloc.add(LoadAllHomeDataEvent(
+          latitude: a.latitude,
+          longitude: a.longitude,
+          gender: _gender.apiValue,
+          filters: _listFilters,
+        ));
+      },
+    );
+  }
+
+  /// A shared salon link was opened: show that salon.
+  void _openLinkedSalon() {
+    if (!mounted || SalonLinks.pending.value == null) return;
+    final id = SalonLinks.take();
+    if (id == null) return;
+    GoRouter.of(context).push(RouteNames.salonDetails, extra: {'salonId': id});
+  }
+
+  /// Tapping Home always opens the page at its starting section.
+  void _onTabTapped() {
+    final tap = TabEvents.taps.value;
+    if (tap == null || tap.index != 0 || !_scrollController.hasClients) return;
+    if (_scrollController.offset <= 0) return;
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _onScroll() {
@@ -955,254 +1078,308 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   removeTop: true,
                   child: Stack(
                     children: [
-              BlocBuilder<HomeBloc, HomeState>(
-                builder: (context, state) {
-                  return RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: CustomScrollView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    // Header: location, wallet, search, gender
-                    SliverToBoxAdapter(
-                      child: BlocBuilder<ProfileBloc, ProfileState>(
-                        builder: (context, profileState) {
-                          final wallet = LocalStorageService.isLoggedIn
-                              ? HomeHeader.formatWallet(
-                                  switch (profileState) {
-                                    ProfileLoaded(:final profile) =>
-                                      profile.wallet,
-                                    ProfileUpdating(:final profile) =>
-                                      profile.wallet,
-                                    ProfileUpdateSuccess(:final profile) =>
-                                      profile.wallet,
-                                    ProfileUpdateFailure(:final profile) =>
-                                      profile.wallet,
-                                    _ => null,
-                                  },
-                                )
-                              : null;
-                          return Consumer<LocationProvider>(
-                            builder: (context, locationProvider, _) {
-                              final area = locationProvider.area.trim();
-                              final city = locationProvider.city.trim();
-                              return HomeHeader(
-                                title: area.isNotEmpty ? area : city,
-                                subtitle: area.isNotEmpty && city.isNotEmpty
-                                    ? (_locationBlocked
-                                        ? '$city (set manually)'
-                                        : city)
-                                    : '',
-                                isLoadingLocation: _isLoadingLocation,
-                                onLocationTap: _openLocationPicker,
-                                walletLabel: wallet,
-                                onWalletTap: () =>
-                                    context.pushNamed(RouteNames.wallet),
-                                avatar: const HomeProfileAvatar(),
-                                onSearchTap: () => GoRouter.of(context)
-                                    .push(RouteNames.salonSearch),
-                                onMicTap: () async {
-                                  final spoken = await showVoiceSearch(context);
-                                  if (!context.mounted ||
-                                      spoken == null ||
-                                      spoken.trim().isEmpty) {
-                                    return;
-                                  }
-                                  GoRouter.of(context).push(
-                                    RouteNames.salonSearch,
-                                    extra: {'query': spoken.trim()},
-                                  );
-                                },
-                                gender: _gender,
-                                onGenderChanged: _onGenderChanged,
-                                banner: _locationBlocked
-                                    ? _buildLocationBlockedBanner(isDarkMode)
-                                    : null,
-                              );
-                            },
-                          );
-                        },
-                      ),
-                    ),
-
-                    // Hero banner carousel
-                    SliverToBoxAdapter(
-                      child: HomeHeroBanner(
-                        banners: state.carouselBanners,
-                        isLoading: state.isCarouselLoading,
-                        onBannerTap: (banner) {
-                          GoRouter.of(context).push(
-                            RouteNames.bannerOffers,
-                            extra: {
-                              'bannerId': banner.id,
-                              'bannerTitle': banner.name,
-                            },
-                          );
-                        },
-                      ),
-                    ),
-
-                    // "What are you looking for?" category grid
-                    SliverToBoxAdapter(
-                      child: BlocBuilder<CategoryBloc, CategoryState>(
-                        builder: (context, categoryState) => HomeCategoryGrid(
-                          categories: categoryState.categories,
-                          isLoading:
-                              categoryState.status == CategoryStatus.loading,
-                          error: categoryState.errorMessage,
-                          onRetry: () => context
-                              .read<CategoryBloc>()
-                              .add(const LoadCategoriesEvent()),
-                          onSeeAll: () => GoRouter.of(context).push(
-                            RouteNames.category,
-                            extra: const {
-                              'categoryName': 'All',
-                              'categoryIndex': 0,
-                            },
-                          ),
-                          onCategoryTap: (category, index) {
-                            GoRouter.of(context).push(
-                              RouteNames.category,
-                              extra: {
-                                'categoryName': category.label,
-                                'categoryIndex': index + 1,
-                                'categoryId': category.id,
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-
-                    // Popular services nearby (price + struck-through MRP)
-                    SliverToBoxAdapter(
-                      child: PopularServicesRail(
-                        services: _popularServiceItems,
-                        isLoading: _popularServicesLoading,
-                        onSeeAll: _openPopularServiceCategory,
-                        onServiceTap: (service) =>
-                            _openPopularServiceCategory(service: service),
-                      ),
-                    ),
-
-                    // "N salons around you" with filter chips
-                    SliverToBoxAdapter(
-                      child: SalonListHeader(
-                        key: _salonListKey,
-                        totalRecords: state.recommendedTotalRecords,
-                        // One "Sort: Nearest" button, as on Category and Search.
-                        showNearestChip: false,
-                        filters: _filters,
-                        onChanged: _onFiltersChanged,
-                        onSortTap: _openSort,
-                        onFiltersTap: _openFilters,
-                      ),
-                    ),
-
-                    SliverToBoxAdapter(child: SizedBox(height: 16.h)),
-
-                    // Vertical Full-Width Salon Cards with infinite scroll
-                    state.isRecommendedSalonsLoading &&
-                            state.recommendedSalons.isEmpty
-                        ? SliverPadding(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: HomeDesignTokens.screenGutter.w),
-                            sliver: SliverList(
-                              delegate: SliverChildBuilderDelegate(
-                                (context, index) => Padding(
-                                  padding: EdgeInsets.only(bottom: 16.h),
-                                  child: HomeShimmers
-                                      .buildVerticalSalonCardShimmer(context),
+                      BlocBuilder<HomeBloc, HomeState>(
+                        builder: (context, state) {
+                          return RefreshIndicator(
+                            onRefresh: _refresh,
+                            child: CustomScrollView(
+                              controller: _scrollController,
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              slivers: [
+                                // Header: location, wallet, search, gender
+                                SliverToBoxAdapter(
+                                  child: BlocBuilder<ProfileBloc, ProfileState>(
+                                    builder: (context, profileState) {
+                                      final wallet =
+                                          LocalStorageService.isLoggedIn
+                                              ? HomeHeader.formatWallet(
+                                                  switch (profileState) {
+                                                    ProfileLoaded(
+                                                      :final profile
+                                                    ) =>
+                                                      profile.wallet,
+                                                    ProfileUpdating(
+                                                      :final profile
+                                                    ) =>
+                                                      profile.wallet,
+                                                    ProfileUpdateSuccess(
+                                                      :final profile
+                                                    ) =>
+                                                      profile.wallet,
+                                                    ProfileUpdateFailure(
+                                                      :final profile
+                                                    ) =>
+                                                      profile.wallet,
+                                                    _ => null,
+                                                  },
+                                                )
+                                              : null;
+                                      return Consumer<LocationProvider>(
+                                        builder:
+                                            (context, locationProvider, _) {
+                                          final area =
+                                              locationProvider.area.trim();
+                                          final city =
+                                              locationProvider.city.trim();
+                                          return HomeHeader(
+                                            title:
+                                                area.isNotEmpty ? area : city,
+                                            subtitle: area.isNotEmpty &&
+                                                    city.isNotEmpty
+                                                ? (_locationBlocked
+                                                    ? '$city (set manually)'
+                                                    : city)
+                                                : '',
+                                            isLoadingLocation:
+                                                _isLoadingLocation,
+                                            onLocationTap: _openLocationPicker,
+                                            walletLabel: wallet,
+                                            onWalletTap: () => context
+                                                .pushNamed(RouteNames.wallet),
+                                            avatar: const HomeProfileAvatar(),
+                                            onSearchTap: () =>
+                                                GoRouter.of(context).push(
+                                                    RouteNames.salonSearch),
+                                            onMicTap: () async {
+                                              final spoken =
+                                                  await showVoiceSearch(
+                                                      context);
+                                              if (!context.mounted ||
+                                                  spoken == null ||
+                                                  spoken.trim().isEmpty) {
+                                                return;
+                                              }
+                                              GoRouter.of(context).push(
+                                                RouteNames.salonSearch,
+                                                extra: {'query': spoken.trim()},
+                                              );
+                                            },
+                                            gender: _gender,
+                                            onGenderChanged: _onGenderChanged,
+                                            banner: _locationBlocked
+                                                ? _buildLocationBlockedBanner(
+                                                    isDarkMode)
+                                                : null,
+                                          );
+                                        },
+                                      );
+                                    },
+                                  ),
                                 ),
-                                childCount: 3,
-                              ),
-                            ),
-                          )
-                        : state.recommendedSalons.isEmpty
-                            ? SliverToBoxAdapter(
-                                child: Padding(
-                                  padding: EdgeInsets.all(AppSizes.paddingXL),
-                                  child: Center(
-                                    child: Text(
-                                      _filters.activeCount > 0 ||
-                                              _filters.sort !=
-                                                  SalonSort.relevance
-                                          ? 'No salons match these filters'
-                                          : 'No salons found nearby',
+
+                                // Hero banner carousel
+                                SliverToBoxAdapter(
+                                  child: HomeHeroBanner(
+                                    banners: state.carouselBanners,
+                                    isLoading: state.isCarouselLoading,
+                                    onBannerTap: (banner) {
+                                      GoRouter.of(context).push(
+                                        RouteNames.bannerOffers,
+                                        extra: {
+                                          'bannerId': banner.id,
+                                          'bannerTitle': banner.name,
+                                        },
+                                      );
+                                    },
+                                  ),
+                                ),
+
+                                // "What are you looking for?" category grid
+                                SliverToBoxAdapter(
+                                  child:
+                                      BlocBuilder<CategoryBloc, CategoryState>(
+                                    builder: (context, categoryState) =>
+                                        HomeCategoryGrid(
+                                      categories: categoryState.categories,
+                                      isLoading: categoryState.status ==
+                                          CategoryStatus.loading,
+                                      error: categoryState.errorMessage,
+                                      onRetry: () => context
+                                          .read<CategoryBloc>()
+                                          .add(const LoadCategoriesEvent()),
+                                      onSeeAll: () => GoRouter.of(context).push(
+                                        RouteNames.category,
+                                        extra: const {
+                                          'categoryName': 'All',
+                                          'categoryIndex': 0,
+                                        },
+                                      ),
+                                      onCategoryTap: (category, index) {
+                                        GoRouter.of(context).push(
+                                          RouteNames.category,
+                                          extra: {
+                                            'categoryName': category.label,
+                                            'categoryIndex': index + 1,
+                                            'categoryId': category.id,
+                                          },
+                                        );
+                                      },
                                     ),
                                   ),
                                 ),
-                              )
-                            : SliverPadding(
-                                padding: EdgeInsets.symmetric(
-                                    horizontal:
-                                        HomeDesignTokens.screenGutter.w),
-                                sliver: SliverList(
-                                  delegate: SliverChildBuilderDelegate(
-                                    (context, index) {
-                                      final salon =
-                                          state.recommendedSalons[index];
-                                      return Padding(
-                                        padding: EdgeInsets.only(bottom: 16.h),
-                                        child: HomeSalonCard(
-                                          salon: salon,
-                                          onTap: () {
-                                            GoRouter.of(context).push(
-                                              RouteNames.salonDetails,
-                                              extra: {
-                                                'salonId': salon.id,
-                                                'salonName': salon.salonName,
-                                              },
-                                            );
-                                          },
-                                        ),
-                                      );
-                                    },
-                                    childCount: state.recommendedSalons.length,
+
+                                // Popular services nearby (price + struck-through MRP)
+                                SliverToBoxAdapter(
+                                  child: PopularServicesRail(
+                                    services: _popularServiceItems,
+                                    isLoading: _popularServicesLoading,
+                                    onSeeAll: _openPopularServiceCategory,
+                                    onServiceTap: (service) =>
+                                        _openPopularServiceCategory(
+                                            service: service),
                                   ),
                                 ),
-                              ),
 
-                    // Loading indicator for infinite scroll
-                    if (state.isLoadingMoreRecommended)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.all(AppSizes.paddingM),
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                isDarkMode
-                                    ? AppColors.primaryDark
-                                    : AppColors.primary,
-                              ),
+                                // "N salons around you" with filter chips
+                                SliverToBoxAdapter(
+                                  child: SalonListHeader(
+                                    key: _salonListKey,
+                                    totalRecords: state.recommendedTotalRecords,
+                                    // One "Sort: Nearest" button, as on Category and Search.
+                                    showNearestChip: false,
+                                    showQuickPicks: true,
+                                    filters: _filters,
+                                    onChanged: _onFiltersChanged,
+                                    onSortTap: _openSort,
+                                    onFiltersTap: _openFilters,
+                                  ),
+                                ),
+
+                                SliverToBoxAdapter(
+                                    child: SizedBox(height: 16.h)),
+
+                                // Vertical Full-Width Salon Cards with infinite scroll
+                                state.isRecommendedSalonsLoading &&
+                                        state.recommendedSalons.isEmpty
+                                    ? SliverPadding(
+                                        padding: EdgeInsets.symmetric(
+                                            horizontal: HomeDesignTokens
+                                                .screenGutter.w),
+                                        sliver: SliverList(
+                                          delegate: SliverChildBuilderDelegate(
+                                            (context, index) => Padding(
+                                              padding:
+                                                  EdgeInsets.only(bottom: 16.h),
+                                              child: HomeShimmers
+                                                  .buildVerticalSalonCardShimmer(
+                                                      context),
+                                            ),
+                                            childCount: 3,
+                                          ),
+                                        ),
+                                      )
+                                    : state.recommendedSalons.isEmpty
+                                        ? SliverToBoxAdapter(
+                                            child: _filters.activeCount > 0 ||
+                                                    _filters.sort !=
+                                                        SalonSort.relevance
+                                                ? Padding(
+                                                    padding: EdgeInsets.all(
+                                                        AppSizes.paddingXL),
+                                                    child: const Center(
+                                                      child: Text(
+                                                          'No salons match these filters'),
+                                                    ),
+                                                  )
+                                                : _buildNoSalonsNearby(context),
+                                          )
+                                        : SliverPadding(
+                                            padding: EdgeInsets.symmetric(
+                                                horizontal: HomeDesignTokens
+                                                    .screenGutter.w),
+                                            sliver: SliverList(
+                                              delegate:
+                                                  SliverChildBuilderDelegate(
+                                                (context, index) {
+                                                  final salon = state
+                                                      .recommendedSalons[index];
+                                                  return Padding(
+                                                    padding: EdgeInsets.only(
+                                                        bottom: 16.h),
+                                                    child: HomeSalonCard(
+                                                      salon: salon,
+                                                      onTap: () {
+                                                        GoRouter.of(context)
+                                                            .push(
+                                                          RouteNames
+                                                              .salonDetails,
+                                                          extra: {
+                                                            'salonId': salon.id,
+                                                            'salonName':
+                                                                salon.salonName,
+                                                          },
+                                                        );
+                                                      },
+                                                    ),
+                                                  );
+                                                },
+                                                childCount: state
+                                                    .recommendedSalons.length,
+                                              ),
+                                            ),
+                                          ),
+
+                                // Loading indicator for infinite scroll
+                                if (state.isLoadingMoreRecommended)
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding:
+                                          EdgeInsets.all(AppSizes.paddingM),
+                                      child: Center(
+                                        child: CircularProgressIndicator(
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                            isDarkMode
+                                                ? AppColors.primaryDark
+                                                : AppColors.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+
+                                // Bottom spacing
+                                SliverToBoxAdapter(
+                                  child: SizedBox(
+                                    height: (_pendingRateVisit != null ||
+                                            _bannerBooking != null)
+                                        ? 84.h
+                                        : 24.h,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      if (_pendingRateVisit != null)
+                        Positioned(
+                          left: 16.w,
+                          right: 16.w,
+                          bottom: 12.h,
+                          child: HomeRatePromptBanner(
+                            pendingReview: _pendingRateVisit!,
+                            onRate: _openRateVisitFlow,
+                            onDismiss: _dismissRateVisitPrompt,
+                          ),
+                        )
+                      else if (_bannerBooking != null)
+                        Positioned(
+                          left: 16.w,
+                          right: 16.w,
+                          bottom: 12.h,
+                          child: HomeUpcomingBookingBanner(
+                            appointment: _bannerBooking!,
+                            onView: () {
+                              GoRouter.of(context).go(RouteNames.bookings);
+                            },
+                            onDismiss: () => setState(
+                              () => _dismissedBookingBanners
+                                  .add(_bannerBooking!.id),
                             ),
                           ),
                         ),
-                      ),
-
-                    // Bottom spacing
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: _pendingRateVisit != null ? 84.h : 24.h,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-          if (_pendingRateVisit != null)
-            Positioned(
-              left: 16.w,
-              right: 16.w,
-              bottom: 12.h,
-              child: HomeRatePromptBanner(
-                pendingReview: _pendingRateVisit!,
-                onRate: _openRateVisitFlow,
-                onDismiss: _dismissRateVisitPrompt,
-              ),
-            ),
-        ],
+                    ],
                   ),
                 ),
               ),
