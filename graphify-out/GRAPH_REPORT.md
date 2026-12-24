@@ -1,17 +1,17 @@
-# Graph Report - gloup_user  (2026-12-20)
+# Graph Report - gloup_user  (2026-12-24)
 
 ## Corpus Check
-- 554 files · ~500,869 words
+- 561 files · ~509,505 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 78 file(s) not represented in the graph (top: (none) 14, .xml 14, .plist 8)
 
 ## Summary
-- 8259 nodes · 13246 edges · 351 communities (296 shown, 55 thin omitted)
+- 8371 nodes · 13373 edges · 366 communities (305 shown, 61 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 116 edges (avg confidence: 0.87)
 - Token cost: 368,596 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f63b29b5`
+- Built from commit: `9d2f078c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,10 +19,10 @@
 - App Size Constants
 - StatelessWidget
 - App Color Palette
-- package:tressy/shared/extensions/context_extensions.dart
+- package:flutter/material.dart
 - Location Picker Page
 - salon_search_page_test.dart
-- slot_remote_datasource.dart
+- main.dart
 - App Icon Constants
 - API Route Constants
 - Firebase Push Notifications
@@ -36,7 +36,7 @@
 - Service Card Widget
 - Home Page
 - Jira test tickets: backend hardening release (uat 13e6996)
-- double?
+- salon_network_image.dart
 - Custom Text Field
 - injection_container.dart
 - Confirm Location Page
@@ -45,18 +45,18 @@
 - Map Marker Models
 - Salon Detail Entity
 - JSON Key Constants
-- popular_services_rail.dart
+- salon_gallery_section.dart
 - Home BLoC
 - dart:async
 - ProfileBloc
 - Route Names
-- force_update_service.dart
+- package:tressy/core/di/injection_container.dart
 - App Strings
 - my_profile.dart
 - TaskSphere tickets (Gloup Testing list)
-- booking_details_page.dart
+- category_salon_row.dart
 - profile_page.dart
-- package:tressy/core/network/network_info.dart
+- auth_repository_impl.dart
 - category_page.dart
 - Salon Card Widget
 - package:tressy/core/error/failures.dart
@@ -72,14 +72,13 @@
 - Custom Button
 - Gender Toggle Widget
 - Misc
-- explore_page.dart
 - Location Required Dialog
 - salon_search_page.dart
 - Order Bloc
 - Salon Details Page
 - login_page_test.dart
 - Context Extensions
-- VoidCallback
+- VoidCallback?
 - banner_offer_entity.dart
 - auth_bloc.dart
 - Appointment Model
@@ -92,11 +91,11 @@
 - salon_details_sections.dart
 - Appointment Entity
 - category_page.dart
-- package:tressy/core/di/injection_container.dart
+- pending_payment_store.dart
 - Validators
 - slot_booking_page.dart
 - About You Page
-- favorites_event.dart
+- no_salons_nearby_view.dart
 - Map Marker Entities
 - Slot State
 - Home Design Tokens
@@ -107,12 +106,12 @@
 - home_salon_card.dart
 - scrollable_calendar.dart
 - App Launch Bloc
-- AppLaunchRepository
+- app_launch_bloc_test.dart
 - Home Models
 - Favorites Repository Impl
 - wallet.dart
-- main.dart
-- slot_entity.dart
+- widget_test_helpers.dart
+- String?
 - Dio Network Client
 - Architecture
 - app_lifecycle_architecture_test.dart
@@ -121,8 +120,8 @@
 - Home State
 - support.dart
 - Profile Entity
-- package:tressy/core/utils/local_storage_service.dart
-- order_entity.dart
+- package:tressy/core/constants/api_routes.dart
+- Production deployment plan: backend (UAT → main) and user app
 - booking_for_card.dart
 - Service Ticker
 - billing_summary_card.dart
@@ -131,11 +130,11 @@
 - App Launch Event
 - dependencies
 - welcome_offer.dart
-- filter_state.dart
+- int?
 - notifications_page.dart
 - Salon Entity
 - login_bottom_sheet.dart
-- review_data.dart
+- banner_offer_hero.dart
 - banner_offer_page.dart
 - Feature Catalog
 - User Booking Sequence
@@ -144,19 +143,19 @@
 - app_lifecycle_coordinator.dart
 - reschedule_booking_page.dart
 - search_remote_datasource.dart
-- appointments_repository_impl.dart
+- appointments_bloc.dart
 - add_person_bottom_sheet.dart
 - User Architecture
 - Phone Input Field
 - order_state.dart
 - favorites_page.dart
-- qa_bug_fixes_test.dart
-- coupon_applied_dialog.dart
+- package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart
+- cancel_booking_page.dart
 - Appointment Lifecycle
 - Auth Entity
 - Social Auth Service
-- RouteNames.home
-- package:dio/dio.dart
+- review_data.dart
+- interceptor.dart
 - Home Entity
 - State
 - custom_snackbar.dart
@@ -171,10 +170,10 @@
 - Risks And Tech Debt
 - Salon Details Page Cubit
 - presence_heartbeat_service.dart
-- settings.dart
-- category_repository_impl.dart
+- build
+- custom_drop_downs.dart
 - category_state.dart
-- package:tressy/features/home/domain/entities/filter_state.dart
+- category_subtypes.dart
 - invite_and_earn.dart
 - reason_prompt_sheet.dart
 - filters_sheet.dart
@@ -183,7 +182,7 @@
 - salon_header_section.dart
 - review_booking_summary_card.dart
 - banner_offer_state.dart
-- bool get
+- home_rate_prompt_banner.dart
 - onboarding_page.dart
 - C4 Containers
 - Glossary
@@ -194,14 +193,14 @@
 - post_booking_sheet.dart
 - package:google_fonts/google_fonts.dart
 - search_bloc.dart
-- AuthBloc
+- order_entity.dart
 - Navigation And Deep Links
 - otp_page.dart
 - Architecture (2)
 - Api Exception
 - get_salons_usecase.dart
 - App Launch State
-- Color
+- upcoming_booking_card.dart
 - gloup_flash_card.dart
 - services_filter_sheet.dart
 - Widget
@@ -211,28 +210,28 @@
 - payment_pending_view.dart
 - Build, Release, and Deployment
 - salon_header_section_test.dart
-- package:tressy/core/utils/json_parse.dart
+- get_top_salons_usecase.dart
 - salon_reviews_section.dart
 - booking_confirmed_route_card.dart
 - static const String
-- Service Category Model
+- custom_search_field.dart
 - Design per item
-- selected_services_card.dart
+- login_required_widget.dart
 - salon_details_bottom_bar.dart
 - notification_routes.dart
 - home_header.dart
 - salon_list_header.dart
 - Architecture (3)
-- List
+- Map
 - payment_failed_page.dart
 - theme_provider.dart
 - App Launch Status
 - FlutterWindow
-- explore_state.dart
+- settings.dart
 - LocationProvider
-- salon_detail_state.dart
-- category_salon_row.dart
-- auth_remote_datasource.dart
+- slot_repository_impl.dart
+- salon_info_card.dart
+- package:tressy/core/services/app_analytics_service.dart
 - order_model.dart
 - App Architecture
 - Home Redesign Requirements (2)
@@ -240,9 +239,9 @@
 - voice_search_sheet.dart
 - login_page.dart
 - Image Url Resolver
-- SearchBloc
+- double?
 - cancellation_policy.dart
-- location_access_page.dart
+- selected_services_card.dart
 - package:flutter_screenutil/flutter_screenutil.dart
 - invite_and_earn.dart
 - custom_image.dart
@@ -253,15 +252,15 @@
 - dev_info.dart
 - package:go_router/go_router.dart
 - GeneratedPluginRegistrant.swift
-- package:flutter_svg/flutter_svg.dart
+- Color
 - services_at_49_section.dart
-- String?
+- salon_detail_state.dart
 - category_image_resolver.dart
 - win32_window.cpp
 - add_more_services_sheet.dart
 - favorites_remote_datasource.dart
 - MainActivity.java
-- salon_badges_row.dart
+- package:tressy/shared/extensions/context_extensions.dart
 - app_launch_flow_page.dart
 - guest_repository_impl.dart
 - utils.cpp
@@ -269,21 +268,20 @@
 - .Create
 - FlutterWindow::OnCreate
 - package:flutter_bloc/flutter_bloc.dart
-- coupon_repository_impl.dart
+- package:tressy/core/error/failures.dart
 - banner_offer_remote_datasource.dart
 - BannerOfferBloc
 - Architecture (6)
 - pubspec.yaml
-- build
-- review_card.dart
+- OrderEntity
+- package:google_fonts/google_fonts.dart
 - flutter_native_splash
 - manifest.json
 - package:intl/intl.dart
 - profile_repository_impl.dart
-- empty_widget.dart
+- route_preview_map.dart
 - zeno_pay_banner.dart
 - .MessageHandler
-- category_page_test.dart
 - SendOtpEvent
 - themes.dart
 - dev_dependencies
@@ -295,43 +293,53 @@
 - RegisterGeneratedPlugins
 - RunnerTests
 - AppDelegate
-- service_item_widget.dart
 - MainActivity.kt
 - shorebird_patch_all.sh
 - CLAUDE.md
-- category_remote_datasource.dart
-- auth_repository_impl.dart
+- custom_dialogues.dart
 - flutter
 - local_testing.sh
 - setup-uat-github-secrets.sh
 - home_salon_list_test.dart
-- salon_detail_repository_impl.dart
+- route_service.dart
 - filters_sheet_test.dart
-- custom_rating_bar.dart
-- salon_details_page_state.dart
-- widget_test_helpers.dart
-- package:tressy/core/constants/api_routes.dart
+- CategoryBloc
+- package:tressy/core/network/api_exception.dart
 - Location Selection Design Validation & Fix Summary (Figma `135-2`)
-- WidgetsBindingObserver
-- review_topics_test.dart
-- favorites_feature_flags.dart
+- main_scaffold.dart
+- DateTime
+- hd_cached_network_image.dart
 - banner_offer_bloc.dart
 - @visibleForTesting
 - RouteNames.salonDetails
 - duration_utils.dart
-- favorite_salon_card.dart
-- OrderEntity
+- home_upcoming_booking_banner.dart
 - AppointmentsBloc
-- app_launch_failure_view.dart
+- package:flutter/material.dart
 - static const
-- profile_remote_datasources.dart
-- access_token_migration_test.dart
+- location_widget.dart
+- category_image.dart
+- CustomPainter
+- failures.dart
+- package:tressy/features/bookings/domain/entities/appointment_entity.dart
 - auth_session_manager.dart
-- _openPoliciesSheet
-- _LocationPageState
+- profile_appbar.dart
+- booking_details_page.dart
+- Prompts for the deployment agent
+- custom_indicator.dart
+- _buildTypingSuggestions
+- responsive_ellipsis_text.dart
+- strings.dart
+- salon_links.dart
+- tab_events.dart
+- banner_offer_event.dart
+- favorite_model.dart
+- favorites_list_model.dart
+- app_launch_repository.dart
+- _ServicesAt49PageState
 
 ## God Nodes (most connected - your core abstractions)
-1. `LocationProvider` - 84 edges
+1. `LocationProvider` - 76 edges
 2. `ProfileBloc` - 63 edges
 3. `dependencies` - 55 edges
 4. `DioClient` - 41 edges
@@ -345,14 +353,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `_RecordedDio` --inherits--> `DioClient`  [EXTRACTED]
   test/features/banner_offers/banner_offer_live_data_test.dart → lib/core/network/dio_client.dart
-- `main` --calls--> `SendOtpEvent`  [EXTRACTED]
-  test/features/auth/login_page_test.dart → lib/features/auth/presentation/bloc/auth_event.dart
-- `_FakeCategoryRepo` --implements--> `CategoryRepository`  [EXTRACTED]
-  test/features/category/category_page_test.dart → lib/features/category/domain/repositories/category_repository.dart
-- `_FakeSalonRepo` --implements--> `SalonRepository`  [EXTRACTED]
-  test/features/category/category_page_test.dart → lib/shared/domain/repositories/salon_repository.dart
-- `_FakeSalonRepo` --implements--> `SalonRepository`  [EXTRACTED]
-  test/features/salon_details/salon_header_section_test.dart → lib/shared/domain/repositories/salon_repository.dart
+- `MockFavoritesBloc` --implements--> `FavoritesBloc`  [EXTRACTED]
+  test/features/profile/account_wallet_support_test.dart → lib/features/favorites/presentation/bloc/favorites_bloc.dart
+- `MockFavoritesBloc` --implements--> `FavoritesBloc`  [EXTRACTED]
+  test/helpers/widget_test_helpers.dart → lib/features/favorites/presentation/bloc/favorites_bloc.dart
+- `MockAuthBloc` --implements--> `AuthBloc`  [EXTRACTED]
+  test/features/auth/login_page_test.dart → lib/features/auth/presentation/bloc/auth_bloc.dart
+- `MockAuthBloc` --implements--> `AuthBloc`  [EXTRACTED]
+  test/features/auth/otp_page_test.dart → lib/features/auth/presentation/bloc/auth_bloc.dart
 
 ## Import Cycles
 - None detected.
@@ -376,35 +384,35 @@
 - **Booking Price Breakdown Inputs** — docs_architecture_08_data_flows_bookingpricecalculator, docs_architecture_16_glossary_payable_price, docs_architecture_16_glossary_original_price_mrp, docs_architecture_16_glossary_coupon, docs_architecture_16_glossary_platform_fee, docs_architecture_16_glossary_gloup_cash [INFERRED 0.85]
 - **Session Authentication Lifecycle** — docs_architecture_07_networking_and_auth_authinterceptor, docs_architecture_03_c4_containers_localstorageservice, docs_architecture_10_local_storage_and_caching_fluttersecurestorage, docs_architecture_10_local_storage_and_caching_token_migration, docs_architecture_02_c4_context_userauth_header, docs_architecture_07_networking_and_auth_presence_heartbeat [INFERRED 0.85]
 
-## Communities (351 total, 55 thin omitted)
+## Communities (366 total, 61 thin omitted)
 
 ### Community 0 - "App Size Constants"
 Cohesion: 0.02
 Nodes (103): appBarElevation, appBarHeight, AppSizes, borderWidth, borderWidthSmall, borderWidthThick, borderWidthThin, bottomNavHeight (+95 more)
 
 ### Community 1 - "StatelessWidget"
-Cohesion: 0.02
-Nodes (117): build, campaign, _CircleActionBtn, _CollageFrame, _computeRemaining, _CountdownBox, _CountdownColon, _countdownTimer (+109 more)
+Cohesion: 0.03
+Nodes (86): build, Cancellation, _CancellationContent, _launchWebsite, _WebsiteLinkText, build, Faq, _FaqContent (+78 more)
 
 ### Community 2 - "App Color Palette"
 Cohesion: 0.02
 Nodes (83): accent, accentLight, AppColors, background, backgroundDark, black, border, borderColor (+75 more)
 
-### Community 3 - "package:tressy/shared/extensions/context_extensions.dart"
-Cohesion: 0.02
-Nodes (93): AppLaunchHomeSkeletonView, build, _buildNavItem, locality, AppleSignInButton, build, isLoading, onPressed (+85 more)
+### Community 3 - "package:flutter/material.dart"
+Cohesion: 0.03
+Nodes (64): AppleSignInButton, build, isLoading, onPressed, text, build, GoogleSignInButton, isLoading (+56 more)
 
 ### Community 4 - "Location Picker Page"
 Cohesion: 0.02
-Nodes (81): autoFetchCurrentLocation, background, build, _buildAddAddressRow, _buildCurrentLocationRow, _buildDefaultContent, _buildHeader, _buildIssueCard (+73 more)
+Nodes (83): autoFetchCurrentLocation, background, build, _buildAddAddressRow, _buildCurrentLocationRow, _buildDefaultContent, _buildHeader, _buildIssueCard (+75 more)
 
 ### Community 5 - "salon_search_page_test.dart"
-Cohesion: 0.05
-Nodes (35): favorites, FavoritesListModel, fromJson, message, status, success, toJson, dioClient (+27 more)
+Cohesion: 0.06
+Nodes (30): dioClient, getStoresByCategory, getTopCategories, _handleDioException, ServiceDiscoveryDataSource, ServiceDiscoveryDataSourceImpl, homeBloc, main (+22 more)
 
-### Community 6 - "slot_remote_datasource.dart"
-Cohesion: 0.20
-Nodes (9): _asList, _asStringKeyedMap, dioClient, getSlotStatus, getStoreHolidays, _handleDioException, _parseSlots, SlotRemoteDataSource (+1 more)
+### Community 6 - "main.dart"
+Cohesion: 0.07
+Nodes (21): _isGloupBackend, _isUnauthorizedResponse, onError, onRequest, _shouldForceLogout, AppLaunchLocalDataSource, AppLaunchLocalDataSourceImpl, isFirstOpen (+13 more)
 
 ### Community 7 - "App Icon Constants"
 Cohesion: 0.03
@@ -435,40 +443,40 @@ Cohesion: 0.06
 Nodes (33): 1. The load we are planning for, 2. Contract freeze (what we must never change), 3. Findings, ranked, 4. Target architecture, 5. Roadmap, 6. Capacity targets (to confirm with load tests), 7. Quick wins, in order (each under a day), 8. What to measure first (so the roadmap follows facts) (+25 more)
 
 ### Community 14 - "Booking Details Bottom Sheet"
-Cohesion: 0.04
-Nodes (43): BookingContactDetails, _BookingDetailsBottomSheet, _BookingDetailsBottomSheetState, build, _buildGenderSelector, controller, createState, dispose (+35 more)
+Cohesion: 0.05
+Nodes (41): BookingContactDetails, build, _buildGenderSelector, controller, createState, dispose, email, _emailCtrl (+33 more)
 
 ### Community 15 - "Add Address Page"
 Cohesion: 0.04
 Nodes (50): AddAddressPage, _AddAddressPageState, _AddressField, AddressFromCoordsResolver, addressResolver, _area, build, _buildForm (+42 more)
 
 ### Community 16 - "Home Repository & Use Cases"
-Cohesion: 0.05
-Nodes (36): dataSource, getCarouselBanners, getPopularServices, getTopSalons, HomeRepositoryImpl, networkInfo, getCarouselBanners, getPopularServices (+28 more)
+Cohesion: 0.08
+Nodes (22): dataSource, getCarouselBanners, getPopularServices, getTopSalons, HomeRepositoryImpl, networkInfo, getCarouselBanners, getPopularServices (+14 more)
 
 ### Community 17 - "Service Card Widget"
 Cohesion: 0.05
 Nodes (40): brushFill, brushHeight, build, _buildServiceList, cardBase, cardGradient, cardHeight, cardOverlay (+32 more)
 
 ### Community 18 - "Home Page"
-Cohesion: 0.04
-Nodes (45): _blockedPromptShownThisSession, _checkPendingReviews, _connectivitySub, createState, didChangeAppLifecycleState, _dismissRateVisitPrompt, dispose, _fetchCurrentLocation (+37 more)
+Cohesion: 0.03
+Nodes (52): _appointmentsSub, _blockedPromptShownThisSession, _checkPendingReviews, _connectivitySub, createState, didChangeAppLifecycleState, _dismissedBookingBanners, _dismissRateVisitPrompt (+44 more)
 
 ### Community 19 - "Jira test tickets: backend hardening release (uat 13e6996)"
 Cohesion: 0.06
 Nodes (32): AUT-1: Account changes take effect immediately despite the auth cache, AUT-2: Heartbeat and analytics sessions still behave, BKG-1: Slot capacity cannot be exceeded under simultaneous bookings, BKG-2: Single-use coupon cannot be used on several pending orders, BKG-3: Coupon with usage_limit above 1 is enforced; real redemptions survive expiry, BKG-4: Pending-booking expiry job does not cancel a booking that was just paid, BKG-5: createorder response is unchanged for the app (regression), INF-1: Database indexes applied and queries use them (+24 more)
 
-### Community 20 - "double?"
-Cohesion: 0.04
-Nodes (40): build, isPrimary, LaunchActionButton, onPressed, title, width, apiCategories, build (+32 more)
+### Community 20 - "salon_network_image.dart"
+Cohesion: 0.13
+Nodes (13): borderRadius, build, cacheLogicalWidth, _errorPlaceholder, fit, height, imageUrl, _loadingPlaceholder (+5 more)
 
 ### Community 21 - "Custom Text Field"
 Cohesion: 0.05
 Nodes (32): build, child, controller, copyWith, CustomTextField, DecoratedInputBorder, dimensions, ExpiryDateFormatter (+24 more)
 
 ### Community 22 - "injection_container.dart"
-Cohesion: 0.06
-Nodes (16): initializeDependencies, sl, AuthInterceptor, LoggerInterceptor, getSlotStatus, getStoreHolidays, networkInfo, remoteDataSource (+8 more)
+Cohesion: 0.05
+Nodes (21): initializeDependencies, sl, AuthInterceptor, delete, _dio, _handleDioException, patch, post (+13 more)
 
 ### Community 23 - "Confirm Location Page"
 Cohesion: 0.05
@@ -476,7 +484,7 @@ Nodes (38): _handleContinue, _area, _blue, _border, build, _buildChip, _buildCon
 
 ### Community 24 - "Local Storage Service"
 Cohesion: 0.04
-Nodes (49): _accessTokenCacheReady, authRevision, _cachedAccessToken, choseGuestMode, clearAll, clearDismissedPendingReviews, clearSession, clearTokens (+41 more)
+Nodes (50): _accessTokenCacheReady, authRevision, _cachedAccessToken, choseGuestMode, clearAll, clearDismissedPendingReviews, clearSession, clearTokens (+42 more)
 
 ### Community 25 - "Salon Detail Design Tokens"
 Cohesion: 0.05
@@ -488,35 +496,35 @@ Nodes (38): avgRating, bounds, categoryId, ClusterBoundsModel, clusteringEnabled
 
 ### Community 27 - "Salon Detail Entity"
 Cohesion: 0.04
-Nodes (52): BannerOfferResponseEntity, CampaignPerkEntity, about, address, AmbientEntity, ambients, category, categoryImage (+44 more)
+Nodes (54): BannerCampaignEntity, BannerOfferResponseEntity, CampaignPerkEntity, HomeState, about, address, AmbientEntity, ambients (+46 more)
 
 ### Community 28 - "JSON Key Constants"
 Cohesion: 0.05
 Nodes (37): address, averageRating, basicInfo, bookedDate, bookingDate, categoryId, commonData, data (+29 more)
 
-### Community 29 - "popular_services_rail.dart"
-Cohesion: 0.09
-Nodes (18): build, _card, isLoading, onSeeAll, onServiceTap, PopularServicesRail, services, _skeleton (+10 more)
+### Community 29 - "salon_gallery_section.dart"
+Cohesion: 0.10
+Nodes (16): barHeight, isCollapsed, isDarkMode, isFavorite, onShare, onToggleFavorite, SalonDetailsActionBar, build (+8 more)
 
 ### Community 30 - "Home BLoC"
-Cohesion: 0.08
-Nodes (33): getCarouselBannersUseCase, getPopularServicesUseCase, getSalonsUseCase, getTopSalonsUseCase, HomeBloc, _mapFailureToMessage, _onLoadAllHomeData, _onLoadCarouselBanners (+25 more)
+Cohesion: 0.09
+Nodes (31): AppLifecycleCoordinator, getCarouselBannersUseCase, getPopularServicesUseCase, getSalonsUseCase, getTopSalonsUseCase, HomeBloc, _mapFailureToMessage, _onLoadAllHomeData (+23 more)
 
 ### Community 31 - "dart:async"
-Cohesion: 0.07
-Nodes (19): AttributionService, _captureAttributionIfNeeded, initialize, instance, onUserLogin, _parseReferrerString, _parseUri, _prefKeyAttributionData (+11 more)
+Cohesion: 0.10
+Nodes (14): AttributionService, _captureAttributionIfNeeded, initialize, instance, onUserLogin, _parseReferrerString, _parseUri, _prefKeyAttributionData (+6 more)
 
 ### Community 32 - "ProfileBloc"
-Cohesion: 0.08
-Nodes (50): _contactFromBookingData, _promptForContactDetails, _requestProfileIfNeeded, _requestProfileIfNeeded, deleteProfileUseCase, getProfileUseCase, logoutUseCase, _mapFailureToMessage (+42 more)
+Cohesion: 0.07
+Nodes (53): _contactFromBookingData, _promptForContactDetails, _promptLoginAndRefresh, _requestProfileIfNeeded, _requestProfileIfNeeded, ProfileModel, ProfileEntity, deleteProfileUseCase (+45 more)
 
 ### Community 33 - "Route Names"
 Cohesion: 0.05
-Nodes (38): aboutYou, bannerOffers, bookings, cancellation, category, confirmLocation, devInfo, editProfile (+30 more)
+Nodes (37): aboutYou, bannerOffers, bookings, cancellation, category, confirmLocation, devInfo, editProfile (+29 more)
 
-### Community 34 - "force_update_service.dart"
+### Community 34 - "package:tressy/core/di/injection_container.dart"
 Cohesion: 0.06
-Nodes (20): FeatureFlags, init, _keyPartnerV2Ready, _partnerV2Ready, refresh, appVersion, AppVersionService, cleanVersion (+12 more)
+Nodes (19): FeatureFlags, init, _keyPartnerV2Ready, _partnerV2Ready, refresh, appVersion, AppVersionService, cleanVersion (+11 more)
 
 ### Community 35 - "App Strings"
 Cohesion: 0.06
@@ -530,33 +538,33 @@ Nodes (30): _anniversaryController, build, _calculatedAge, createState, dispose,
 Cohesion: 0.06
 Nodes (32): Account changes take effect immediately despite the auth cache, Admin payout cannot overdraw a salon wallet, App callback and webhook finish a booking identically, exactly once, Background queue and worker, Concurrent wallet use never goes negative or loses money, Coupon with usage_limit above 1 is enforced; real redemptions survive expiry, createorder response is unchanged for the app (regression), Cron jobs run once with several API instances (+24 more)
 
-### Community 38 - "booking_details_page.dart"
-Cohesion: 0.08
-Nodes (21): active, appointment, BookingDetailsPage, _callSalon, _isCancelled, _isCompleted, isLast, _isUpcoming (+13 more)
+### Community 38 - "category_salon_row.dart"
+Cohesion: 0.04
+Nodes (49): BannerHighlightDealEntity, BannerOfferSalonEntity, build, deal, _GreenDealBox, OfferSalonRowCard, onTap, salon (+41 more)
 
 ### Community 39 - "profile_page.dart"
-Cohesion: 0.06
-Nodes (35): _appVersion, _bookingsSubtext, createState, _extractProfile, _formatWalletCompact, _GloUpGoldBanner, icon, isDarkMode (+27 more)
+Cohesion: 0.05
+Nodes (37): FavoritesFeatureFlags, servicesTab, _appVersion, _bookingsSubtext, createState, _extractProfile, _formatWalletCompact, _GloUpGoldBanner (+29 more)
 
-### Community 40 - "package:tressy/core/network/network_info.dart"
-Cohesion: 0.13
-Nodes (7): NetworkInfo, Risk: Limited Offline Support, any, hasActiveConnectivity, connectivity, noInternetConnectionMessage, main
+### Community 40 - "auth_repository_impl.dart"
+Cohesion: 0.06
+Nodes (22): any, hasActiveConnectivity, connectivity, NetworkInfoImpl, isConnected, NetworkInfo, AuthRemoteDataSource, AuthRemoteDataSourceImpl (+14 more)
 
 ### Community 41 - "category_page.dart"
-Cohesion: 0.05
-Nodes (49): CategoryBloc, getCategoriesUseCase, getSalonsUseCase, _mapFailureToMessage, _onLoadCategories, _onLoadCategorySalons, _onRefreshCategories, CategoryEvent (+41 more)
+Cohesion: 0.04
+Nodes (40): CategoryRepositoryImpl, CategoryRepository, call, GetCategoriesUseCase, repository, getCategoriesUseCase, getSalonsUseCase, _mapFailureToMessage (+32 more)
 
 ### Community 42 - "Salon Card Widget"
 Cohesion: 0.06
 Nodes (29): address, build, _buildContent, _buildDynamicServiceBadge, _buildImageCarousel, _buildSalonInfo, categories, createState (+21 more)
 
 ### Community 43 - "package:tressy/core/error/failures.dart"
-Cohesion: 0.09
-Nodes (18): cancelPendingOrder, createOrder, dataSource, networkInfo, OrderRepositoryImpl, verifyPayment, cancelPendingOrder, createOrder (+10 more)
+Cohesion: 0.08
+Nodes (24): cancelPendingOrder, createOrder, dataSource, networkInfo, OrderRepositoryImpl, verifyPayment, cancelPendingOrder, createOrder (+16 more)
 
 ### Community 44 - "Edit Person Bottom Sheet"
 Cohesion: 0.06
-Nodes (32): age, _ageCtrl, build, controller, createState, dispose, _EditPersonBottomSheet, _EditPersonBottomSheetState (+24 more)
+Nodes (30): age, _ageCtrl, build, controller, createState, dispose, EditPersonResult, _formKey (+22 more)
 
 ### Community 45 - "booking_confirmed_page.dart"
 Cohesion: 0.04
@@ -564,7 +572,7 @@ Nodes (51): _AddonThumb, args, _BeforeYourVisitSection, bookingCode, BookingConf
 
 ### Community 46 - "Services At 49 Page"
 Cohesion: 0.06
-Nodes (32): build, _buildCategoriesRow, _buildCategoryShimmer, _buildFiltersRow, _buildSliverAppBar, _buildStatusText, _carouselImages, _categories (+24 more)
+Nodes (30): build, _buildCategoriesRow, _buildCategoryShimmer, _buildFiltersRow, _buildSliverAppBar, _buildStatusText, _carouselImages, _categories (+22 more)
 
 ### Community 47 - "Salon Model"
 Cohesion: 0.06
@@ -579,15 +587,15 @@ Cohesion: 0.06
 Nodes (33): AppAnalyticsService, _cleanText, _currentScreen, _currentScreenStartTime, _enqueue, flush, _flushInterval, initialize (+25 more)
 
 ### Community 50 - "salon_route_page.dart"
-Cohesion: 0.07
-Nodes (26): address, build, createState, dispose, _fitCamera, initState, _loadingRoute, _loadRoute (+18 more)
+Cohesion: 0.08
+Nodes (25): address, build, createState, dispose, _fitCamera, initState, _loadingRoute, _loadRoute (+17 more)
 
 ### Community 51 - "package:tressy/core/error/failures.dart"
 Cohesion: 0.05
 Nodes (36): MapMarkersEntity, dataSource, getClusteredMarkers, getNearbySalons, networkInfo, SearchRepositoryImpl, searchSalons, getClusteredMarkers (+28 more)
 
 ### Community 52 - "session_lifecycle_manager.dart"
-Cohesion: 0.11
+Cohesion: 0.10
 Nodes (13): AsyncVoidCallback, _endingSession, endSession, instance, onAfterSessionClearedForTest, onLoginHooksForTest, onSessionExpiredRedirect, onUserLoggedIn (+5 more)
 
 ### Community 53 - "Custom Button"
@@ -600,11 +608,7 @@ Nodes (26): accentColor, borderColor, build, createState, _current, defaultHeigh
 
 ### Community 55 - "Misc"
 Cohesion: 0.04
-Nodes (24): AppRouter, error, _ErrorPage, _extraMap, _hasAuthSession, _protectedPaths, _resolveProfileExtra, _rootBackHandler (+16 more)
-
-### Community 56 - "explore_page.dart"
-Cohesion: 0.09
-Nodes (26): ExploreBloc, getSalonsUseCase, _mapFailureToMessage, _onLoadSalons, _onRefreshSalons, ExploreEvent, LoadExploreSalonsEvent, RefreshExploreSalonsEvent (+18 more)
+Nodes (23): AppRouter, error, _ErrorPage, _extraMap, _hasAuthSession, _protectedPaths, _resolveProfileExtra, _rootBackHandler (+15 more)
 
 ### Community 57 - "Location Required Dialog"
 Cohesion: 0.07
@@ -616,7 +620,7 @@ Nodes (96): amount, build, _buildHeader, _buildInitialContent, _buildMiniService
 
 ### Community 59 - "Order Bloc"
 Cohesion: 0.07
-Nodes (38): CreateOrderRequest, CancelPendingOrderUseCase, CreateOrderUseCase, VerifyPaymentUseCase, cancelPendingOrderUseCase, createOrderUseCase, _onCreateOrder, _onPaymentFailed (+30 more)
+Nodes (40): CreateOrderRequest, CancelPendingOrderUseCase, CreateOrderUseCase, VerifyPaymentUseCase, cancelPendingOrderUseCase, createOrderUseCase, _onCreateOrder, _onPaymentFailed (+32 more)
 
 ### Community 60 - "Salon Details Page"
 Cohesion: 0.06
@@ -624,23 +628,23 @@ Nodes (33): SalonDetailsPageCubit, SalonDetailsPageState, _bottomNavAnimation, _
 
 ### Community 61 - "login_page_test.dart"
 Cohesion: 0.13
-Nodes (8): authBloc, main, MockAuthBloc, pumpLoginPage, tapContinue, authBloc, MockAuthBloc, pumpOtpPage
+Nodes (7): authBloc, MockAuthBloc, pumpLoginPage, tapContinue, authBloc, MockAuthBloc, pumpOtpPage
 
 ### Community 62 - "Context Extensions"
 Cohesion: 0.07
 Nodes (23): appSurface, canPop, colorScheme, ContextExtensions, goTo, goToNamed, isDarkMode, isKeyboardVisible (+15 more)
 
-### Community 63 - "VoidCallback"
-Cohesion: 0.04
-Nodes (47): _ApplyToggle, build, CouponCard, couponCode, disabledReason, discountAmount, discountType, isEnabled (+39 more)
+### Community 63 - "VoidCallback?"
+Cohesion: 0.03
+Nodes (61): _ApplyToggle, build, CouponCard, couponCode, disabledReason, discountAmount, discountType, isEnabled (+53 more)
 
 ### Community 64 - "banner_offer_entity.dart"
-Cohesion: 0.03
-Nodes (57): allOfferSalons, allOffersEyebrow, allOffersSuffix, area, badgeText, BannerHighlightDealEntity, bannerId, BannerOfferSalonEntity (+49 more)
+Cohesion: 0.04
+Nodes (49): allOfferSalons, allOffersEyebrow, allOffersSuffix, area, badgeText, bannerId, campaign, city (+41 more)
 
 ### Community 65 - "auth_bloc.dart"
-Cohesion: 0.09
-Nodes (21): SendOtpUseCase, VerifyOtpUseCase, authRepository, _mapFailureToMessage, _onAppleSignIn, _onGoogleSignIn, _onResetAuth, _onSendOtp (+13 more)
+Cohesion: 0.06
+Nodes (32): AuthRepositoryImpl, appleLogin, AuthRepository, googleLogin, sendOtp, verifyOtp, call, repository (+24 more)
 
 ### Community 66 - "Appointment Model"
 Cohesion: 0.04
@@ -663,7 +667,7 @@ Cohesion: 0.07
 Nodes (26): accent, accentBlue, build, extra, height, illustration, label, MapPinIllustration (+18 more)
 
 ### Community 71 - "root_back_handler.dart"
-Cohesion: 0.10
+Cohesion: 0.11
 Nodes (14): attach, didPop, didPopRoute, didPush, didRemove, didReplace, _isPushedByHand, navigatorKey (+6 more)
 
 ### Community 72 - "Review Service"
@@ -672,7 +676,7 @@ Nodes (34): addressLine1, amount, appointmentId, bookingDate, city, deleteReview
 
 ### Community 73 - "salon_details_sections.dart"
 Cohesion: 0.06
-Nodes (29): baseStyle, build, _buildAboutSection, _buildAmbientsSection, _buildLocationSection, _buildOpeningHoursSection, _buildPhotosSection, _buildSection (+21 more)
+Nodes (30): baseStyle, build, _buildAboutSection, _buildAmbientsSection, _buildLocationSection, _buildOpeningHoursSection, _buildPhotosSection, _buildSection (+22 more)
 
 ### Community 74 - "Appointment Entity"
 Cohesion: 0.05
@@ -680,11 +684,11 @@ Nodes (43): addressLine1, addressLine2, amount, AppointmentItemEntity, appointme
 
 ### Community 75 - "category_page.dart"
 Cohesion: 0.05
-Nodes (35): allImageUrl, build, _buildOffersStrip, categories, categoryId, categoryIndex, categoryName, _CategorySectionDelegate (+27 more)
+Nodes (33): allImageUrl, build, _buildOffersStrip, categories, categoryId, categoryIndex, categoryName, createState (+25 more)
 
-### Community 76 - "package:tressy/core/di/injection_container.dart"
-Cohesion: 0.09
-Nodes (19): DioClient, FeedbackService, instance, sendFeedback, AppointmentsRemoteDataSource, AppointmentsRemoteDataSourceImpl, cancelAppointment, dioClient (+11 more)
+### Community 76 - "pending_payment_store.dart"
+Cohesion: 0.10
+Nodes (20): add, amount, bookingDate, fromJson, items, keepFor, matches, orderId (+12 more)
 
 ### Community 77 - "Validators"
 Cohesion: 0.08
@@ -696,27 +700,27 @@ Nodes (55): availableCount, _bgPage, _blueAccent, _blueInk, _blueSoft, bookingDa
 
 ### Community 79 - "About You Page"
 Cohesion: 0.09
-Nodes (21): color, createState, dioClient, dispose, _FemaleIcon, _GenderCard, imagePath, initState (+13 more)
+Nodes (23): AboutYouPage, _AboutYouPageState, color, createState, dioClient, dispose, _FemaleIcon, _GenderCard (+15 more)
 
-### Community 80 - "favorites_event.dart"
-Cohesion: 0.27
-Nodes (9): currentIsFavorite, FavoritesEvent, latitude, LoadFavoritesEvent, longitude, props, ResetFavoritesEvent, storeId (+1 more)
+### Community 80 - "no_salons_nearby_view.dart"
+Cohesion: 0.10
+Nodes (18): area, _areas, AreasWithSalonsFetcher, build, city, createState, didUpdateWidget, fetchAreas (+10 more)
 
 ### Community 81 - "Map Marker Entities"
 Cohesion: 0.08
 Nodes (23): avgRating, bounds, ClusterBoundsEntity, ClusterEntity, clusteringEnabled, clusters, count, hasPremium (+15 more)
 
 ### Community 82 - "Slot State"
-Cohesion: 0.09
-Nodes (22): availableSlots, bookedSlots, copyWithError, copyWithHolidays, copyWithLoading, copyWithSelectedSlot, copyWithSuccess, currentDate (+14 more)
+Cohesion: 0.06
+Nodes (31): fromJson, toEntity, toJson, holidayReason, holidayType, isHoliday, SlotDayResult, slots (+23 more)
 
 ### Community 83 - "Home Design Tokens"
 Cohesion: 0.06
 Nodes (30): accentBlue, accentBlueBg, accentBlueBorder, bannerRadius, border, cardRadius, cardShadow, chipRadius (+22 more)
 
 ### Community 84 - "text_styles.dart"
-Cohesion: 0.06
-Nodes (26): AppTextStyle, BodyTextColors, BodyTextHint, build, color, decoration, decorationColor, fontSize (+18 more)
+Cohesion: 0.09
+Nodes (19): AppTextStyle, BodyTextColors, BodyTextHint, build, color, decoration, decorationColor, fontSize (+11 more)
 
 ### Community 85 - "Location Provider"
 Cohesion: 0.08
@@ -728,43 +732,43 @@ Nodes (41): amountNeeded, build, code, _codeController, color, coupon, couponCod
 
 ### Community 87 - "bookings_page.dart"
 Cohesion: 0.05
-Nodes (31): actionLabel, _appointmentsBloc, _buildContent, _callSalon, _canRateBooking, createState, dispose, _EmptyBookingsView (+23 more)
+Nodes (35): actionLabel, _appointmentsBloc, _buildContent, _callSalon, _canRateBooking, createState, didChangeAppLifecycleState, dispose (+27 more)
 
 ### Community 88 - "home_salon_card.dart"
-Cohesion: 0.09
-Nodes (21): build, color, compactCount, _DashedDivider, distanceLine, formatGenderLabel, label, maxServicesShown (+13 more)
+Cohesion: 0.06
+Nodes (28): build, detailLine, FavoriteSalonCard, onRemove, onTap, removed, salon, build (+20 more)
 
 ### Community 89 - "scrollable_calendar.dart"
-Cohesion: 0.08
-Nodes (21): build, createState, currentMonth, dates, dispose, _generateDates, holidayDates, initState (+13 more)
+Cohesion: 0.10
+Nodes (19): build, createState, currentMonth, dates, dispose, _generateDates, holidayDates, initState (+11 more)
 
 ### Community 90 - "App Launch Bloc"
-Cohesion: 0.07
-Nodes (26): CheckLaunchStatusUseCase, ResolveLaunchAreaUseCase, _bootstrapInProgress, checkLaunchStatusUseCase, close, _keepWaiting, minAnimationMs, _onAppLaunchTick (+18 more)
+Cohesion: 0.10
+Nodes (20): _bootstrapInProgress, checkLaunchStatusUseCase, close, _keepWaiting, minAnimationMs, _onAppLaunchTick, _onBrowseSavedSalons, _onCompleteAppLaunch (+12 more)
 
-### Community 91 - "AppLaunchRepository"
-Cohesion: 0.13
-Nodes (12): AppLaunchRepositoryImpl, AppLaunchRepository, checkNetworkReachability, checkServerReachability, isFirstOpen, markFirstOpenCompleted, resolveCurrentArea, call (+4 more)
+### Community 91 - "app_launch_bloc_test.dart"
+Cohesion: 0.11
+Nodes (13): AppLaunchRepositoryImpl, AppLaunchRepository, call, CheckLaunchStatusUseCase, repository, call, repository, ResolveLaunchAreaUseCase (+5 more)
 
 ### Community 92 - "Home Models"
 Cohesion: 0.11
 Nodes (17): CarouselBannerModel, color, fromJson, id, imageUrl, limit, name, NearbyStoresResponseModel (+9 more)
 
 ### Community 93 - "Favorites Repository Impl"
-Cohesion: 0.08
-Nodes (20): FavoriteModel, fromJson, message, status, success, toEntity, toJson, FavoritesRepositoryImpl (+12 more)
+Cohesion: 0.09
+Nodes (20): getCategories, getCategorySalons, FavoritesRepositoryImpl, getFavorites, networkInfo, remoteDataSource, toggleFavorite, FavoriteEntity (+12 more)
 
 ### Community 94 - "wallet.dart"
 Cohesion: 0.05
 Nodes (37): amount, _balance, build, createState, description, dispose, _ensureRazorpay, _filter (+29 more)
 
-### Community 95 - "main.dart"
+### Community 95 - "widget_test_helpers.dart"
 Cohesion: 0.06
-Nodes (20): _isGloupBackend, _isUnauthorizedResponse, onError, onRequest, _shouldForceLogout, android, DefaultFirebaseOptions, ios (+12 more)
+Nodes (37): call, DeleteProfileUseCase, GetProfileUseCase, LogoutUseCase, repository, UpdateProfileUseCase, _MockDeleteProfile, _MockGetProfile (+29 more)
 
-### Community 96 - "slot_entity.dart"
-Cohesion: 0.12
-Nodes (14): SlotModel, capacity, endTime, fillingFast, hashCode, isAvailable, isBlocked, isBooked (+6 more)
+### Community 96 - "String?"
+Cohesion: 0.05
+Nodes (33): all, amount, discountedAmount, fromJson, id, imageUrl, name, searchCategory (+25 more)
 
 ### Community 97 - "Dio Network Client"
 Cohesion: 0.10
@@ -775,8 +779,8 @@ Cohesion: 0.11
 Nodes (17): Dependency pins (google_maps_flutter_android, package_info_plus 10.1.0), DioClient, ADR-0001 Clean Architecture per feature with BLoC, ADR-0002 get_it for DI, ADR-0004 Dio with interceptors, ADR-0005 dartz Either<Failure,T>, ADR-0009 Shorebird OTA patches, ADR-0010 Force update via upgrader/in_app_update (+9 more)
 
 ### Community 99 - "app_lifecycle_architecture_test.dart"
-Cohesion: 0.09
-Nodes (20): GetFavoritesUseCase, ToggleFavoriteUseCase, getFavoritesUseCase, _mapFailureToMessage, _onLoadFavorites, _onResetFavorites, _onToggleFavorite, toggleFavoriteUseCase (+12 more)
+Cohesion: 0.07
+Nodes (29): GetFavoritesUseCase, ToggleFavoriteUseCase, getFavoritesUseCase, _mapFailureToMessage, _onLoadFavorites, _onResetFavorites, _onToggleFavorite, toggleFavoriteUseCase (+21 more)
 
 ### Community 100 - "Booking Price Calculator"
 Cohesion: 0.10
@@ -788,63 +792,63 @@ Nodes (20): addSuccessMessage, copyWithAdding, copyWithAddSuccess, copyWithError
 
 ### Community 102 - "Home State"
 Cohesion: 0.09
-Nodes (22): carouselBanners, carouselError, copyWith, hasAllData, hasMoreRecommended, HomeState, isAnyLoading, isCarouselLoading (+14 more)
+Nodes (21): carouselBanners, carouselError, copyWith, hasAllData, hasMoreRecommended, isAnyLoading, isCarouselLoading, isLoadingMoreRecommended (+13 more)
 
 ### Community 103 - "support.dart"
-Cohesion: 0.05
-Nodes (33): actionLabel, answer, _ContactRow, createState, _displayPhone, dispose, _expandedQuestions, helper (+25 more)
+Cohesion: 0.08
+Nodes (24): actionLabel, answer, _ContactRow, createState, _displayPhone, dispose, _expandedQuestions, helper (+16 more)
 
 ### Community 104 - "Profile Entity"
 Cohesion: 0.09
 Nodes (22): DeleteProfile, age, city, copyWith, country, dateOfBirth, DeleteProfileEntity, email (+14 more)
 
-### Community 105 - "package:tressy/core/utils/local_storage_service.dart"
-Cohesion: 0.13
-Nodes (12): AppLaunchLocalDataSource, AppLaunchLocalDataSourceImpl, isFirstOpen, markFirstOpenCompleted, checkNetworkReachability, checkServerReachability, connectivity, dioClient (+4 more)
+### Community 105 - "package:tressy/core/constants/api_routes.dart"
+Cohesion: 0.04
+Nodes (51): DioClient, checkNetworkReachability, checkServerReachability, connectivity, dioClient, isFirstOpen, localDataSource, markFirstOpenCompleted (+43 more)
 
-### Community 106 - "order_entity.dart"
-Cohesion: 0.12
-Nodes (15): amount, bookingCode, bookingDate, confirmationData, currency, fromJson, orderId, paidAt (+7 more)
+### Community 106 - "Production deployment plan: backend (UAT → main) and user app"
+Cohesion: 0.06
+Nodes (33): 1. Banner campaigns, 2. Category-specific coupons, 3. Unified refunds and payment details, 4. Service images, 5. Wallet reconciliation, 6. Partner onboarding V2, 7. Home screen configuration, 8. Reporting (+25 more)
 
 ### Community 107 - "booking_for_card.dart"
-Cohesion: 0.12
-Nodes (16): BookingForCard, build, guests, isDarkMode, isLoadingGuests, isSelected, label, leadingIcon (+8 more)
+Cohesion: 0.08
+Nodes (22): BookingForCard, build, guests, isDarkMode, isLoadingGuests, isSelected, label, leadingIcon (+14 more)
 
 ### Community 108 - "Service Ticker"
 Cohesion: 0.10
 Nodes (19): _asDouble, _badgeTextColor, build, _buildItem, createState, _currentIndex, didUpdateWidget, dispose (+11 more)
 
 ### Community 109 - "billing_summary_card.dart"
-Cohesion: 0.06
-Nodes (32): _ArcPainter, _FemaleIconPainter, _MaleIconPainter, appliedCouponCode, BillingSummaryCard, _BillRow, build, color (+24 more)
+Cohesion: 0.09
+Nodes (21): appliedCouponCode, BillingSummaryCard, _BillRow, build, color, couponDiscount, _DashedHorizontalLine, _formatRupees (+13 more)
 
 ### Community 110 - "Profile Text Field"
-Cohesion: 0.06
-Nodes (27): build, controller, CustomSearchField, hintText, inputAction, inputType, isReadOnly, onTap (+19 more)
+Cohesion: 0.10
+Nodes (18): build, controller, focusNode, hintText, includeOuterPadding, inputAction, inputType, isReadOnly (+10 more)
 
 ### Community 111 - "App Images"
 Cohesion: 0.10
 Nodes (19): AppImages, call, cancellation, faq, genderMen, genderWomen, locationOnboardingMap, loginBg (+11 more)
 
 ### Community 112 - "App Launch Event"
-Cohesion: 0.23
-Nodes (19): AppLaunchBloc, AppLaunchEvent, AppLaunchTick, BrowseSavedSalonsTriggered, CompleteAppLaunchTriggered, forceChairLoader, forceFailure, forceFirstOpen (+11 more)
+Cohesion: 0.22
+Nodes (20): AppLaunchBloc, AppLaunchEvent, AppLaunchTick, BrowseSavedSalonsTriggered, CompleteAppLaunchTriggered, forceChairLoader, forceFailure, forceFirstOpen (+12 more)
 
 ### Community 113 - "dependencies"
 Cohesion: 0.04
 Nodes (54): dependencies, add_2_calendar, app_links, cached_network_image, carousel_slider, connectivity_plus, country_code_picker, country_picker (+46 more)
 
 ### Community 114 - "welcome_offer.dart"
-Cohesion: 0.08
-Nodes (21): apiValue, copyWith, HomeGender, HomeGenderTab, includeUnisex, props, tab, code (+13 more)
+Cohesion: 0.06
+Nodes (30): CategoryModel, CategoryEntity, id, imageUrl, label, props, message, props (+22 more)
 
-### Community 115 - "filter_state.dart"
-Cohesion: 0.11
-Nodes (16): activeCount, copyWith, empty, gender, hasOffers, isEmpty, maxDistanceKm, maxPrice (+8 more)
+### Community 115 - "int?"
+Cohesion: 0.05
+Nodes (32): GuestModel, age, gender, GuestEntity, guestId, hashCode, isActive, name (+24 more)
 
 ### Community 116 - "notifications_page.dart"
 Cohesion: 0.05
-Nodes (39): AppNotificationItem, badgeText, booking, category, createState, date, dateLabel, description (+31 more)
+Nodes (37): AppNotificationItem, badgeText, booking, category, createState, date, dateLabel, description (+29 more)
 
 ### Community 117 - "Salon Entity"
 Cohesion: 0.06
@@ -854,9 +858,9 @@ Nodes (30): flat, label, OfferBadge, percent, props, serviceName, toJson, tryPar
 Cohesion: 0.10
 Nodes (17): _countdownTimer, createState, dispose, _formKey, _fullPhoneNumber, _goBackToPhone, _isLoading, _isResending (+9 more)
 
-### Community 119 - "review_data.dart"
-Cohesion: 0.10
-Nodes (20): addressLine1, addressLine2, city, cretaedAt, district, id, landmark, latitude (+12 more)
+### Community 119 - "banner_offer_hero.dart"
+Cohesion: 0.07
+Nodes (27): build, campaign, _CircleActionBtn, _CollageFrame, _computeRemaining, _CountdownBox, _CountdownColon, _countdownTimer (+19 more)
 
 ### Community 120 - "banner_offer_page.dart"
 Cohesion: 0.08
@@ -871,15 +875,15 @@ Cohesion: 0.26
 Nodes (16): BookingConfirmation page + OrderBloc, Bookings (appointments tab), CreateOrderEvent, GloUp API (/user/app/v2), GloUp Booking + Payment Sequence Diagram, OrderBloc, PaymentFailedEvent, POST cancel-pending-order (+8 more)
 
 ### Community 123 - "review_card.dart"
-Cohesion: 0.05
-Nodes (35): backgroundColor, borderRadius, build, disabledBackgroundColor, disabledTextColor, fontSize, fontWeight, height (+27 more)
+Cohesion: 0.11
+Nodes (17): backgroundColor, borderRadius, build, disabledBackgroundColor, disabledTextColor, fontSize, fontWeight, height (+9 more)
 
 ### Community 124 - "rate_visit_page.dart"
 Cohesion: 0.05
 Nodes (38): amount, appointmentId, args, bookingDate, build, color, createState, dispose (+30 more)
 
 ### Community 125 - "app_lifecycle_coordinator.dart"
-Cohesion: 0.06
+Cohesion: 0.07
 Nodes (26): _backgroundedAt, _backgroundServicesStarted, _connectivitySub, _currentState, _deepLinkSub, _DefaultLifecycleServiceDelegate, _delegate, didChangeAppLifecycleState (+18 more)
 
 ### Community 126 - "reschedule_booking_page.dart"
@@ -887,16 +891,16 @@ Cohesion: 0.04
 Nodes (47): appointment, availableCount, borderColor, _BulletLine, cardBg, _clockWithoutPeriod, color, createState (+39 more)
 
 ### Community 127 - "search_remote_datasource.dart"
-Cohesion: 0.09
-Nodes (22): dioClient, getCarouselBanners, getPopularServices, getTopSalons, _handleDioException, HomeDataSource, HomeDataSourceImpl, dioClient (+14 more)
+Cohesion: 0.08
+Nodes (21): dioClient, getCarouselBanners, getPopularServices, getTopSalons, _handleDioException, HomeDataSource, HomeDataSourceImpl, dioClient (+13 more)
 
-### Community 128 - "appointments_repository_impl.dart"
-Cohesion: 0.11
-Nodes (14): AppointmentsRepositoryImpl, cancelAppointment, getAllAppointments, networkInfo, remoteDataSource, rescheduleAppointment, AppointmentsRepository, cancelAppointment (+6 more)
+### Community 128 - "appointments_bloc.dart"
+Cohesion: 0.14
+Nodes (7): GetAllAppointmentsUseCase, getAllAppointmentsUseCase, _onLoadAppointments, _onResetAppointments, _MockGetAppointments, _booking, main
 
 ### Community 129 - "add_person_bottom_sheet.dart"
 Cohesion: 0.05
-Nodes (52): addGuestUseCase, getAllGuestsUseCase, GuestBloc, _onAddGuest, _onLoadGuests, _onSelectGuest, _onUpdateGuest, updateGuestUseCase (+44 more)
+Nodes (50): addGuestUseCase, getAllGuestsUseCase, GuestBloc, _onAddGuest, _onLoadGuests, _onSelectGuest, _onUpdateGuest, updateGuestUseCase (+42 more)
 
 ### Community 130 - "User Architecture"
 Cohesion: 0.23
@@ -914,31 +918,31 @@ Nodes (18): confirmationData, copyWith, copyWithError, copyWithLoading, copyWith
 Cohesion: 0.07
 Nodes (35): SignatureSalonCard, _toggleFavorite, FavoritesBloc, actionLabel, createState, deactivate, didChangeDependencies, _dismissUndoBanner (+27 more)
 
-### Community 134 - "qa_bug_fixes_test.dart"
-Cohesion: 0.13
-Nodes (5): main, _wrapScreenUtil, _buildSalonDetail, main, main
+### Community 134 - "package:tressy/features/salon_details/domain/entities/salon_detail_entity.dart"
+Cohesion: 0.14
+Nodes (6): getSalonDetails, main, _salon, _wrap, _buildSalonDetail, main
 
-### Community 135 - "coupon_applied_dialog.dart"
-Cohesion: 0.13
-Nodes (12): build, _buildCheckIcon, CouponAppliedDialog, couponCode, discountAmount, onContinue, show, build (+4 more)
+### Community 135 - "cancel_booking_page.dart"
+Cohesion: 0.06
+Nodes (28): AppointmentsRepositoryImpl, AppointmentsRepository, cancelAppointment, getAllAppointments, rescheduleAppointment, call, repository, appointment (+20 more)
 
 ### Community 136 - "Appointment Lifecycle"
 Cohesion: 0.21
 Nodes (13): addreview endpoint, Booked (payment success; paid), Cancelled (slot + coupon released; terminal), Completed (service done; review due), Confirmed (status update; admin), createorder endpoint, GloUp Appointment Lifecycle Diagram, paymentsuccess endpoint (+5 more)
 
 ### Community 137 - "Auth Entity"
-Cohesion: 0.16
-Nodes (13): SendOtpModel, VerifyOtpModel, AuthEntity, gender, isDetailsFound, isNewUser, message, name (+5 more)
+Cohesion: 0.14
+Nodes (15): fromJson, SendOtpModel, toJson, VerifyOtpModel, AuthEntity, gender, isDetailsFound, isNewUser (+7 more)
 
 ### Community 138 - "Social Auth Service"
 Cohesion: 0.15
 Nodes (14): AppleCredential, authorizationCode, getAppleCredential, getGoogleCredential, _googleClientId, GoogleCredential, _googleSignIn, identityToken (+6 more)
 
-### Community 139 - "RouteNames.home"
-Cohesion: 0.15
-Nodes (11): build, navigateFromData, _proceedToMainApp, build, _confirm, _continueAsGuest, _buildUpcomingTab, build (+3 more)
+### Community 139 - "review_data.dart"
+Cohesion: 0.10
+Nodes (20): addressLine1, addressLine2, city, cretaedAt, district, id, landmark, latitude (+12 more)
 
-### Community 140 - "package:dio/dio.dart"
+### Community 140 - "interceptor.dart"
 Cohesion: 0.11
 Nodes (15): _elapsedMs, _formatPayload, _maxBodyChars, onError, onRequest, onResponse, _sanitizeHeaders, _sanitizeValue (+7 more)
 
@@ -947,8 +951,8 @@ Cohesion: 0.09
 Nodes (21): address, CarouselBannerEntity, categories, color, distance, id, images, imageUrl (+13 more)
 
 ### Community 142 - "State"
-Cohesion: 0.07
-Nodes (37): AboutYouPage, _AboutYouPageState, BannerOfferHero, _BannerOfferHeroState, ReviewConfirmPage, CancelBookingPage, _CancelBookingPageState, RescheduleBookingPage (+29 more)
+Cohesion: 0.08
+Nodes (30): BannerOfferHero, _BannerOfferHeroState, _BookingDetailsBottomSheet, _BookingDetailsBottomSheetState, CancelBookingPage, _CancelBookingPageState, RescheduleBookingPage, CategoryPage (+22 more)
 
 ### Community 143 - "custom_snackbar.dart"
 Cohesion: 0.10
@@ -960,22 +964,22 @@ Nodes (15): area, areaAndCity, _capLength, city, _cleanSegment, dedupeFullAddres
 
 ### Community 145 - "my_reviews.dart"
 Cohesion: 0.07
-Nodes (26): build, _buildBody, createState, _error, _handleDelete, _handleEdit, _handleRate, _headerCount (+18 more)
+Nodes (24): build, _buildBody, createState, _error, _handleDelete, _handleEdit, _handleRate, _headerCount (+16 more)
 
 ### Community 146 - "location_algorithms.dart"
 Cohesion: 0.07
 Nodes (29): address, annotateAndRankSavedAddresses, AnnotatedSavedAddress, area, city, _cityAliases, _degToRad, displayName (+21 more)
 
 ### Community 147 - "Favorites State"
-Cohesion: 0.07
-Nodes (22): copyWith, errorMessage, favoritesList, FavoritesListStatus, FavoritesState, FavoritesStatus, isFavorite, lastToggledStoreId (+14 more)
+Cohesion: 0.12
+Nodes (16): copyWith, errorMessage, favoritesList, FavoritesListStatus, FavoritesState, FavoritesStatus, isFavorite, lastToggledStoreId (+8 more)
 
 ### Community 148 - "salon_services_section.dart"
-Cohesion: 0.05
-Nodes (39): activeServiceCategoryIndex, _applyFilters, build, _buildCategoryAccordionsCard, _buildEmptyCategoryState, _buildFilterChipBar, _buildGenderEmptyState, _buildGenderToggleBar (+31 more)
+Cohesion: 0.04
+Nodes (44): _buildContent, build, activeServiceCategoryIndex, _applyFilters, build, _buildCategoryAccordionsCard, _buildEmptyCategoryState, _buildFilterChipBar (+36 more)
 
 ### Community 149 - "Map Markers State"
-Cohesion: 0.10
+Cohesion: 0.11
 Nodes (25): MapMarkersBloc, categoryId, gender, isPremium, LoadMapMarkersEvent, MapMarkersEvent, northEastLat, northEastLng (+17 more)
 
 ### Community 150 - "account_ui_components.dart"
@@ -983,40 +987,40 @@ Cohesion: 0.04
 Nodes (56): AccountAvatar, AccountFloatingField, AccountGenderPill, AccountGroupedCard, AccountSectionOverline, AccountTokens, AccountTopBar, badgeBlueText (+48 more)
 
 ### Community 151 - "home_category_grid.dart"
-Cohesion: 0.06
-Nodes (25): AppTheme, darkTheme, lightTheme, build, categories, columns, error, _grid (+17 more)
+Cohesion: 0.11
+Nodes (16): build, categories, columns, error, _grid, HomeCategoryGrid, HomeSectionHeading, isLoading (+8 more)
 
 ### Community 152 - "Risks And Tech Debt"
-Cohesion: 0.14
-Nodes (14): Provider (LocationProvider, ThemeProvider), location feature, AppLinks uriLinkStream Listener, Non-Functional Requirements, Platform and Accessibility, Resilience and Performance, Security and Privacy Requirements, Risk: Client/Server Billing Drift (+6 more)
+Cohesion: 0.15
+Nodes (13): Provider (LocationProvider, ThemeProvider), location feature, AppLinks uriLinkStream Listener, Non-Functional Requirements, Platform and Accessibility, Resilience and Performance, Security and Privacy Requirements, Risk: Client/Server Billing Drift (+5 more)
 
 ### Community 153 - "Salon Details Page Cubit"
 Cohesion: 0.10
 Nodes (17): calculateStarCounts, calculateTotalDurationMinutes, calculateTotalSavings, getUniqueCategories, sectionKeys, sectionOrder, serviceCount, setActiveTab (+9 more)
 
 ### Community 154 - "presence_heartbeat_service.dart"
-Cohesion: 0.11
-Nodes (16): _inForeground, initialize, instance, _interval, onAppBackgrounded, onAppResumed, onConnectivityRestored, onUserLogin (+8 more)
+Cohesion: 0.06
+Nodes (27): checkAndForceUpdate, ForceUpdateService, _inProgress, _lastCheckedAt, _minResumeCheckInterval, _openPlayStoreListing, _playStorePackageId, _inForeground (+19 more)
 
-### Community 155 - "settings.dart"
-Cohesion: 0.07
-Nodes (19): _openPaymentFailedScreen, build, build, ProfileModel, ProfileEntity, build, build, createState (+11 more)
+### Community 155 - "build"
+Cohesion: 0.05
+Nodes (29): build, navigateFromData, _proceedToMainApp, build, _confirm, _searchArea, _continueAsGuest, _openBookingConfirmedScreen (+21 more)
 
-### Community 156 - "category_repository_impl.dart"
-Cohesion: 0.13
-Nodes (12): CategoryRepositoryImpl, dataSource, getCategories, getCategorySalons, networkInfo, CategoryRepository, getCategories, getCategorySalons (+4 more)
+### Community 156 - "custom_drop_downs.dart"
+Cohesion: 0.10
+Nodes (15): build, CountryCodeSelector, initialSelection, build, color, CustomCountryPicker, CustomDropDownField, dropdownValue (+7 more)
 
 ### Community 157 - "category_state.dart"
 Cohesion: 0.12
 Nodes (15): categories, CategoryState, CategoryStatus, copyWith, currentPage, errorMessage, hasMoreSalons, isLoadingMoreSalons (+7 more)
 
-### Community 158 - "package:tressy/features/home/domain/entities/filter_state.dart"
-Cohesion: 0.09
-Nodes (17): _byKeyword, CategorySubtype, CategorySubtypes, forCategory, gender, image, label, search (+9 more)
+### Community 158 - "category_subtypes.dart"
+Cohesion: 0.14
+Nodes (10): _byKeyword, CategorySubtype, CategorySubtypes, forCategory, gender, image, label, search (+2 more)
 
 ### Community 159 - "invite_and_earn.dart"
 Cohesion: 0.06
-Nodes (29): borderColor, borderRadius, build, child, _claiming, _claimReferralCode, _createDashedPath, createState (+21 more)
+Nodes (27): borderColor, borderRadius, build, child, _claiming, _claimReferralCode, _createDashedPath, createState (+19 more)
 
 ### Community 160 - "reason_prompt_sheet.dart"
 Cohesion: 0.11
@@ -1031,24 +1035,24 @@ Cohesion: 0.15
 Nodes (13): ADR-0003: go_router for Navigation, App Links (inbound URIs logged only), AppRouter, go_router Navigation, RouteNames, ADR-0007: Firebase Cloud Messaging for Push, Firebase Messaging, flutter_local_notifications (+5 more)
 
 ### Community 163 - "C4 Context"
-Cohesion: 0.23
-Nodes (13): System Overview, GloUp User App (tressy), Customer, C4 Level 1: System Context, Facebook App Events, Google Sign-In / Apple Sign-In, Google Cloud Storage (GloUp images), Google Maps / Places / Geocoding (+5 more)
+Cohesion: 0.22
+Nodes (14): System Overview, GloUp User App (tressy), Customer, C4 Level 1: System Context, Facebook App Events, GloUp Backend API, Google Sign-In / Apple Sign-In, Google Cloud Storage (GloUp images) (+6 more)
 
 ### Community 164 - "salon_header_section.dart"
-Cohesion: 0.06
-Nodes (34): activeTabIndex, address, _AddressRow, build, buildFloatingCard, _buildInfoCard, _buildInfoSection, _buildInfoSheet (+26 more)
+Cohesion: 0.05
+Nodes (36): _CategorySectionDelegate, activeTabIndex, address, _AddressRow, build, buildFloatingCard, _buildInfoCard, _buildInfoSection (+28 more)
 
 ### Community 165 - "review_booking_summary_card.dart"
-Cohesion: 0.06
-Nodes (33): address, bg, borderColor, build, changeSlot, color, distanceKm, _formattedDateTime (+25 more)
+Cohesion: 0.10
+Nodes (19): address, bg, build, color, distanceKm, _formattedDateTime, onChangePressed, rating (+11 more)
 
 ### Community 166 - "banner_offer_state.dart"
 Cohesion: 0.09
-Nodes (22): BannerCampaignEntity, bannerId, BannerOfferState, BannerOfferStatus, campaign, copyWith, dealFilter, errorMessage (+14 more)
+Nodes (21): bannerId, BannerOfferState, BannerOfferStatus, campaign, copyWith, dealFilter, errorMessage, filters (+13 more)
 
-### Community 167 - "bool get"
-Cohesion: 0.15
-Nodes (11): GuestModel, age, gender, GuestEntity, guestId, hashCode, isActive, name (+3 more)
+### Community 167 - "home_rate_prompt_banner.dart"
+Cohesion: 0.12
+Nodes (13): PendingReview, fromJson, toJson, build, HomeRatePromptBanner, imageUrl, isDark, onDismiss (+5 more)
 
 ### Community 168 - "onboarding_page.dart"
 Cohesion: 0.14
@@ -1083,16 +1087,16 @@ Cohesion: 0.07
 Nodes (27): bookingCode, build, consumeIfPending, customerName, data, _formattedDateTime, _greetingHeadline, onViewBooking (+19 more)
 
 ### Community 176 - "package:google_fonts/google_fonts.dart"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (13): build, _close, _copy, createState, dispose, initState, offer, onBookSalon (+5 more)
 
 ### Community 177 - "search_bloc.dart"
-Cohesion: 0.10
-Nodes (15): getNearbySalonsUseCase, _lastCategoryId, _lastFilters, _lastGender, _lastLatitude, _lastLimit, _lastLongitude, _lastQuery (+7 more)
+Cohesion: 0.07
+Nodes (31): getNearbySalonsUseCase, _lastCategoryId, _lastFilters, _lastGender, _lastLatitude, _lastLimit, _lastLongitude, _lastQuery (+23 more)
 
-### Community 178 - "AuthBloc"
-Cohesion: 0.31
-Nodes (12): AuthBloc, authEntity, AuthFailure, AuthInitial, AuthLoading, AuthState, message, OtpSentSuccess (+4 more)
+### Community 178 - "order_entity.dart"
+Cohesion: 0.12
+Nodes (15): amount, bookingCode, bookingDate, confirmationData, currency, fromJson, orderId, paidAt (+7 more)
 
 ### Community 179 - "Navigation And Deep Links"
 Cohesion: 0.27
@@ -1111,28 +1115,28 @@ Cohesion: 0.24
 Nodes (10): ApiException, error, message, NetworkException, NotFoundException, ServerException, statusCode, TimeoutException (+2 more)
 
 ### Community 183 - "get_salons_usecase.dart"
-Cohesion: 0.07
-Nodes (26): dataSource, getSalons, getSalonsPage, networkInfo, SalonRepositoryImpl, getSalons, getSalonsPage, SalonPage (+18 more)
+Cohesion: 0.11
+Nodes (18): SalonRepositoryImpl, SalonRepository, call, callPage, category, filters, gender, GetSalonsParams (+10 more)
 
 ### Community 184 - "App Launch State"
 Cohesion: 0.17
 Nodes (10): AppLaunchState, copyWith, elapsedSeconds, errorCode, errorMessage, initial, isOfflineReady, localityName (+2 more)
 
-### Community 185 - "Color"
-Cohesion: 0.03
-Nodes (63): AppointmentEntity, appointment, borderColor, build, createState, isDarkMode, mutedColor, onTap (+55 more)
+### Community 185 - "upcoming_booking_card.dart"
+Cohesion: 0.06
+Nodes (31): appointment, build, color, createState, _DateChipBox, day, etaSub, etaTitle (+23 more)
 
 ### Community 186 - "gloup_flash_card.dart"
-Cohesion: 0.08
-Nodes (25): bookedSlots, build, _buildExpiredCard, _countdownColon, _countdownTile, createState, dispose, endTimeText (+17 more)
+Cohesion: 0.05
+Nodes (34): build, discountPercentage, duration, isAdded, name, onAdd, originalPrice, price (+26 more)
 
 ### Community 187 - "services_filter_sheet.dart"
 Cohesion: 0.06
-Nodes (30): _activePane, apply, build, _buildRightPane, categories, category, _compareDiscountDesc, copyWith (+22 more)
+Nodes (32): _activePane, apply, build, _buildRightPane, categories, category, _compareDiscountDesc, copyWith (+24 more)
 
 ### Community 188 - "Widget"
-Cohesion: 0.12
-Nodes (13): didPop, didPush, didReplace, mapRouteToScreen, _recordRoute, AnalyticsTapTracker, _AnalyticsTapTrackerState, build (+5 more)
+Cohesion: 0.20
+Nodes (8): AnalyticsTapTracker, _AnalyticsTapTrackerState, build, child, createState, _lastTapPosition, _onPointerDown, _recentTapTimes
 
 ### Community 189 - "StatefulWidget"
 Cohesion: 0.10
@@ -1143,8 +1147,8 @@ Cohesion: 0.22
 Nodes (10): ADR-0009: Shorebird for Dart Code Updates, Shorebird Code Push Patches, ADR-0010: Force Update Checks, ForceUpdateService, in_app_update, upgrader, ADR-0011: Platform Version Metadata, Platform Version Lines (2.8.14+73 / iOS 2.9.11+72 comment) (+2 more)
 
 ### Community 191 - "Networking And Auth"
-Cohesion: 0.27
-Nodes (9): GloUp Backend API, userauth Header, DioClient, AuthInterceptor, Networking and Authentication, LoggerInterceptor, Presence Heartbeat (/user/app/v2/heartbeat), Integrations (+1 more)
+Cohesion: 0.17
+Nodes (12): userauth Header, DioClient, AuthInterceptor, Networking and Authentication, LoggerInterceptor, NetworkInfo, Presence Heartbeat (/user/app/v2/heartbeat), Integrations (+4 more)
 
 ### Community 192 - "payment_pending_view.dart"
 Cohesion: 0.08
@@ -1158,37 +1162,37 @@ Nodes (12): Android Signing and Debug Fallback, GitHub Actions CI (ci.yml), Depe
 Cohesion: 0.09
 Nodes (14): getSalonDetailsUseCase, _onLoadSalonDetail, _onToggleFavorite, SalonDetailBloc, LoadSalonDetailEvent, props, SalonDetailEvent, salonId (+6 more)
 
-### Community 195 - "package:tressy/core/utils/json_parse.dart"
-Cohesion: 0.22
-Nodes (5): fromJson, toJson, fromJson, toEntity, toJson
+### Community 195 - "get_top_salons_usecase.dart"
+Cohesion: 0.13
+Nodes (14): call, gender, GetTopSalonsParams, GetTopSalonsUseCase, latitude, limit, longitude, maxPrice (+6 more)
 
 ### Community 196 - "salon_reviews_section.dart"
-Cohesion: 0.06
-Nodes (28): SalonDetailEntity, SalonShare, shareSalon, _activeFilterIndex, build, createState, initialFilterIndex, initState (+20 more)
+Cohesion: 0.08
+Nodes (24): _activeFilterIndex, build, createState, initialFilterIndex, initState, isDarkMode, SalonAllReviewsSheet, _SalonAllReviewsSheetState (+16 more)
 
 ### Community 197 - "booking_confirmed_route_card.dart"
 Cohesion: 0.07
 Nodes (25): BookingConfirmedRouteCard, build, _distanceKm, isActive, isDarkMode, isGreen, label, _leaveByLabel (+17 more)
 
 ### Community 198 - "static const String"
-Cohesion: 0.11
-Nodes (14): loading, noDataFound, noInternet, sessionManagerInitializeError, Strings, tokenExpired, unauthorized, unauthorizedException (+6 more)
+Cohesion: 0.22
+Nodes (6): AppLogger, debug, error, info, _tag, warning
 
-### Community 199 - "Service Category Model"
-Cohesion: 0.17
-Nodes (9): all, amount, discountedAmount, fromJson, id, imageUrl, name, searchCategory (+1 more)
+### Community 199 - "custom_search_field.dart"
+Cohesion: 0.15
+Nodes (9): build, controller, CustomSearchField, hintText, inputAction, inputType, isReadOnly, onTap (+1 more)
 
 ### Community 200 - "Design per item"
 Cohesion: 0.10
 Nodes (20): Backend hardening plan (P0-2, P0-3, P0-4, P1-1, P1-2, P1-4 to P1-7), Behaviour changes that need a product OK (none changes the app's API), Deploy order, Design per item, Extra defects found while reading the code (fixed in this plan), Implementation status (branch `feat/scale-hardening`), Infrastructure runbook (not code, needed for the full P1-4 benefit), Not done (needs infrastructure or a follow-up) (+12 more)
 
-### Community 201 - "selected_services_card.dart"
-Cohesion: 0.18
-Nodes (7): build, _formatRupees, _inrFormat, onAddMore, SelectedServicesCard, services, main
+### Community 201 - "login_required_widget.dart"
+Cohesion: 0.11
+Nodes (19): build, _buildLoginPrompt, buttonText, _checkAuthentication, child, createState, didChangeAppLifecycleState, dispose (+11 more)
 
 ### Community 202 - "salon_details_bottom_bar.dart"
-Cohesion: 0.11
-Nodes (14): bottomNavAnimation, build, _buildBottomNavBar, _formatInr, highestOfferPercentage, _inrFormat, isDarkMode, _profileFromState (+6 more)
+Cohesion: 0.07
+Nodes (20): HomeProfileAvatar, bottomNavAnimation, build, _buildBottomNavBar, _formatInr, highestOfferPercentage, _inrFormat, isDarkMode (+12 more)
 
 ### Community 203 - "notification_routes.dart"
 Cohesion: 0.12
@@ -1200,15 +1204,15 @@ Nodes (27): avatar, banner, build, formatWallet, gender, _GenderTabs, HomeHeader
 
 ### Community 205 - "salon_list_header.dart"
 Cohesion: 0.06
-Nodes (30): badgeCount, _border, build, _Chip, countLabel, filters, _genderLabel, icon (+22 more)
+Nodes (31): badgeCount, _border, build, _Chip, countLabel, filters, _genderLabel, icon (+23 more)
 
 ### Community 206 - "Architecture (3)"
 Cohesion: 0.24
 Nodes (10): Android release signing (debug fallback), APNs development entitlement (A-02), Audit follow-up register (A-01..A-12), GitHub Actions CI workflow, Android usesCleartextTraffic (A-01), Data inventory and processing, GloUp Customer Mobile App Architecture Overview, Evidence map (+2 more)
 
-### Community 207 - "List"
-Cohesion: 0.06
-Nodes (34): AuthenticationFailure, AuthorizationFailure, CacheFailure, Failure, message, NetworkFailure, NotFoundFailure, props (+26 more)
+### Community 207 - "Map"
+Cohesion: 0.20
+Nodes (8): activeReviewFilterIndex, activeServiceCategoryIndex, activeTabIndex, copyWith, currentImageIndex, isCollapsed, props, selectedServices
 
 ### Community 208 - "payment_failed_page.dart"
 Cohesion: 0.09
@@ -1226,25 +1230,25 @@ Nodes (9): AppLaunchPhase, AppLaunchStateEntity, copyWith, elapsedSeconds, error
 Cohesion: 0.10
 Nodes (6): FlutterWindow::OnDestroy(), FlutterWindow, flutter_controller_, FlutterWindow::FlutterWindow(), project_, Win32Window::OnDestroy()
 
-### Community 212 - "explore_state.dart"
-Cohesion: 0.18
-Nodes (10): copyWith, currentPage, error, ExploreState, hasMore, isLoading, isLoadingMore, props (+2 more)
+### Community 212 - "settings.dart"
+Cohesion: 0.09
+Nodes (18): deleteProfile, getProfile, logout, updateProfile, _confirmDelete, createState, destructive, icon (+10 more)
 
 ### Community 213 - "LocationProvider"
-Cohesion: 0.06
-Nodes (29): LocationProvider, _acquireFreshPosition, BookingLocationValidator, ensureLocationEnabled, _maxKnownPositionAge, _recentKnownPosition, _showBlockingSpinner, _salonDistanceKm (+21 more)
+Cohesion: 0.07
+Nodes (28): LocationProvider, _acquireFreshPosition, BookingLocationValidator, ensureLocationEnabled, _maxKnownPositionAge, _recentKnownPosition, _showBlockingSpinner, _salonDistanceKm (+20 more)
 
-### Community 214 - "salon_detail_state.dart"
+### Community 214 - "slot_repository_impl.dart"
+Cohesion: 0.08
+Nodes (21): _asList, _asStringKeyedMap, dioClient, getSlotStatus, getStoreHolidays, _handleDioException, _parseSlots, SlotRemoteDataSource (+13 more)
+
+### Community 215 - "salon_info_card.dart"
+Cohesion: 0.17
+Nodes (11): address, build, gender, isPremium, rating, reviewCount, salonImage, SalonInfoCard (+3 more)
+
+### Community 216 - "package:tressy/core/services/app_analytics_service.dart"
 Cohesion: 0.18
-Nodes (10): copyWithError, copyWithFavoriteToggled, copyWithLoading, copyWithSuccess, errorMessage, initial, isFavorite, isLoading (+2 more)
-
-### Community 215 - "category_salon_row.dart"
-Cohesion: 0.10
-Nodes (18): build, _categoryAliases, categoryName, CategorySalonRow, CategoryServicePrice, color, _compactReviews, _DottedDivider (+10 more)
-
-### Community 216 - "auth_remote_datasource.dart"
-Cohesion: 0.22
-Nodes (8): appleLogin, AuthRemoteDataSource, AuthRemoteDataSourceImpl, dioClient, googleLogin, _handleDioException, sendOtp, verifyOtp
+Nodes (7): RootBackHandler, AnalyticsRouteObserver, didPop, didPush, didReplace, mapRouteToScreen, _recordRoute
 
 ### Community 217 - "order_model.dart"
 Cohesion: 0.08
@@ -1263,40 +1267,40 @@ Cohesion: 0.25
 Nodes (6): docs/architecture target folder layout, Architecture Documentation Plan, Glossary (Gloup Cash, platform fee, fake price, tier discount), Mermaid diagrams, Risks and tech debt doc, Documentation rollout order
 
 ### Community 221 - "voice_search_sheet.dart"
-Cohesion: 0.14
-Nodes (12): build, createState, dispose, _error, _heard, initState, _listening, showVoiceSearch (+4 more)
+Cohesion: 0.15
+Nodes (10): build, createState, dispose, _error, _heard, initState, _listening, showVoiceSearch (+2 more)
 
 ### Community 222 - "login_page.dart"
-Cohesion: 0.11
-Nodes (16): authBloc, build, _continueKey, createState, dispose, _formKey, _handleLogin, initState (+8 more)
+Cohesion: 0.09
+Nodes (18): authBloc, build, _continueKey, createState, dispose, _formKey, initState, _isLoading (+10 more)
 
 ### Community 223 - "Image Url Resolver"
 Cohesion: 0.22
 Nodes (8): _cleanBase, ImageUrlResolver, isAbsoluteUrl, resolveCdnAsset, resolveProfileImage, resolveStoreGallery, resolveStoreImage, resolveTeamMemberImage
 
-### Community 224 - "SearchBloc"
-Cohesion: 0.15
-Nodes (16): ApplyFiltersEvent, categoryId, ClearSearchEvent, filters, gender, latitude, limit, LoadMoreSalonsEvent (+8 more)
+### Community 224 - "double?"
+Cohesion: 0.25
+Nodes (6): build, isPrimary, LaunchActionButton, onPressed, title, width
 
 ### Community 225 - "cancellation_policy.dart"
 Cohesion: 0.11
 Nodes (16): bookingDetailsLateNote, cancellationDeadlineMessage, CancellationPolicy, checkoutSummary, hoursBeforeAppointment, hoursLabel, isEligibleForRefund, lessThanBeforeAppointmentTitle (+8 more)
 
-### Community 226 - "location_access_page.dart"
+### Community 226 - "selected_services_card.dart"
 Cohesion: 0.18
-Nodes (7): createState, _goToConfirmLocation, _handleAllowLocation, _handleEnterManually, _isLoading, LocationAccessPage, _LocationAccessPageState
+Nodes (7): build, _formatRupees, _inrFormat, onAddMore, SelectedServicesCard, services, main
 
 ### Community 227 - "package:flutter_screenutil/flutter_screenutil.dart"
-Cohesion: 0.05
-Nodes (28): SavedAddress, main, main, pumpLocationAccessPage, main, _salon, _wrap, main (+20 more)
+Cohesion: 0.07
+Nodes (21): main, main, _salon, _wrap, main, _salon, _wrap, gender (+13 more)
 
 ### Community 228 - "invite_and_earn.dart"
-Cohesion: 0.11
-Nodes (20): CouponBloc, getActiveCouponsUseCase, _mapFailureToMessage, _onGetActiveCoupons, _onRefreshCoupons, city, CouponEvent, GetActiveCouponsEvent (+12 more)
+Cohesion: 0.15
+Nodes (16): CouponBloc, getActiveCouponsUseCase, _mapFailureToMessage, _onGetActiveCoupons, _onRefreshCoupons, CouponEvent, GetActiveCouponsEvent, RefreshCouponsEvent (+8 more)
 
 ### Community 229 - "custom_image.dart"
-Cohesion: 0.06
-Nodes (26): ImageType, ServiceStatus, CustomDialogues, formatConfirmButtonLabel, formatConfirmQuestion, showCancelDialogue, showLoadingDialogue, showLocationPermissionDialogue (+18 more)
+Cohesion: 0.12
+Nodes (12): ImageType, ServiceStatus, apiImageUrl, build, cropImage, CustomImageCropper, CustomImagePicker, CustomNetworkImage (+4 more)
 
 ### Community 230 - "booking_formatters.dart"
 Cohesion: 0.09
@@ -1315,28 +1319,28 @@ Cohesion: 0.25
 Nodes (8): BookingPriceCalculator, Discovery, booking and payment flow, ADR-0008 Razorpay payment gateway, OrderBloc / GuestBloc booking confirmation, Razorpay checkout, GLOWNEW welcome coupon, GET /v2/home/welcome-offer, Welcome offer pop-up (Figma 4-2)
 
 ### Community 234 - "dev_info.dart"
-Cohesion: 0.07
-Nodes (20): build, child, CircleBorderContainer, CircleContainer, createState, height, icon, iconHeight (+12 more)
+Cohesion: 0.09
+Nodes (16): build, child, CircleBorderContainer, CircleContainer, createState, height, icon, iconHeight (+8 more)
 
 ### Community 236 - "package:go_router/go_router.dart"
-Cohesion: 0.21
-Nodes (7): build, createState, dispose, initState, SplashPage, _SplashPageState, main
+Cohesion: 0.09
+Nodes (16): createState, _goToConfirmLocation, _handleAllowLocation, _handleEnterManually, _isLoading, LocationAccessPage, _LocationAccessPageState, build (+8 more)
 
 ### Community 237 - "GeneratedPluginRegistrant.swift"
 Cohesion: 0.11
 Nodes (18): app_links, connectivity_plus, file_selector_macos, firebase_core, firebase_messaging, flutter_local_notifications, flutter_secure_storage_darwin, Foundation (+10 more)
 
-### Community 238 - "package:flutter_svg/flutter_svg.dart"
-Cohesion: 0.03
-Nodes (59): ThemeProvider, build, iconPath, LaunchPerkTile, subtitle, title, build, cityName (+51 more)
+### Community 238 - "Color"
+Cohesion: 0.04
+Nodes (39): AppLaunchChairLoaderView, build, locality, AppLaunchFirstOpenView, build, onProceed, AppLaunchHomeSkeletonView, build (+31 more)
 
 ### Community 239 - "services_at_49_section.dart"
 Cohesion: 0.12
 Nodes (14): GenderTab, build, createState, _fetchCategories, initState, _isLoading, _isMenSelected, _mapItems (+6 more)
 
-### Community 240 - "String?"
-Cohesion: 0.08
-Nodes (23): AppointmentsState, cancelled, completed, copyWith, errorMessage, isLoading, upcoming, holidayReason (+15 more)
+### Community 240 - "salon_detail_state.dart"
+Cohesion: 0.18
+Nodes (10): copyWithError, copyWithFavoriteToggled, copyWithLoading, copyWithSuccess, errorMessage, initial, isFavorite, isLoading (+2 more)
 
 ### Community 241 - "category_image_resolver.dart"
 Cohesion: 0.18
@@ -1354,17 +1358,17 @@ Nodes (15): addedServices, _AddMoreServicesContent, _AddMoreServicesContentState
 Cohesion: 0.25
 Nodes (6): dioClient, FavoritesRemoteDataSource, FavoritesRemoteDataSourceImpl, getFavorites, _handleDioException, toggleFavorite
 
-### Community 246 - "salon_badges_row.dart"
-Cohesion: 0.12
-Nodes (15): build, _buildCategoryBadges, _buildLanguageBadges, categories, chipFontSize, fallbackCategories, fallbackLanguages, languageCodes (+7 more)
+### Community 246 - "package:tressy/shared/extensions/context_extensions.dart"
+Cohesion: 0.06
+Nodes (31): BookingDateTimeCard, build, selectedDate, selectedTimeSlot, build, cancelText, CustomAlertDialog, description (+23 more)
 
 ### Community 247 - "app_launch_flow_page.dart"
-Cohesion: 0.19
-Nodes (7): AppLaunchFlowPage, _bloc, createState, forcedPhase, initState, _openNetworkSettings, main
+Cohesion: 0.15
+Nodes (9): AppLaunchFlowPage, _bloc, _connectivitySub, createState, dispose, forcedPhase, _isOfflineFailure, _openNetworkSettings (+1 more)
 
 ### Community 248 - "guest_repository_impl.dart"
-Cohesion: 0.08
-Nodes (22): fromJson, toEntity, toJson, addGuest, getAllGuests, GuestRepositoryImpl, networkInfo, remoteDataSource (+14 more)
+Cohesion: 0.07
+Nodes (24): GuestRemoteDataSource, GuestRemoteDataSourceImpl, fromJson, toEntity, toJson, addGuest, getAllGuests, GuestRepositoryImpl (+16 more)
 
 ### Community 249 - "utils.cpp"
 Cohesion: 0.18
@@ -1383,32 +1387,28 @@ Cohesion: 0.40
 Nodes (3): RegisterPlugins(), FlutterWindow::OnCreate(), Win32Window::OnCreate()
 
 ### Community 254 - "package:flutter_bloc/flutter_bloc.dart"
-Cohesion: 0.07
-Nodes (19): BannerSalonDealEntity, build, deal, _DealMiniBox, onTap, salon, getClusteredMarkersUseCase, _onLoadMapMarkers (+11 more)
+Cohesion: 0.06
+Nodes (23): BannerSalonDealEntity, build, deal, _DealMiniBox, onTap, salon, getClusteredMarkersUseCase, _onLoadMapMarkers (+15 more)
 
-### Community 255 - "coupon_repository_impl.dart"
-Cohesion: 0.12
-Nodes (12): NetworkInfoImpl, isConnected, NetworkInfo, CouponRepositoryImpl, dataSource, getActiveCoupons, networkInfo, CouponRepository (+4 more)
+### Community 255 - "package:tressy/core/error/failures.dart"
+Cohesion: 0.15
+Nodes (9): CouponRepositoryImpl, dataSource, getActiveCoupons, networkInfo, CouponRepository, getActiveCoupons, call, GetActiveCouponsUseCase (+1 more)
 
 ### Community 256 - "banner_offer_remote_datasource.dart"
-Cohesion: 0.22
-Nodes (8): BannerOfferRemoteDataSource, BannerOfferRemoteDataSourceImpl, dioClient, getBannerOffers, _parseCampaign, _parseResponse, _parseSalon, _FakeBannerOfferRemoteDataSource
+Cohesion: 0.15
+Nodes (10): BannerOfferRemoteDataSource, BannerOfferRemoteDataSourceImpl, dioClient, getBannerOffers, _parseCampaign, _parseResponse, _parseSalon, fromJson (+2 more)
 
 ### Community 257 - "BannerOfferBloc"
-Cohesion: 0.14
-Nodes (22): BannerOfferBloc, bannerId, BannerOfferEvent, ChangeBannerOfferFilterEvent, dealFilter, filters, latitude, LoadBannerOffersEvent (+14 more)
+Cohesion: 0.24
+Nodes (14): BannerOfferBloc, BannerOfferEvent, ChangeBannerOfferFilterEvent, LoadBannerOffersEvent, LoadMoreBannerOffersEvent, RefreshBannerOffersEvent, BannerOfferPage, _BannerOfferPageState (+6 more)
 
 ### Community 259 - "pubspec.yaml"
 Cohesion: 0.15
 Nodes (12): dependency_overrides, google_maps_flutter_android, package_info_plus, description, environment, sdk, flutter, assets (+4 more)
 
-### Community 261 - "build"
-Cohesion: 0.18
-Nodes (10): _searchArea, _openBookingConfirmedScreen, _openDetails, _openReschedule, _onPostBookingPending, _openItem, _openSeeAll, _changeArea (+2 more)
-
-### Community 262 - "review_card.dart"
-Cohesion: 0.05
-Nodes (32): PendingReview, build, HomeRatePromptBanner, imageUrl, isDark, onDismiss, onRate, pendingReview (+24 more)
+### Community 262 - "package:google_fonts/google_fonts.dart"
+Cohesion: 0.03
+Nodes (53): AppTheme, darkTheme, lightTheme, SalonSort, build, HomeSortSheet, options, selected (+45 more)
 
 ### Community 263 - "flutter_native_splash"
 Cohesion: 0.18
@@ -1423,28 +1423,24 @@ Cohesion: 0.22
 Nodes (7): capitalize, formatDobDate, formatSingleDate, getShortMonthName, StringExtension, titleCase, toHoursAndMinutes
 
 ### Community 267 - "profile_repository_impl.dart"
-Cohesion: 0.08
-Nodes (21): dataSource, deleteProfile, getProfile, logout, networkInfo, ProfileRepositoryImpl, updateProfile, deleteProfile (+13 more)
+Cohesion: 0.17
+Nodes (10): ProfileRemoteDataSource, ProfileRemoteDataSourceImpl, dataSource, deleteProfile, getProfile, logout, networkInfo, ProfileRepositoryImpl (+2 more)
 
-### Community 268 - "empty_widget.dart"
-Cohesion: 0.25
-Nodes (6): actionLabel, build, EmptyWidget, icon, message, onAction
+### Community 268 - "route_preview_map.dart"
+Cohesion: 0.12
+Nodes (14): build, _controller, createState, didUpdateWidget, dispose, _fit, from, initState (+6 more)
 
 ### Community 269 - "zeno_pay_banner.dart"
 Cohesion: 0.20
 Nodes (7): _blue, build, _designHeight, _designWidth, _navy, onKnowMore, ZenoPayBanner
 
-### Community 271 - "category_page_test.dart"
-Cohesion: 0.09
-Nodes (14): CategoryModel, fromJson, toJson, CategoryEntity, capturedCategories, capturedFilters, categoryBloc, getCategories (+6 more)
-
 ### Community 272 - "SendOtpEvent"
-Cohesion: 0.21
-Nodes (15): AppleSignInEvent, AuthEvent, GoogleSignInEvent, otp, phone, props, ResetAuthEvent, SendOtpEvent (+7 more)
+Cohesion: 0.13
+Nodes (29): AuthBloc, AppleSignInEvent, AuthEvent, GoogleSignInEvent, otp, phone, props, ResetAuthEvent (+21 more)
 
 ### Community 273 - "themes.dart"
-Cohesion: 0.17
-Nodes (9): authBoxDecoration, borderDecoration, bottomSheetDecoration, containerDecoration, dropDownBoxDecoration, primaryBoxDecorationPurple, primaryCircleDecoration, saloonBoxDecoration (+1 more)
+Cohesion: 0.09
+Nodes (18): authBoxDecoration, borderDecoration, bottomSheetDecoration, containerDecoration, dropDownBoxDecoration, primaryBoxDecorationPurple, primaryCircleDecoration, saloonBoxDecoration (+10 more)
 
 ### Community 274 - "dev_dependencies"
 Cohesion: 0.25
@@ -1466,57 +1462,45 @@ Nodes (4): Flutter, GoogleMaps, UIKit, XCTest
 Cohesion: 0.33
 Nodes (5): JsonParse, toDouble, toDoubleOrNull, toInt, toIntOrNull
 
-### Community 284 - "service_item_widget.dart"
-Cohesion: 0.14
-Nodes (12): build, imageRadius, imageSize, imageUrl, isDarkMode, itemWidth, labelGap, onTap (+4 more)
-
-### Community 289 - "category_remote_datasource.dart"
-Cohesion: 0.29
-Nodes (6): CategoryRemoteDataSource, CategoryRemoteDataSourceImpl, dioClient, getCategories, getCategorySalons, _handleDioException
-
-### Community 290 - "auth_repository_impl.dart"
-Cohesion: 0.09
-Nodes (19): fromJson, toJson, appleLogin, AuthRepositoryImpl, googleLogin, networkInfo, remoteDataSource, sendOtp (+11 more)
+### Community 289 - "custom_dialogues.dart"
+Cohesion: 0.20
+Nodes (7): CustomDialogues, formatConfirmButtonLabel, formatConfirmQuestion, showCancelDialogue, showLoadingDialogue, showLocationPermissionDialogue, showNotAllowedCancelDialogue
 
 ### Community 321 - "home_salon_list_test.dart"
-Cohesion: 0.10
-Nodes (14): dioClient, main, MockDioClient, pumpAboutYouPage, bloc, ensureVisible, _favoritesBloc, finder (+6 more)
+Cohesion: 0.07
+Nodes (19): SavedAddress, dioClient, main, MockDioClient, pumpAboutYouPage, bloc, ensureVisible, _favoritesBloc (+11 more)
 
-### Community 322 - "salon_detail_repository_impl.dart"
-Cohesion: 0.17
-Nodes (8): getSalonDetails, networkInfo, remoteDataSource, SalonDetailRepositoryImpl, SalonDetailRepository, call, GetSalonDetailsUseCase, repository
+### Community 322 - "route_service.dart"
+Cohesion: 0.12
+Nodes (14): at, _cache, _Cached, decodePolyline, drive, _key, _mapsKey, meters (+6 more)
 
 ### Community 323 - "filters_sheet_test.dart"
 Cohesion: 0.11
 Nodes (15): existingSecure, migrateLegacyAccessToken, removeLegacy, true, drafts, h, _Harness, initial (+7 more)
 
-### Community 324 - "custom_rating_bar.dart"
-Cohesion: 0.25
-Nodes (6): build, CustomRatingBar, iconSize, ignoreGestures, isGradient, rating
+### Community 325 - "CategoryBloc"
+Cohesion: 0.11
+Nodes (25): CategoryBloc, CategoryEvent, categoryId, filters, gender, isLoadMore, latitude, limit (+17 more)
 
-### Community 325 - "salon_details_page_state.dart"
-Cohesion: 0.20
-Nodes (8): activeReviewFilterIndex, activeServiceCategoryIndex, activeTabIndex, copyWith, currentImageIndex, isCollapsed, props, selectedServices
-
-### Community 326 - "widget_test_helpers.dart"
-Cohesion: 0.05
-Nodes (41): DeleteProfileUseCase, GetProfileUseCase, LogoutUseCase, UpdateProfileUseCase, _MockDeleteProfile, _MockGetProfile, _MockLogout, _MockUpdateProfile (+33 more)
-
-### Community 327 - "package:tressy/core/constants/api_routes.dart"
-Cohesion: 0.06
-Nodes (25): delete, _dio, _handleDioException, patch, post, put, BookingRemoteDataSource, BookingRemoteDataSourceImpl (+17 more)
+### Community 327 - "package:tressy/core/network/api_exception.dart"
+Cohesion: 0.10
+Nodes (14): CategoryRemoteDataSource, CategoryRemoteDataSourceImpl, dioClient, getCategories, getCategorySalons, _handleDioException, dataSource, getCategories (+6 more)
 
 ### Community 328 - "Location Selection Design Validation & Fix Summary (Figma `135-2`)"
 Cohesion: 0.18
 Nodes (10): 1. Visual & UX Issues Identified vs Figma `135-2`, 2. Backend Changes (`Gloup-Test-Backend`, branch `uat`), 3. Frontend Architecture & Algorithms (`gloup_user`), 4. Test Coverage Added, 5. Add / Edit Address Layout Alignment (Figma `136-2` — `21c`), Clustering & Ranking Algorithm (`getNearbyLocalitiesV2`), Data & UI Integration, Endpoint: `POST /user/app/v2/location/nearby-localities` (+2 more)
 
-### Community 329 - "WidgetsBindingObserver"
-Cohesion: 0.40
-Nodes (3): AppLifecycleCoordinator, RootBackHandler, AnalyticsRouteObserver
+### Community 329 - "main_scaffold.dart"
+Cohesion: 0.13
+Nodes (13): build, _buildNavItem, createState, didUpdateWidget, dispose, _goingBack, initState, MainScaffold (+5 more)
 
-### Community 330 - "review_topics_test.dart"
-Cohesion: 0.40
-Nodes (3): main, _salon, _wrap
+### Community 330 - "DateTime"
+Cohesion: 0.20
+Nodes (9): CouponModel, code, CouponEntity, description, discountAmount, discountType, expiryDate, id (+1 more)
+
+### Community 331 - "hd_cached_network_image.dart"
+Cohesion: 0.15
+Nodes (10): build, cacheLogicalHeight, cacheLogicalWidth, _finite, fit, fullResolution, HdCachedNetworkImage, height (+2 more)
 
 ### Community 333 - "banner_offer_bloc.dart"
 Cohesion: 0.20
@@ -1527,65 +1511,125 @@ Cohesion: 0.22
 Nodes (8): setForTest, resetForTesting, simulateConnectivityForTest, guardRedirect, resetForTesting, resetLocalNotificationShowCallCount, areaSegment, decodePolyline
 
 ### Community 336 - "RouteNames.salonDetails"
-Cohesion: 0.11
-Nodes (14): _openSalon, _bookAgain, _bookAgain, _buildContent, _openSalon, build, build, build (+6 more)
+Cohesion: 0.20
+Nodes (9): _openSalon, _bookAgain, _bookAgain, _openSalon, _openLinkedSalon, _buildSalonList, _buildServiceResultsList, _buildStickyCartBar (+1 more)
 
 ### Community 337 - "duration_utils.dart"
 Cohesion: 0.33
 Nodes (5): DurationUtils, formatMinutes, formatRaw, parseMinutes, parseTimeOfDayMinutes
 
-### Community 338 - "favorite_salon_card.dart"
-Cohesion: 0.20
-Nodes (7): build, detailLine, FavoriteSalonCard, onRemove, onTap, removed, salon
+### Community 339 - "home_upcoming_booking_banner.dart"
+Cohesion: 0.17
+Nodes (11): appointment, build, createState, dispose, HomeUpcomingBookingBanner, _HomeUpcomingBookingBannerState, initState, onDismiss (+3 more)
 
 ### Community 340 - "AppointmentsBloc"
-Cohesion: 0.12
-Nodes (17): AppointmentsBloc, getAllAppointmentsUseCase, _onLoadAppointments, _onResetAppointments, AppointmentsEvent, LoadAppointmentsEvent, ResetAppointmentsEvent, BookingsPage (+9 more)
+Cohesion: 0.20
+Nodes (13): AppointmentsBloc, AppointmentsEvent, LoadAppointmentsEvent, ResetAppointmentsEvent, BookingsPage, _BookingsPageState, build, _buildCancelledTab (+5 more)
 
-### Community 341 - "app_launch_failure_view.dart"
-Cohesion: 0.05
-Nodes (33): AppLaunchChairLoaderView, build, locality, AppLaunchFailureView, build, errorCode, errorMessage, onOpenNetworkSettings (+25 more)
+### Community 341 - "package:flutter/material.dart"
+Cohesion: 0.13
+Nodes (12): AppLaunchFailureView, build, errorCode, errorMessage, isOffline, onOpenNetworkSettings, onTryAgain, onViewBookings (+4 more)
 
 ### Community 342 - "static const"
 Cohesion: 0.29
 Nodes (5): HomeGenderStore, _keyTab, _keyUnisex, load, save
 
-### Community 344 - "profile_remote_datasources.dart"
-Cohesion: 0.22
-Nodes (8): deleteProfile, dioClient, getProfile, _handleDioException, logout, ProfileRemoteDataSource, ProfileRemoteDataSourceImpl, updateProfile
+### Community 346 - "location_widget.dart"
+Cohesion: 0.13
+Nodes (12): address, build, createState, initState, latitude, LocationWidget, _LocationWidgetState, longitude (+4 more)
+
+### Community 347 - "category_image.dart"
+Cohesion: 0.15
+Nodes (11): apiCategories, build, CategoryImage, categoryName, _fallbackAsset, fit, height, imageUrl (+3 more)
+
+### Community 348 - "CustomPainter"
+Cohesion: 0.17
+Nodes (11): _ArcPainter, _FemaleIconPainter, _MaleIconPainter, _DashedLinePainter, _RoutePreviewPainter, _DashedBorderPainter, _DottedLinePainter, _MiniRoutePainter (+3 more)
+
+### Community 350 - "failures.dart"
+Cohesion: 0.31
+Nodes (10): AuthenticationFailure, AuthorizationFailure, CacheFailure, Failure, message, NetworkFailure, NotFoundFailure, props (+2 more)
+
+### Community 353 - "package:tressy/features/bookings/domain/entities/appointment_entity.dart"
+Cohesion: 0.20
+Nodes (9): AppointmentsState, cancelled, completed, copyWith, errorMessage, isLoading, isOffline, offlineSavedAt (+1 more)
 
 ### Community 354 - "auth_session_manager.dart"
 Cohesion: 0.29
 Nodes (4): AuthSessionManager, handleSessionExpired, onSessionExpired, SessionExpiredCallback
 
-### Community 356 - "_openPoliciesSheet"
+### Community 357 - "profile_appbar.dart"
+Cohesion: 0.20
+Nodes (6): build, centerTitle, onBack, preferredSize, ProfileAppBar, title
+
+### Community 358 - "booking_details_page.dart"
+Cohesion: 0.07
+Nodes (25): ThemeProvider, active, appointment, BookingDetailsPage, _callSalon, _isCancelled, _isCompleted, isLast (+17 more)
+
+### Community 359 - "Prompts for the deployment agent"
+Cohesion: 0.20
+Nodes (9): 0. Shared rules (paste at the top of every prompt), 1. Phase 1a: backend, make it release-ready (no production), 2. Phase 1b: user app, make it release-ready (no production), 3. Phase 2: rehearsal (no production), 4. Phase 3: backend to production (**approval needed at each gate**), 5. Phase 4: user app release (after the backend has been stable 1-2 days), 6. Phase 5: afterwards, How to use (+1 more)
+
+### Community 360 - "custom_indicator.dart"
+Cohesion: 0.14
+Nodes (9): activeColor, borderHeight, build, currentIndex, CustomIndicator, inActiveColor, itemCount, selected (+1 more)
+
+### Community 363 - "responsive_ellipsis_text.dart"
+Cohesion: 0.20
+Nodes (7): build, maxLines, ResponsiveEllipsisText, semanticsLabel, style, text, textAlign
+
+### Community 365 - "strings.dart"
+Cohesion: 0.22
+Nodes (8): loading, noDataFound, noInternet, sessionManagerInitializeError, Strings, tokenExpired, unauthorized, unauthorizedException
+
+### Community 366 - "salon_links.dart"
+Cohesion: 0.22
+Nodes (7): _base, handle, pending, salonIdFrom, SalonLinks, take, urlFor
+
+### Community 367 - "tab_events.dart"
+Cohesion: 0.22
+Nodes (7): index, serial, TabEvents, TabTap, tapped, taps, wasCurrent
+
+### Community 368 - "banner_offer_event.dart"
+Cohesion: 0.22
+Nodes (8): bannerId, dealFilter, filters, latitude, longitude, props, sort, FilterState
+
+### Community 373 - "favorite_model.dart"
 Cohesion: 0.25
-Nodes (4): _openLegalUrl, _maybeShowWelcomeOffer, _openPoliciesSheet, build
+Nodes (7): FavoriteModel, fromJson, message, status, success, toEntity, toJson
+
+### Community 374 - "favorites_list_model.dart"
+Cohesion: 0.25
+Nodes (7): favorites, FavoritesListModel, fromJson, message, status, success, toJson
+
+### Community 376 - "app_launch_repository.dart"
+Cohesion: 0.33
+Nodes (5): checkNetworkReachability, checkServerReachability, isFirstOpen, markFirstOpenCompleted, resolveCurrentArea
 
 ## Ambiguous Edges - Review These
 - `ForceUpdateService` → `package_info_plus 10.1.0 Dependency Override`  [AMBIGUOUS]
   docs/adr/0014-package-info-plus-pin.md · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **5434 isolated node(s):** `navigatorKey`, `_pushed`, `tabBackPending`, `onNavigationNotification`, `attach` (+5429 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 5999 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **55 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **5490 isolated node(s):** `sl`, `initializeDependencies`, `_protectedPaths`, `_rootNavigatorKey`, `_rootBackHandler` (+5485 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6096 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **61 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Networking and Authentication` connect `Networking And Auth` to `package:tressy/core/network/network_info.dart`, `App Architecture`?**
-  _High betweenness centrality (0.010) - this node is a cross-community bridge._
-- **What connects `navigatorKey`, `_pushed`, `tabBackPending` to the rest of the system?**
-  _5434 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `Networking and Authentication` connect `Networking And Auth` to `App Architecture`?**
+  _High betweenness centrality (0.009) - this node is a cross-community bridge._
+- **What connects `sl`, `initializeDependencies`, `_protectedPaths` to the rest of the system?**
+  _5490 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `App Size Constants` be split into smaller, more focused modules?**
   _Cohesion score 0.01904761904761905 - nodes in this community are weakly interconnected._
-- **Why does `WindowClassRegistrar` connect `win32_window.cpp` to `.Create`?**
-  _High betweenness centrality (0.010) - this node is a cross-community bridge._
+- **Why does `DioClient` connect `package:tressy/core/constants/api_routes.dart` to `banner_offer_remote_datasource.dart`, `salon_search_page_test.dart`, `Firebase Push Notifications`, `Review & Confirm Booking`, `interceptor.dart`, `injection_container.dart`, `presence_heartbeat_service.dart`, `invite_and_earn.dart`, `dart:async`, `package:tressy/core/di/injection_container.dart`, `App Analytics Service`, `salon_search_page.dart`, `home_salon_list_test.dart`, `User Location Sync Service`, `package:tressy/core/network/api_exception.dart`, `Review Service`, `salon_details_sections.dart`, `slot_booking_page.dart`, `About You Page`, `slot_repository_impl.dart`, `wallet.dart`, `favorites_remote_datasource.dart`, `notifications_page.dart`, `package:flutter_bloc/flutter_bloc.dart`, `reschedule_booking_page.dart`, `search_remote_datasource.dart`?**
+  _High betweenness centrality (0.007) - this node is a cross-community bridge._
 - **Should `StatelessWidget` be split into smaller, more focused modules?**
-  _Cohesion score 0.02024057367568818 - nodes in this community are weakly interconnected._
-- **Why does `ProfileBloc` connect `ProfileBloc` to `add_person_bottom_sheet.dart`, `Review & Confirm Booking`, `slot_bloc.dart`, `Home Page`, `Map Markers State`, `injection_container.dart`, `settings.dart`, `Home BLoC`, `my_profile.dart`, `profile_page.dart`, `session_lifecycle_manager.dart`, `Misc`, `Order Bloc`, `widget_test_helpers.dart`, `salon_details_bottom_bar.dart`, `slot_booking_page.dart`, `AppointmentsBloc`, `wallet.dart`, `main.dart`, `app_lifecycle_architecture_test.dart`?**
-  _High betweenness centrality (0.009) - this node is a cross-community bridge._
+  _Cohesion score 0.028289473684210528 - nodes in this community are weakly interconnected._
+- **Why does `AppointmentsBloc` connect `AppointmentsBloc` to `appointments_bloc.dart`, `package:tressy/features/bookings/domain/entities/appointment_entity.dart`, `salon_header_section_test.dart`, `app_lifecycle_architecture_test.dart`, `cancel_booking_page.dart`, `profile_page.dart`, `support.dart`, `Review & Confirm Booking`, `Home Page`, `session_lifecycle_manager.dart`, `notifications_page.dart`, `injection_container.dart`, `bookings_page.dart`, `reschedule_booking_page.dart`?**
+  _High betweenness centrality (0.006) - this node is a cross-community bridge._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
